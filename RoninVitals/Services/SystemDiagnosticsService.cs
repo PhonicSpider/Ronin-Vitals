@@ -28,13 +28,21 @@ public static class SystemDiagnosticsService
 
     private static long ToTicks(FILETIME ft) => ((long)ft.dwHighDateTime << 32) | ft.dwLowDateTime;
 
-    /// <summary>Blocks briefly (~300ms) to sample a delta - only call from a background thread.</summary>
-    public static CheckResult CheckCpuLoad()
+    private const int CpuSampleMilliseconds = 1000;
+    private const int DiskSampleMilliseconds = 1000;
+
+    /// <summary>Averages the load over a second, which a passing spike can't skew. Blocks while it does, so only call from a background thread.</summary>
+    public static CheckResult CheckCpuLoad() => CheckCpuLoad(includeBusiestPrograms: true);
+
+    /// <summary>The same reading; pass false when the card already lists the busiest programs elsewhere, to keep the report from repeating it.</summary>
+    public static CheckResult CheckCpuLoad(bool includeBusiestPrograms)
     {
+        var processesBefore = includeBusiestPrograms ? SnapshotProcessorTimes() : null;
+        var processClock = Stopwatch.StartNew();
         if (!GetSystemTimes(out var idle1, out var kernel1, out var user1))
             return new CheckResult(CheckStatus.Warn, "Couldn't read CPU usage on this system.");
 
-        Thread.Sleep(300);
+        Thread.Sleep(CpuSampleMilliseconds);
 
         if (!GetSystemTimes(out var idle2, out var kernel2, out var user2))
             return new CheckResult(CheckStatus.Warn, "Couldn't read CPU usage on this system.");
@@ -45,13 +53,48 @@ public static class SystemDiagnosticsService
         busy = Math.Clamp(busy, 0, 100);
 
         const string techCommand = "Get-Counter '\\Processor(_Total)\\% Processor Time'";
-        var detail = $"{busy:0.0}% busy, sampled over 300 ms across {Environment.ProcessorCount} logical processors.";
+        var detail = $"{busy:0.0}% busy, averaged over {CpuSampleMilliseconds} ms across {Environment.ProcessorCount} logical processors.";
+        var tables = processesBefore is null ? [] : PerformanceRules.BuildBusiestProgramsTables(MeasureProcessCpu(processesBefore, processClock));
         return busy switch
         {
-            < 70 => new CheckResult(CheckStatus.Pass, $"CPU usage is normal ({busy:0}%).", techCommand, detail),
-            < 90 => new CheckResult(CheckStatus.Warn, $"CPU usage is elevated ({busy:0}%).", techCommand, detail),
-            _ => new CheckResult(CheckStatus.Bad, $"CPU usage is very high ({busy:0}%).", techCommand, detail),
+            < 70 => new CheckResult(CheckStatus.Pass, $"CPU usage is normal ({busy:0}%).", techCommand, detail, tables),
+            < 90 => new CheckResult(CheckStatus.Warn, $"CPU usage is elevated ({busy:0}%).", techCommand, detail, tables),
+            _ => new CheckResult(CheckStatus.Bad, $"CPU usage is very high ({busy:0}%).", techCommand, detail, tables),
         };
+    }
+
+    private sealed record ProcessSnapshot(string Name, TimeSpan ProcessorTime);
+
+    /// <summary>Each program's total processor time so far, by process id. Protected or exiting programs are skipped.</summary>
+    private static Dictionary<int, ProcessSnapshot> SnapshotProcessorTimes()
+    {
+        var ownProcessId = Environment.ProcessId;
+        var snapshot = new Dictionary<int, ProcessSnapshot>();
+        foreach (var process in Process.GetProcesses())
+        {
+            using (process)
+            {
+                if (process.Id == ownProcessId || IsSystemProcess(process.ProcessName)) continue;
+                try { snapshot[process.Id] = new ProcessSnapshot(process.ProcessName, process.TotalProcessorTime); }
+                catch (Exception exception) when (exception is Win32Exception or InvalidOperationException) { /* protected or already exited: skip */ }
+            }
+        }
+        return snapshot;
+    }
+
+    /// <summary>
+    /// Processor use since <paramref name="before"/>, as a share of the whole PC, over the time <paramref name="clock"/> has been
+    /// running (it was started right after <paramref name="before"/> was taken). A process id reused by a new program is ignored.
+    /// </summary>
+    private static List<ProcessCpuUse> MeasureProcessCpu(Dictionary<int, ProcessSnapshot> before, Stopwatch clock)
+    {
+        var after = SnapshotProcessorTimes();
+        var wholePc = clock.Elapsed.TotalMilliseconds * Environment.ProcessorCount;
+        return after
+            .Where(entry => before.TryGetValue(entry.Key, out var earlier) && earlier.Name == entry.Value.Name)
+            .Select(entry => new ProcessCpuUse(entry.Value.Name, 100.0 * (entry.Value.ProcessorTime - before[entry.Key].ProcessorTime).TotalMilliseconds / wholePc))
+            .Where(use => use.CpuPercent > 0)
+            .ToList();
     }
 
     [StructLayout(LayoutKind.Sequential)]
@@ -79,39 +122,81 @@ public static class SystemDiagnosticsService
             return new CheckResult(CheckStatus.Warn, "Couldn't read memory usage on this system.");
 
         const string techCommand = "Get-CimInstance Win32_OperatingSystem | Select TotalVisibleMemorySize,FreePhysicalMemory";
-        var percent = status.dwMemoryLoad;
-        var detail = $"{(status.ullTotalPhys - status.ullAvailPhys) / 1_073_741_824.0:0.0} GB in use of {status.ullTotalPhys / 1_073_741_824.0:0.0} GB installed.";
-        return percent switch
+        const double bytesPerGigabyte = 1_073_741_824.0;
+        var usableGigabytes = status.ullTotalPhys / bytesPerGigabyte;
+        var detail = $"{(status.ullTotalPhys - status.ullAvailPhys) / bytesPerGigabyte:0.0} GB in use of {usableGigabytes:0.0} GB usable (a little less than is fitted).";
+        return PerformanceRules.JudgeMemory(status.dwMemoryLoad, usableGigabytes) with
         {
-            < 80 => new CheckResult(CheckStatus.Pass, $"RAM usage is normal ({percent}%).", techCommand, detail),
-            < 92 => new CheckResult(CheckStatus.Warn, $"RAM usage is high ({percent}%) - several programs are competing for memory.", techCommand, detail),
-            _ => new CheckResult(CheckStatus.Bad, $"RAM usage is critically high ({percent}%).", techCommand, detail),
+            TechCommand = techCommand,
+            TechDetail = detail,
+            Tables = PerformanceRules.BuildMemoryTables(ReadProcessMemory()),
         };
     }
 
-    /// <summary>Blocks briefly (~500ms) to sample a delta - only call from a background thread.</summary>
+    private static List<ProcessMemoryUse> ReadProcessMemory()
+    {
+        var ownProcessId = Environment.ProcessId;
+        var usage = new List<ProcessMemoryUse>();
+        foreach (var process in Process.GetProcesses())
+        {
+            using (process)
+            {
+                if (process.Id == ownProcessId || IsSystemProcess(process.ProcessName)) continue;
+                try { usage.Add(new ProcessMemoryUse(process.ProcessName, process.WorkingSet64)); }
+                catch (Exception exception) when (exception is Win32Exception or InvalidOperationException) { /* protected or already exited: skip */ }
+            }
+        }
+        return usage;
+    }
+
+    /// <summary>
+    /// How busy each drive was over a second, the way Task Manager's "Active time" works (100 minus the time the drive sat
+    /// idle). Each drive is read on its own, because the total across several drives hides one that is pinned. Blocks while
+    /// it samples, so only call from a background thread.
+    /// </summary>
     public static CheckResult CheckDiskActivity()
     {
+        const string techCommand = "Get-Counter '\\PhysicalDisk(*)\\% Idle Time'";
+        var counters = new List<(string Name, PerformanceCounter Counter)>();
         try
         {
-            using var counter = new PerformanceCounter("PhysicalDisk", "% Disk Time", "_Total");
-            counter.NextValue(); // first read always returns 0 - needs a primed baseline
-            Thread.Sleep(500);
-            var percent = Math.Min(counter.NextValue(), 100);
+            var driveNames = new PerformanceCounterCategory("PhysicalDisk").GetInstanceNames().Where(name => name != "_Total");
+            counters.AddRange(driveNames.Select(name => (name, new PerformanceCounter("PhysicalDisk", "% Idle Time", name))));
 
-            const string techCommand = "Get-Counter '\\PhysicalDisk(_Total)\\% Disk Time'";
-            var detail = $"{percent:0.0}% disk time, sampled over 500 ms.";
-            return percent switch
-            {
-                < 80 => new CheckResult(CheckStatus.Pass, "Disk activity is normal.", techCommand, detail),
-                < 95 => new CheckResult(CheckStatus.Warn, $"Disk activity is elevated ({percent:0}%).", techCommand, detail),
-                _ => new CheckResult(CheckStatus.Bad, $"Disk activity is very high ({percent:0}%) - something is hammering the disk.", techCommand, detail),
-            };
+            foreach (var (_, counter) in counters) counter.NextValue(); // the first read is always 0: it only sets the baseline
+            Thread.Sleep(DiskSampleMilliseconds);
+            var disks = counters.Select(entry => new DiskActivity(entry.Name, Math.Clamp(100 - entry.Counter.NextValue(), 0, 100))).ToList();
+
+            var detail = disks.Count == 0
+                ? "Windows listed no drives to sample."
+                : $"Busy time over {DiskSampleMilliseconds} ms: {string.Join("; ", disks.Select(disk => $"{disk.Name} {disk.ActivePercent:0.0}%"))}.";
+            return PerformanceRules.JudgeDiskActivity(disks) with { TechCommand = techCommand, TechDetail = detail };
         }
         catch (Exception exception) when (exception is InvalidOperationException or UnauthorizedAccessException or Win32Exception)
         {
-            return new CheckResult(CheckStatus.Warn, "Couldn't read disk activity on this system.", "Get-Counter '\\PhysicalDisk(_Total)\\% Disk Time'", CheckText.DescribeException(exception));
+            return new CheckResult(CheckStatus.Warn, "Couldn't read disk activity on this system.", techCommand, CheckText.DescribeException(exception));
         }
+        finally
+        {
+            foreach (var (_, counter) in counters) counter.Dispose();
+        }
+    }
+
+    /// <summary>Asks what kind of drive Windows itself is installed on.</summary>
+    public static CheckResult CheckSystemDriveType()
+    {
+        const string techCommand = "Get-Partition -DriveLetter C | Get-Disk | Get-PhysicalDisk | Select FriendlyName,MediaType";
+        var systemDrive = (Path.GetPathRoot(Environment.SystemDirectory) ?? "C:\\").TrimEnd('\\');
+        var inventory = EnvironmentInfoService.GatherDriveInventory();
+        var detail = $"System drive {systemDrive}. " + (inventory.Count == 0
+            ? "No drives were listed."
+            : string.Join("; ", inventory.Select(entry => $"{entry.FriendlyName} ({entry.MediaType}) holds {(entry.DriveLetters.Count == 0 ? "no drive letters" : string.Join(" ", entry.DriveLetters))}")));
+        return PerformanceRules.JudgeSystemDrive(systemDrive, inventory) with
+        {
+            TechCommand = techCommand,
+            TechDetail = detail,
+            Tables = PerformanceRules.BuildPhysicalDrivesTables(systemDrive, inventory),
+        };
     }
 
     /// <summary>Leftover files under Windows Update's download cache - a common cause of stuck
@@ -162,93 +247,94 @@ public static class SystemDiagnosticsService
         const double bytesPerGigabyte = 1_073_741_824.0;
         var drives = fixedDrives.Select(drive => new DriveSpace(drive.Name, drive.AvailableFreeSpace / bytesPerGigabyte, drive.TotalSize / bytesPerGigabyte)).ToList();
         var detail = string.Join("; ", drives.Select(drive => $"{drive.Name} {drive.FreeGigabytes:0.0} of {drive.TotalGigabytes:0.0} GB free"));
-        return DriveRules.JudgeFreeSpace(drives) with { TechCommand = techCommand, TechDetail = detail };
+        return DriveRules.JudgeFreeSpace(drives) with { TechCommand = techCommand, TechDetail = detail, Tables = DriveRules.BuildSpaceTables(drives) };
     }
 
+    private const string CurrentVersionKey = @"Software\Microsoft\Windows\CurrentVersion";
+
+    /// <summary>
+    /// Counts what Windows starts by itself and that Task Manager's Startup apps list has switched on: the Run keys for this
+    /// user, all users and 32-bit programs, and both Startup folders.
+    /// </summary>
     public static CheckResult CheckStartupPrograms()
     {
         const string techCommand = "Get-CimInstance Win32_StartupCommand | Select Name,Command,Location";
-        var currentUserEntries = CountRegistryRunEntries(Registry.CurrentUser);
-        var allUsersEntries = CountRegistryRunEntries(Registry.LocalMachine);
-        var folderEntries = 0;
-
-        try
-        {
-            var startupFolder = Environment.GetFolderPath(Environment.SpecialFolder.Startup);
-            if (Directory.Exists(startupFolder))
-                folderEntries = Directory.GetFiles(startupFolder).Length;
-        }
-        catch (IOException)
-        {
-            // Startup folder unavailable - fall back to just the registry count.
-        }
-
-        var count = currentUserEntries + allUsersEntries + folderEntries;
-        var detail = $"Run key (this user): {currentUserEntries}; Run key (all users): {allUsersEntries}; Startup folder: {folderEntries}.";
-        return count switch
-        {
-            <= 5 => new CheckResult(CheckStatus.Pass, $"{count} program{(count == 1 ? "" : "s")} launching at startup - that's reasonable.", techCommand, detail),
-            <= 10 => new CheckResult(CheckStatus.Warn, $"{count} programs are launching automatically at startup.", techCommand, detail),
-            _ => new CheckResult(CheckStatus.Bad, $"{count} programs are launching automatically at startup.", techCommand, detail),
-        };
+        var entries = ReadStartupEntries();
+        return StartupRules.Judge(entries) with { TechCommand = techCommand, TechDetail = StartupRules.Describe(entries), Tables = StartupRules.BuildTables(entries) };
     }
 
-    private static int CountRegistryRunEntries(RegistryKey root)
+    private static List<StartupEntry> ReadStartupEntries()
+    {
+        List<StartupEntry> entries = [];
+        entries.AddRange(ReadRunKey(Registry.CurrentUser, CurrentVersionKey + @"\Run", "Run", StartupSource.CurrentUserRun));
+        entries.AddRange(ReadRunKey(Registry.LocalMachine, CurrentVersionKey + @"\Run", "Run", StartupSource.AllUsersRun));
+        entries.AddRange(ReadRunKey(Registry.LocalMachine, @"Software\WOW6432Node\Microsoft\Windows\CurrentVersion\Run", "Run32", StartupSource.AllUsersRun32Bit));
+        entries.AddRange(ReadStartupFolder(Environment.SpecialFolder.Startup, Registry.CurrentUser, StartupSource.CurrentUserFolder));
+        entries.AddRange(ReadStartupFolder(Environment.SpecialFolder.CommonStartup, Registry.LocalMachine, StartupSource.AllUsersFolder));
+        return entries;
+    }
+
+    private static IEnumerable<StartupEntry> ReadRunKey(RegistryKey root, string keyPath, string approvalName, StartupSource source)
     {
         try
         {
-            using var key = root.OpenSubKey(@"Software\Microsoft\Windows\CurrentVersion\Run");
-            return key?.GetValueNames().Length ?? 0;
+            using var key = root.OpenSubKey(keyPath);
+            using var approvals = root.OpenSubKey(CurrentVersionKey + @"\Explorer\StartupApproved\" + approvalName);
+            return (key?.GetValueNames() ?? [])
+                .Where(name => name.Length > 0) // the unnamed "(Default)" value isn't a program
+                .Select(name => new StartupEntry(name, source, StartupRules.IsDisabledByUser(approvals?.GetValue(name) as byte[])))
+                .ToList();
         }
-        catch (System.Security.SecurityException)
+        catch (Exception exception) when (exception is System.Security.SecurityException or UnauthorizedAccessException or IOException)
         {
-            return 0;
+            return []; // a list that can't be read adds nothing, rather than a made-up number
         }
     }
 
-    /// <summary>Blocks briefly (~400ms) to sample a delta - only call from a background thread.</summary>
+    private static IEnumerable<StartupEntry> ReadStartupFolder(Environment.SpecialFolder folder, RegistryKey approvalRoot, StartupSource source)
+    {
+        try
+        {
+            var path = Environment.GetFolderPath(folder);
+            if (!Directory.Exists(path)) return [];
+
+            using var approvals = approvalRoot.OpenSubKey(CurrentVersionKey + @"\Explorer\StartupApproved\StartupFolder");
+            return Directory.GetFiles(path)
+                .Select(Path.GetFileName)
+                .OfType<string>()
+                .Where(StartupRules.IsStartupFile)
+                .Select(fileName => new StartupEntry(Path.GetFileNameWithoutExtension(fileName), source, StartupRules.IsDisabledByUser(approvals?.GetValue(fileName) as byte[])))
+                .ToList();
+        }
+        catch (Exception exception) when (exception is System.Security.SecurityException or UnauthorizedAccessException or IOException)
+        {
+            return [];
+        }
+    }
+
+    /// <summary>Names the program using the most processor over a second, and lists the busiest few for the report. Blocks while it samples, so only call from a background thread.</summary>
     public static CheckResult CheckTopCpuConsumer()
     {
-        const int sampleMilliseconds = 400;
-        const int significantCpuPercent = 40;
-
-        var ownProcessId = Environment.ProcessId;
-        var candidates = Process.GetProcesses()
-            .Where(process => process.Id != ownProcessId && !IsSystemProcess(process.ProcessName))
-            .ToList();
-
-        var cpuTimeBefore = new Dictionary<int, TimeSpan>();
-        foreach (var process in candidates)
-        {
-            try { cpuTimeBefore[process.Id] = process.TotalProcessorTime; }
-            catch (Exception exception) when (exception is Win32Exception or InvalidOperationException) { /* elevated or already exited: skip */ }
-        }
-
-        Thread.Sleep(sampleMilliseconds);
-        var processorCount = Environment.ProcessorCount;
-
-        var usage = new List<(string Name, double Percent)>();
-        foreach (var process in candidates)
-        {
-            if (!cpuTimeBefore.TryGetValue(process.Id, out var cpuBefore)) continue;
-            try
-            {
-                process.Refresh();
-                var cpuMilliseconds = (process.TotalProcessorTime - cpuBefore).TotalMilliseconds;
-                usage.Add((process.ProcessName, cpuMilliseconds / sampleMilliseconds / processorCount * 100.0));
-            }
-            catch (Exception exception) when (exception is Win32Exception or InvalidOperationException) { /* elevated or already exited: skip */ }
-        }
-
-        foreach (var process in candidates) process.Dispose();
-
         const string techCommand = "Get-Process | Sort-Object CPU -Descending | Select -First 5 Name,CPU";
-        var busiest = usage.OrderByDescending(entry => entry.Percent).Take(5).ToList();
-        var detail = busiest.Count == 0 ? "No process CPU times could be read." : string.Join("; ", busiest.Select(entry => $"{entry.Name} {entry.Percent:0.0}%"));
+        var before = SnapshotProcessorTimes();
+        var clock = Stopwatch.StartNew();
+        Thread.Sleep(CpuSampleMilliseconds);
+        var usage = MeasureProcessCpu(before, clock);
 
-        return busiest.Count > 0 && busiest[0].Percent > significantCpuPercent
-            ? new CheckResult(CheckStatus.Warn, $"\"{busiest[0].Name}\" is using significant CPU ({busiest[0].Percent:0}%).", techCommand, detail)
-            : new CheckResult(CheckStatus.Pass, "Nothing unusual running in the background.", techCommand, detail);
+        var busiest = usage
+            .GroupBy(entry => entry.Name, StringComparer.OrdinalIgnoreCase)
+            .Select(group => new ProcessCpuUse(group.Key, group.Sum(entry => entry.CpuPercent)))
+            .OrderByDescending(program => program.CpuPercent)
+            .Take(5)
+            .ToList();
+        var detail = busiest.Count == 0 ? "No process CPU times could be read." : string.Join("; ", busiest.Select(program => $"{program.Name} {program.CpuPercent:0.0}%"));
+
+        return PerformanceRules.JudgeTopCpuConsumer(usage) with
+        {
+            TechCommand = techCommand,
+            TechDetail = detail,
+            Tables = PerformanceRules.BuildBusiestProgramsTables(usage),
+        };
     }
 
     private static bool IsSystemProcess(string name) =>

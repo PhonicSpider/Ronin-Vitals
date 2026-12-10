@@ -24,23 +24,6 @@ public static class EventLogDiagnosticsService
         return count;
     }
 
-    private static CheckResult SafeCount(string logName, string xpathQuery, Func<int, CheckResult> toResult, string failureMessage, string techCommand)
-    {
-        try
-        {
-            var count = CountEvents(logName, xpathQuery);
-            return toResult(count) with { TechCommand = techCommand, TechDetail = $"{count} matching {CheckText.Plural(count, "event", "events")} in the {logName} log." };
-        }
-        catch (EventLogException exception)
-        {
-            return new CheckResult(CheckStatus.Warn, failureMessage, techCommand, CheckText.DescribeException(exception));
-        }
-        catch (UnauthorizedAccessException exception)
-        {
-            return new CheckResult(CheckStatus.Warn, $"{failureMessage} (access denied).", techCommand, CheckText.DescribeException(exception));
-        }
-    }
-
     /// <summary>
     /// Direct evidence of Wi-Fi drops: Windows logs every disconnect (event 8003) and failed
     /// connection attempt (8002) to the WLAN AutoConfig operational log. Counts the last 24h. A
@@ -77,11 +60,61 @@ public static class EventLogDiagnosticsService
         }
     }
 
+    /// <summary>
+    /// Times Windows found the PC had stopped without shutting down cleanly (Kernel-Power event 41) in the last
+    /// <see cref="ShutdownRules.LookbackDays"/> days, told apart as lost power, a blue screen or a held power button.
+    /// </summary>
+    public static CheckResult CheckUnexpectedShutdowns()
+    {
+        try
+        {
+            var shutdowns = ReadUnexpectedShutdowns();
+            return ShutdownRules.Judge(shutdowns) with { TechCommand = KernelPowerCommand, TechDetail = DescribeShutdowns(shutdowns), Tables = ShutdownRules.BuildTables(shutdowns) };
+        }
+        catch (Exception exception) when (exception is EventLogException or UnauthorizedAccessException)
+        {
+            return new CheckResult(CheckStatus.Warn, "Couldn't check the PC's shutdown history.", KernelPowerCommand, CheckText.DescribeException(exception));
+        }
+    }
+
+    /// <summary>The blue screens in the same shutdown history whose stop code points at a drive, its cable or its file system.</summary>
+    public static CheckResult CheckStorageCrashes()
+    {
+        try
+        {
+            var shutdowns = ReadUnexpectedShutdowns();
+            return ShutdownRules.JudgeStorageCrashes(shutdowns) with { TechCommand = KernelPowerCommand, TechDetail = DescribeShutdowns(shutdowns), Tables = ShutdownRules.BuildStorageCrashTables(shutdowns) };
+        }
+        catch (Exception exception) when (exception is EventLogException or UnauthorizedAccessException)
+        {
+            return new CheckResult(CheckStatus.Warn, "Couldn't check the PC's crash history.", KernelPowerCommand, CheckText.DescribeException(exception));
+        }
+    }
+
+    private const string KernelPowerCommand = "Get-WinEvent -FilterHashtable @{LogName='System';ProviderName='Microsoft-Windows-Kernel-Power';Id=41}";
+
+    private static IReadOnlyList<UnexpectedShutdown> ReadUnexpectedShutdowns()
+    {
+        const long millisecondsPerDay = 86_400_000;
+        var query = $"*[System[Provider[@Name='Microsoft-Windows-Kernel-Power'] and EventID=41 and TimeCreated[timediff(@SystemTime) <= {ShutdownRules.LookbackDays * millisecondsPerDay}]]]";
+        return ReadEvents("System", query, includeNamedData: true)
+            .Select(logged => ShutdownRules.Classify(logged.Time, logged.NamedData))
+            .ToList();
+    }
+
+    private static string DescribeShutdowns(IReadOnlyList<UnexpectedShutdown> shutdowns) =>
+        shutdowns.Count == 0
+            ? "No Kernel-Power event 41 entries."
+            : string.Join("; ", shutdowns.Select(shutdown => $"{shutdown.Time:yyyy-MM-dd HH:mm} {shutdown.Cause}{(shutdown.StopCode is null ? "" : " " + shutdown.StopCode)}"));
+
     /// <summary>One entry read from an event log, newest first. <see cref="Fields"/> are the event's data values in order.</summary>
     internal sealed record LoggedEvent(int Id, string Provider, DateTime Time, IReadOnlyList<string> Fields)
     {
         /// <summary>The event's data values by name, filled only when asked for (see <see cref="ReadEvents"/>).</summary>
         public IReadOnlyDictionary<string, string> NamedData { get; init; } = new Dictionary<string, string>();
+
+        /// <summary>How serious the entry is: 1 critical, 2 error, 3 warning, 4 information.</summary>
+        public int Level { get; init; }
     }
 
     /// <summary>
@@ -103,6 +136,7 @@ public static class EventLogDiagnosticsService
                 events.Add(new LoggedEvent(record.Id, record.ProviderName ?? string.Empty, record.TimeCreated ?? DateTime.MinValue, fields)
                 {
                     NamedData = includeNamedData ? ReadNamedData(record) : new Dictionary<string, string>(),
+                    Level = record.Level ?? 0,
                 });
             }
         }
@@ -174,15 +208,85 @@ public static class EventLogDiagnosticsService
         }
     }
 
-    public static CheckResult CheckDiskErrors() => SafeCount(
-        "System",
-        "*[System[(Provider[@Name='disk'] or Provider[@Name='Ntfs']) and (Level=1 or Level=2) and TimeCreated[timediff(@SystemTime) <= 604800000]]]",
-        count => count switch
+    /// <summary>Errors the processor, memory and PCI Express devices reported through Windows (WHEA), split into fixed-by-the-hardware and fatal.</summary>
+    public static CheckResult CheckHardwareErrors()
+    {
+        const string techCommand = "Get-WinEvent -FilterHashtable @{LogName='System';ProviderName='Microsoft-Windows-WHEA-Logger';Level=2,3;StartTime=(Get-Date).AddDays(-30)}";
+        try
         {
-            0 => new CheckResult(CheckStatus.Pass, "No disk read/write errors in the last week."),
-            <= 3 => new CheckResult(CheckStatus.Warn, $"{count} recoverable disk error{(count == 1 ? "" : "s")} found in the last week."),
-            _ => new CheckResult(CheckStatus.Bad, $"{count} disk errors found in the last week - your drive may be failing."),
-        },
-        "Couldn't read the System event log for disk errors.",
-        "Get-WinEvent -FilterHashtable @{LogName='System';ProviderName='disk','Ntfs';Level=1,2;StartTime=(Get-Date).AddDays(-7)}");
+            var events = ReadEvents("System", WheaRules.BuildQuery())
+                .Select(logged => WheaRules.ToEvent(logged.Time, logged.Id, logged.Level))
+                .ToList();
+            return WheaRules.Judge(events) with { TechCommand = techCommand, TechDetail = WheaRules.DescribeEvents(events), Tables = WheaRules.BuildTables(events) };
+        }
+        catch (Exception exception) when (exception is EventLogException or UnauthorizedAccessException)
+        {
+            return new CheckResult(CheckStatus.Warn, "Couldn't read the hardware error log.", techCommand, CheckText.DescribeException(exception));
+        }
+    }
+
+    /// <summary>Every time Windows Memory Diagnostic ran and what it found. Windows only runs it when someone starts it.</summary>
+    public static CheckResult CheckMemoryTestResults()
+    {
+        const string techCommand = "Get-WinEvent -FilterHashtable @{LogName='System';ProviderName='Microsoft-Windows-MemoryDiagnostics-Results'}";
+        try
+        {
+            var runs = ReadEvents("System", MemoryRules.BuildTestQuery())
+                .Select(logged => (logged.Time, Outcome: MemoryRules.ClassifyTest(logged.Id)))
+                .Where(run => run.Outcome is not null)
+                .Select(run => new MemoryTestRun(run.Time, run.Outcome!.Value))
+                .ToList();
+            return MemoryRules.JudgeTests(runs) with { TechCommand = techCommand, TechDetail = MemoryRules.DescribeTests(runs), Tables = MemoryRules.BuildTestTables(runs) };
+        }
+        catch (Exception exception) when (exception is EventLogException or UnauthorizedAccessException)
+        {
+            return new CheckResult(CheckStatus.Warn, "Couldn't read the memory test history.", techCommand, CheckText.DescribeException(exception));
+        }
+    }
+
+    /// <summary>Times Windows stopped the graphics driver because it wasn't answering and started it again (Display event 4101).</summary>
+    public static CheckResult CheckGraphicsResets()
+    {
+        const string techCommand = "Get-WinEvent -FilterHashtable @{LogName='System';ProviderName='Display';Id=4101;StartTime=(Get-Date).AddDays(-30)}";
+        try
+        {
+            var resets = ReadEvents("System", GraphicsResetRules.BuildQuery())
+                .Select(logged => GraphicsResetRules.ToReset(logged.Time, logged.Fields))
+                .ToList();
+            return GraphicsResetRules.Judge(resets) with { TechCommand = techCommand, TechDetail = GraphicsResetRules.DescribeResets(resets), Tables = GraphicsResetRules.BuildTables(resets) };
+        }
+        catch (Exception exception) when (exception is EventLogException or UnauthorizedAccessException)
+        {
+            return new CheckResult(CheckStatus.Warn, "Couldn't read the graphics driver history.", techCommand, CheckText.DescribeException(exception));
+        }
+    }
+
+    /// <summary>
+    /// Every entry Windows logs when a drive fails a read or write, is retried, resets or reports damage (see <see cref="StorageErrorRules"/>),
+    /// with the drive named where the entry says which one.
+    /// </summary>
+    public static CheckResult CheckDiskErrors()
+    {
+        const string techCommand = "Get-WinEvent -FilterHashtable @{LogName='System';ProviderName='disk','Ntfs','stornvme','storahci';StartTime=(Get-Date).AddDays(-30)}";
+        try
+        {
+            var events = ReadEvents("System", StorageErrorRules.BuildQuery())
+                .Select(logged => (logged, Kind: StorageErrorRules.Classify(logged.Provider, logged.Id)))
+                .Where(entry => entry.Kind is not null)
+                .Select(entry => new StorageEvent(entry.logged.Time, entry.Kind!.Value, StorageErrorRules.FindDiskNumber(entry.logged.Fields)))
+                .ToList();
+            var driveNames = DriveRules.NameDrivesByDiskNumber(EnvironmentInfoService.GatherDriveInventory());
+
+            return StorageErrorRules.Judge(events) with
+            {
+                TechCommand = techCommand,
+                TechDetail = StorageErrorRules.DescribeEvents(events),
+                Tables = StorageErrorRules.BuildTables(events, driveNames),
+            };
+        }
+        catch (Exception exception) when (exception is EventLogException or UnauthorizedAccessException)
+        {
+            return new CheckResult(CheckStatus.Warn, "Couldn't read the System event log for drive errors.", techCommand, CheckText.DescribeException(exception));
+        }
+    }
 }

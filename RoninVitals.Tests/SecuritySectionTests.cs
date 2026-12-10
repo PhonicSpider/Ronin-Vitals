@@ -48,10 +48,14 @@ public class SecuritySectionTests
         Assert.All(Security.Symptoms, symptom => Assert.Equal("Security report", symptom.ReportTitle));
 
     [Fact]
-    public void OtherAreasDoNotOfferAReportYet() =>
+    public void EveryOtherCardHasItsOwnReportTitleNotTheSecurityOne() =>
         Assert.All(
             VitalsCatalog.Sections.Where(section => section.Key != SectionKey.Security).SelectMany(section => section.Symptoms),
-            symptom => Assert.Null(symptom.ReportTitle));
+            symptom =>
+            {
+                Assert.False(string.IsNullOrWhiteSpace(symptom.ReportTitle), $"{symptom.Title} has no report title");
+                Assert.NotEqual("Security report", symptom.ReportTitle);
+            });
 
     [Fact]
     public void EveryScanCheckIsRealNeverAScriptedPlaceholder()

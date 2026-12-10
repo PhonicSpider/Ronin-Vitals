@@ -7,7 +7,7 @@ public sealed class Symptom
     public required string Subtitle { get; init; }
     public bool IsCatchAll { get; init; }
 
-    /// <summary>When set, the card offers an HTML report of its results after a run, under this title (for example "Security report").</summary>
+    /// <summary>The report this card writes after a run, under this title (for example "Security report"). Opens by itself and can be shown again from the card.</summary>
     public string? ReportTitle { get; init; }
     public required IReadOnlyList<CheckDefinition> Checks { get; init; }
 }

@@ -241,4 +241,27 @@ public class AntivirusRulesTests
 
         Assert.Contains("doesn't prove it is working", table.Note);
     }
+
+    // ── Two antivirus programs running together, as a cause of a slow PC ──────
+
+    [Fact]
+    public void JudgeForSlowdown_TwoOtherAntivirusProgramsOn_Warns()
+    {
+        var result = AntivirusRules.JudgeForSlowdown([Product("ESET Security", OnUpToDate), Product("Norton 360", OnUpToDate)]);
+
+        Assert.Equal(CheckStatus.Warn, result.Status);
+        Assert.Contains("ESET Security and Norton 360", result.ResultText);
+    }
+
+    [Fact]
+    public void JudgeForSlowdown_DefenderOnStandbyBesideAnotherAntivirus_IsNormal() =>
+        Assert.Equal(CheckStatus.Pass, AntivirusRules.JudgeForSlowdown([Product("ESET Security", OnUpToDate), Product("Windows Defender", DefenderOn, null)]).Status);
+
+    [Fact]
+    public void JudgeForSlowdown_OneAntivirusOnAndAnotherSwitchedOff_IsFine() =>
+        Assert.Equal(CheckStatus.Pass, AntivirusRules.JudgeForSlowdown([Product("ESET Security", OnUpToDate), Product("Norton 360", Off)]).Status);
+
+    [Fact]
+    public void JudgeForSlowdown_NoAntivirusAtAll_IsNotThisChecksBusiness() =>
+        Assert.Equal(CheckStatus.Pass, AntivirusRules.JudgeForSlowdown([]).Status);
 }

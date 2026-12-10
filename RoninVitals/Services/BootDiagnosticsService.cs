@@ -87,7 +87,7 @@ public static class BootDiagnosticsService
             .ToList();
 
         var detail = string.Join("; ", drives.Select(drive => $"{drive.Drive} {drive.State}"));
-        return BootRules.JudgeDirtyDrives(drives) with { TechCommand = techCommand, TechDetail = detail };
+        return BootRules.JudgeDirtyDrives(drives) with { TechCommand = techCommand, TechDetail = detail, Tables = BootRules.BuildDirtyTables(drives) };
     }
 
     private static DirtyState QueryDirtyFlag(string driveWithoutSlash)

@@ -4,6 +4,12 @@ namespace RoninVitals.Services;
 
 public enum PowerPlan { PowerSaver, Balanced, HighPerformance, Ultimate, Other }
 
+/// <summary>One thermal zone Windows reports (usually on the motherboard), with any speed limit it is applying to the CPU.</summary>
+public sealed record ThermalSensorReading(string Name, double Celsius, uint PassiveLimitPercent, uint ThrottleReasons);
+
+/// <summary>The parts of this PC that make heat, for the report's description of what is being cooled.</summary>
+public sealed record PcHardware(string Processor, int PhysicalCores, int LogicalProcessors, IReadOnlyList<string> GraphicsCards, string Chassis);
+
 /// <summary>Heat, throttling and power-plan judgments, kept apart from the code that reads the sensors.</summary>
 public static class ThermalRules
 {
@@ -33,6 +39,53 @@ public static class ThermalRules
         if (hottestCelsius >= WarmCelsius) return new CheckResult(CheckStatus.Warn, $"Running warm: {reading}.{caveat}");
         return new CheckResult(CheckStatus.Pass, $"Temperature looks fine: {reading}.{caveat}");
     }
+
+    /// <summary>Every sensor Windows shares, hottest first, and any speed limit it is applying.</summary>
+    public static IReadOnlyList<ReportTable> BuildSensorTables(IReadOnlyList<ThermalSensorReading> sensors)
+    {
+        if (sensors.Count == 0) return [];
+
+        var rows = sensors
+            .OrderByDescending(sensor => sensor.Celsius)
+            .Select(sensor => new ReportRow(
+                [sensor.Name, $"{sensor.Celsius:0} °C", sensor.PassiveLimitPercent < 100 ? $"CPU held to {sensor.PassiveLimitPercent}% of full speed" : "No limit"],
+                sensor.Celsius >= WarmCelsius || sensor.PassiveLimitPercent < 100 ? ReportRowEmphasis.Notable : ReportRowEmphasis.Normal))
+            .ToList();
+
+        return [new ReportTable("Temperature sensors Windows can see", ["Sensor", "Temperature", "Speed limit"], rows,
+            Note: "These are motherboard sensors. The CPU's own core temperature isn't shared with Windows; a tool such as HWiNFO reads it directly.")];
+    }
+
+    /// <summary>When the firmware slowed the CPU, newest first.</summary>
+    public static IReadOnlyList<ReportTable> BuildSlowdownTables(IReadOnlyList<DateTime> times) =>
+        times.Count == 0
+            ? []
+            : [new ReportTable($"Times the CPU was slowed in the last {RecentThrottleDays} days", ["When"],
+                times.OrderByDescending(time => time).Select(time => new ReportRow([time.ToString("d MMM yyyy, HH:mm", System.Globalization.CultureInfo.InvariantCulture)])).ToList())];
+
+    /// <summary>Windows' chassis codes (SMBIOS), grouped into the kinds of PC that matter for cooling.</summary>
+    public static string DescribeChassis(IReadOnlyList<int> chassisTypes)
+    {
+        if (chassisTypes.Count == 0) return "Not reported";
+        return chassisTypes[0] switch
+        {
+            3 or 4 or 5 or 6 or 7 or 15 or 16 => "Desktop or tower",
+            8 or 9 or 10 or 14 or 30 or 31 or 32 => "Laptop, notebook or tablet",
+            13 => "All-in-one",
+            34 or 35 or 36 => "Mini PC",
+            _ => "Other",
+        };
+    }
+
+    public static IReadOnlyList<ReportTable> BuildHardwareTables(PcHardware hardware) =>
+    [
+        new ReportTable("What this PC has to keep cool", ["Part", "Details"],
+        [
+            new ReportRow(["Type of PC", hardware.Chassis]),
+            new ReportRow(["Processor", $"{hardware.Processor} ({hardware.PhysicalCores} cores, {hardware.LogicalProcessors} threads)"]),
+            new ReportRow(["Graphics", hardware.GraphicsCards.Count == 0 ? "Not reported" : string.Join("; ", hardware.GraphicsCards)]),
+        ]),
+    ];
 
     public static CheckResult JudgeThrottling(bool throttlingNow, int firmwareLimitEvents)
     {

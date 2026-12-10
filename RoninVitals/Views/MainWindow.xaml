@@ -28,6 +28,9 @@
         <DataTemplate DataType="{x:Type vm:ReportPreviewViewModel}">
             <views:ReportPreviewView/>
         </DataTemplate>
+        <DataTemplate DataType="{x:Type vm:DebloatViewModel}">
+            <views:DebloatView/>
+        </DataTemplate>
 
         <!-- Network/CPU/RAM row - fixed-width pills in a WrapPanel. The Viewbox needs an
              explicit Width here: WrapPanel measures children with infinite available width,
@@ -159,13 +162,18 @@
         <ContentControl Grid.Row="1" x:Name="ScreenHost" Background="Transparent" Content="{Binding CurrentView}"
                         IsEnabled="{Binding IsReportClosed}"/>
 
-        <!-- ── Action log - collapsed until the first fix is applied (ShellViewModel.HasLogEntries),
-             then stays visible/scrollable for the rest of the session so the user can review what
+        <!-- ── Action log - collapsed until the first fix is applied (ShellViewModel.IsLogVisible),
+             then visible/scrollable until the user hides it (it returns on the next entry) so the user can review what
              changed. Capped height (not full-screen) since it can grow across many fixes. ── -->
         <Border Grid.Row="2" Background="{StaticResource Vitals.Surface2.Brush}" BorderBrush="{StaticResource Vitals.Border.Brush}" BorderThickness="0,1,0,0"
-                Visibility="{Binding HasLogEntries, Converter={StaticResource BoolToVis}}">
+                Visibility="{Binding IsLogVisible, Converter={StaticResource BoolToVis}}">
             <DockPanel LastChildFill="True" MaxHeight="180">
-                <TextBlock DockPanel.Dock="Top" Text="ACTION LOG" Style="{StaticResource Vitals.Text.Eyebrow}" Margin="20,10,0,6"/>
+                <Grid DockPanel.Dock="Top" Margin="20,10,20,6">
+                    <TextBlock Text="ACTION LOG" Style="{StaticResource Vitals.Text.Eyebrow}"/>
+                    <Button Content="Hide" Style="{StaticResource Vitals.FixButton}" HorizontalAlignment="Right" VerticalAlignment="Center"
+                            ToolTip="Hides the log. Nothing is lost, and it comes back when something new is logged."
+                            Command="{Binding HideLogCommand}"/>
+                </Grid>
                 <ScrollViewer VerticalScrollBarVisibility="Auto" Padding="20,0,20,12">
                     <ItemsControl ItemsSource="{Binding LogEntries}">
                         <ItemsControl.ItemTemplate>

@@ -71,6 +71,7 @@ public partial class SymptomsViewModel : ObservableObject
     {
         if (ExpandedCard is null) return;
         ExpandedCard.IsExpanded = false;
+        ExpandedCard.ResetRun(); // the results belong to this visit; coming back starts clean
         ExpandedCard.DisposeConsole();
         ExpandedCard = null;
         foreach (var card in Cards) card.IsSiblingCollapsed = false;

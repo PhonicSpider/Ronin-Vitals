@@ -10,7 +10,7 @@ namespace RoninVitals.Services;
 public static class VitalsCatalog
 {
     private const string StartupGuidance =
-        "Press Ctrl+Shift+Esc to open Task Manager, go to the Startup apps tab and sort by Startup impact. Right-click anything you don't need running all the time (chat apps, game launchers, updaters, printer software) and choose Disable. This doesn't uninstall anything; you can turn it back on the same way. Leave anything from your antivirus, your graphics driver, and your touchpad or keyboard maker.";
+        "Press Ctrl+Shift+Esc to open Task Manager, go to the Startup apps tab and sort by Startup impact. Right-click anything you don't need running all the time (chat apps, game launchers, updaters, printer software) and choose Disable. This doesn't uninstall anything; you can turn it back on the same way. Leave anything from your antivirus, your graphics driver, and your touchpad or keyboard maker. Things that run in the background without a startup entry, such as Widgets and Edge running in the background, can be switched off from the Debloat Windows screen on the Home page.";
 
     private const string RestartGuidance =
         "Save your work, then choose Start > Power > Restart (not Shut down). Windows 10 and 11 keep part of the system running across a normal shutdown (Fast startup), so only Restart gives a fully fresh start and lets waiting updates finish. If a restart doesn't clear the problem, the other checks on this card point to the next step.";
@@ -30,6 +30,45 @@ public static class VitalsCatalog
     private const string BackupGuidance =
         "Copy what matters (documents, photos, saves, anything you can't replace) to a different drive or a cloud service now, before doing anything else. In Settings > Accounts > Windows backup you can turn on OneDrive folder backup, or just drag your important folders to an external drive. Once it's safe, ask a technician to check the drive, and expect to replace it if the warnings continue.";
 
+    private const string GraphicsCardGuidance =
+        "A graphics card makes most of the heat in a gaming or editing PC. If it runs hot, or its fan runs hard while it's barely working, dust is the usual cause: switch the PC off and unplug it, then blow dust from the card's fans and heatsink with compressed air, holding the fan blades still. Make sure the case has fresh air coming in and hot air going out, and that nothing is pressed against the card's fan. If a fan isn't turning on a hot card, or the temperature stays high after a clean, the fan or the thermal paste may need replacing. A technician can do that, and it's worth doing soon because heat shortens the card's life. A fan that is off while the card is cool is normal; many cards do that on purpose.";
+
+    private const string SuddenShutdownGuidance =
+        "A PC that switches itself off with no warning is usually protecting itself from heat, or losing power. Clean the dust from the fans and vents first, and look at the other items on this card for heat. If it shuts down while gaming or working hard, heat or an ageing power supply is likely. If it shuts down at random, even when idle, check the power cable and any surge protector or extension lead, try a different wall socket, and run Windows Memory Diagnostic from the Start menu. In Event Viewer, Windows Logs > System, each one appears as \"Kernel-Power\" with ID 41. If it keeps happening, a technician can test the power supply, which is a common cause and not something Vitals can measure.";
+
+    private const string FanGuidance =
+        "Windows can't measure fan speed on most PCs, so this relies on your ears and a look inside. Loud, grinding or rattling means a worn fan or one hitting a cable. A fan that's silent when the PC is hot means it has stopped. On a desktop, switch the PC off and unplug it, open the side panel and blow dust from the fans, filters and heatsink with compressed air, holding the fan blades still so they don't over-spin. On a laptop, blow air through the vents; for a deeper clean, a technician can open it. Fan curves can also be changed in the BIOS or with the maker's own fan software.";
+
+    private const string SmartGuidance =
+        "Most hard drives and SATA solid-state drives count their own problems. Sectors \"moved\" means the drive found a damaged spot and put your data somewhere else; a few can be harmless on an old drive, but a number that keeps growing means it is wearing out. Sectors \"waiting to be moved\" or that \"can't be read\" mean some data may already be damaged. In every case, copy what matters to another drive or a cloud service now, then replace the drive. Don't run repair tools on a failing drive first, because they work it hard. Cable errors that keep rising point to a loose or poor SATA cable rather than a bad drive: switch the PC off and reseat or replace the cable. Solid-state drives that plug into the motherboard (NVMe) don't share this with Windows; the wear check below covers them.";
+
+    private const string DriveWearGuidance =
+        "SSDs wear out by amount written, and a drive reporting most of its life used should be replaced soon. A hot drive (over about 60 degrees C) ages faster: check airflow around it, and for an M.2 drive consider a heatsink. Read or write errors the drive couldn't fix mean data was lost or couldn't be saved. In every case, back up what matters first. Hard drives usually don't report wear at all, so for those the health, failure-warning and error checks matter more.";
+
+    private const string DriveErrorGuidance =
+        "Windows logs an entry each time a drive fails a read or write, has to retry one, stops answering and gets reset, or finds damage. A single one can be a loose cable or a bad shutdown. Repeated ones, or any bad block or damaged file system, mean trouble. Back up first. Then, with the PC switched off and unplugged, check that the drive's data and power cables are firmly seated, and run a disk check: open File Explorer, right-click the drive > Properties > Tools > Check. To see the entries, open Event Viewer (press the Windows key, type Event Viewer) > Windows Logs > System, and look for \"disk\", \"Ntfs\" or \"stornvme\".";
+
+    private const string FreeSpaceGuidance =
+        "Free up room by running this fix, then uninstalling programs you no longer use (Settings > Apps > Installed apps) and moving large photos, videos or downloads to another drive. Windows slows down and can't update properly when its drive is nearly full; below about 10 GB free is the danger zone.";
+
+    private const string InstalledMemoryGuidance =
+        "Memory that runs below its rated speed is a free speed-up waiting to be switched on. Restart the PC, open the BIOS (usually by tapping Delete or F2 while it starts), look for a setting called XMP, EXPO, DOCP or A-XMP, turn it on and save. Your motherboard's manual names the exact key. If Windows can use much less memory than is installed, switch the PC off, unplug it, and press each stick firmly into its slot until the clips click: a stick that isn't fully seated is the usual cause. If you changed a memory limit in the BIOS, put it back to Auto. If the PC crashes after you turn the profile on, set it back to Auto, because some memory and boards don't agree at the top speed.";
+
+    private const string MemoryTestGuidance =
+        "Faulty memory causes crashes, freezes, blue screens and damaged files that look like other problems. If the test found errors, set any memory profile or overclock back to default and test again first, since a speed the sticks can't hold gives the same errors. If they remain, switch the PC off and unplug it, then test the sticks one at a time (take the others out) to find the bad one, and replace it. To run the test, press the Windows key, type Windows Memory Diagnostic and choose Restart now; the result appears after you sign in. A tool such as MemTest86, run from a USB stick, tests for hours and catches faults the quick test misses.";
+
+    private const string HardwareErrorGuidance =
+        "These come from the hardware's own error checking, so they are real even when nothing seems wrong. A fatal one means the processor, the memory or a PCI Express device (usually the graphics card or an NVMe drive) failed in a way it couldn't recover from. Undo any overclock or memory profile first and see whether they stop. Then switch the PC off and unplug it, press the memory sticks and the graphics card firmly back into their slots, and update the BIOS and chipset drivers from the motherboard maker's support page. If they keep happening, a technician can find which part is failing; a power supply that can't keep up is a common cause. Corrected errors on their own are less urgent, but a steady stream of them points the same way.";
+
+    private const string GraphicsResetGuidance =
+        "Windows restarts a graphics driver that stops answering, so the screen freezes or flickers and a game may close. The usual causes are a driver problem, too much heat, an overclock, or a power supply that can't keep up. Install the newest driver from NVIDIA, AMD or Intel (choose a clean install if the maker offers one), undo any overclock, and check the card's temperature on this card. If it only happens in one game, update or repair that game first. If it keeps happening with a clean driver and normal temperatures, the card or the power supply may be failing, and a technician can test them.";
+
+    private const string DeviceProblemGuidance =
+        "A device with a problem usually has a missing, damaged or wrong driver. Right-click the Start button, open Device Manager and look for the yellow warning icon. Right-click that device and choose Update driver > Search automatically for drivers, or use Check for driver updates on the Home screen. If Windows can't find one, download the driver from your PC or motherboard maker's support page, not from a third-party driver site. A device you don't use can be turned off with a right-click instead. If the graphics card or a drive controller is affected, fix that first, since the PC depends on it.";
+
+    private const string BatteryGuidance =
+        "A battery wears a little with every full charge, and nothing in Windows brings the lost capacity back. What helps is keeping the PC cool, not leaving it at 100% on the charger for weeks (many makers have a battery care or charge limit setting, often at 80%), and not draining it to empty. If it no longer lasts long enough to be useful, the fix is a new battery from the maker or a repair shop. For Windows' own report, open Terminal, run powercfg /batteryreport, and open the file it names.";
+
     public static IReadOnlyList<Section> Sections { get; } = new List<Section>
     {
         new Section
@@ -43,7 +82,7 @@ public static class VitalsCatalog
             {
                 new Symptom
                 {
-                    Id = "slow", Title = "My internet feels slow",
+                    Id = "slow", Title = "My internet feels slow", ReportTitle = "Slow internet report",
                     Subtitle = "Check common causes of sluggish browsing or streaming.",
                     Checks = new List<CheckDefinition>
                     {
@@ -64,7 +103,7 @@ public static class VitalsCatalog
                 },
                 new Symptom
                 {
-                    Id = "nointernet", Title = "I can't get online at all",
+                    Id = "nointernet", Title = "I can't get online at all", ReportTitle = "No internet report",
                     Subtitle = "Check the basics that stop a connection from working.",
                     Checks = new List<CheckDefinition>
                     {
@@ -80,7 +119,7 @@ public static class VitalsCatalog
                 },
                 new Symptom
                 {
-                    Id = "wifidrop", Title = "Wi-Fi keeps dropping",
+                    Id = "wifidrop", Title = "Wi-Fi keeps dropping", ReportTitle = "Wi-Fi report",
                     Subtitle = "Check signal strength, interference, and driver health.",
                     Checks = new List<CheckDefinition>
                     {
@@ -99,7 +138,7 @@ public static class VitalsCatalog
                 },
                 new Symptom
                 {
-                    Id = "cantreach", Title = "A website or game won't load",
+                    Id = "cantreach", Title = "A website or game won't load", ReportTitle = "Website access report",
                     Subtitle = "Check whether it's your connection or the destination.",
                     Checks = new List<CheckDefinition>
                     {
@@ -132,7 +171,7 @@ public static class VitalsCatalog
             {
                 new Symptom
                 {
-                    Id = "slowpc", Title = "My computer feels slow",
+                    Id = "slowpc", Title = "My computer feels slow", ReportTitle = "Slow computer report",
                     Subtitle = "Check what might be holding your system back.",
                     Checks = new List<CheckDefinition>
                     {
@@ -143,9 +182,13 @@ public static class VitalsCatalog
                         new() { Label = "Checking disk activity", ScriptedStatus = CheckStatus.Pass, ResultText = "Disk activity is normal.", FixLabel = "See what to do", RealCheck = SystemDiagnosticsService.CheckDiskActivity,
                             FixInfoText = "A disk running at full tilt makes the whole PC feel stuck, especially on a hard drive. Open Task Manager (Ctrl+Shift+Esc) and click the Disk column to see what's reading or writing. Windows Update, an antivirus scan or a game updating are normal and pass on their own. If it stays pinned for a long time, check the drive health card, since a failing drive often shows up this way." },
                         new() { Label = "Checking startup programs", ScriptedStatus = CheckStatus.Bad, ResultText = "12 programs are launching automatically at startup.", FixLabel = "Manage startup programs", RealCheck = SystemDiagnosticsService.CheckStartupPrograms, FixInfoText = StartupGuidance },
+                        new() { Label = "Checking what kind of drive Windows is on", ScriptedStatus = CheckStatus.Pass, ResultText = "Windows is installed on a solid-state drive.", FixLabel = "See what to do", RealCheck = SystemDiagnosticsService.CheckSystemDriveType,
+                            FixInfoText = "Windows and every program start much faster from a solid-state drive (SSD) than from a hard drive, and it is usually the biggest speed-up an older PC can get. A technician can copy your Windows and files onto a new SSD so nothing needs reinstalling; they cost far less than they used to. Until then, keep the hard drive from filling up and leave the other items on this card as they are." },
+                        new() { Label = "Checking for two antivirus programs", ScriptedStatus = CheckStatus.Pass, ResultText = "No two antivirus programs are running against each other.", FixLabel = "See what to do", RealCheck = AntivirusDiagnosticsService.CheckCompetingAntivirus,
+                            FixInfoText = "Two antivirus programs each scan every file the other touches, which slows the PC and can make them block each other. Keep the one you pay for or prefer: open Settings > Apps > Installed apps, choose the other and press Uninstall, then restart. Microsoft's own Defender is fine to leave: Windows steps it aside by itself when another antivirus is on." },
                         new() { Label = "Checking for file fragmentation", ScriptedStatus = CheckStatus.Pass, ResultText = "No significant fragmentation found.", FixLabel = "How to defragment", RealCheck = DriveFragmentationService.CheckFragmentation,
                             FixInfoText = "Only hard drives (not SSDs) slow down from fragmentation. To fix it: press the Windows key, type \"Defragment and Optimize Drives\", pick the hard drive, and press Optimize. It can take a while, and the PC stays usable. Don't run it on an SSD; Windows already looks after those." },
-                        new() { Label = "Checking free disk space", ScriptedStatus = CheckStatus.Pass, ResultText = "Plenty of free space available.", FixLabel = "Clean temporary files", RealCheck = SystemDiagnosticsService.CheckFreeDiskSpace, Tier = FixTier.SafeAutoFix, ApplyFix = SystemDiagnosticsService.CleanTempFilesAsync },
+                        new() { Label = "Checking free disk space", ScriptedStatus = CheckStatus.Pass, ResultText = "Plenty of free space available.", FixLabel = "Clean temporary files", RealCheck = SystemDiagnosticsService.CheckFreeDiskSpace, Tier = FixTier.SafeAutoFix, ApplyFix = SystemDiagnosticsService.CleanTempFilesAsync, FixInfoText = FreeSpaceGuidance },
                         new() { Label = "Checking your power plan", ScriptedStatus = CheckStatus.Pass, ResultText = "Your power plan doesn't hold back performance.", FixLabel = "How to change it", RealCheck = ThermalDiagnosticsService.CheckPowerPlanForSpeed,
                             FixInfoText = "Power saver slows the PC down on purpose. Open Settings > System > Power & battery and set Power mode to Balanced or Best performance. On older Windows, open Control Panel > Power Options and choose Balanced. A laptop on battery will last a little less, which is the trade." },
                         new() { Label = "Checking whether the CPU is being slowed down", ScriptedStatus = CheckStatus.Pass, ResultText = "The CPU isn't being slowed down.", FixLabel = "See what to do", RealCheck = ThermalDiagnosticsService.CheckThermalThrottling, FixInfoText = ThrottlingGuidance },
@@ -154,15 +197,21 @@ public static class VitalsCatalog
                 },
                 new Symptom
                 {
-                    Id = "hot", Title = "Fans are loud or it's overheating",
+                    Id = "hot", Title = "Fans are loud or it's overheating", ReportTitle = "Heat and fans report",
                     Subtitle = "Check temperatures and airflow-related issues.",
                     Checks = new List<CheckDefinition>
                     {
                         new() { Label = "Reading temperature", ScriptedStatus = CheckStatus.Warn, ResultText = "CPU is running warmer than ideal under load.", FixLabel = "Show cooling tips", RealCheck = ThermalDiagnosticsService.CheckTemperature, FixInfoText = CoolingGuidance },
+                        new() { Label = "Checking the graphics card", ScriptedStatus = CheckStatus.Pass, ResultText = "The graphics card is running at a normal temperature.", FixLabel = "See what to do", RealCheck = GpuDiagnosticsService.CheckGraphicsCard,
+                            FixInfoText = GraphicsCardGuidance },
+                        new() { Label = "Checking drive temperatures", ScriptedStatus = CheckStatus.Pass, ResultText = "Your drives are at a safe temperature.", FixLabel = "See what to do", RealCheck = DriveDiagnosticsService.CheckDriveTemperature,
+                            FixInfoText = "Drives last longer when they stay cool, and fast M.2 solid-state drives run warm because they sit close to other parts. Check there is airflow over the drive, fit the heatsink that comes with the motherboard (or a small M.2 heatsink), and avoid packing drives tightly together in a case with no fan. Over about 70 degrees C, back up what matters, since heat shortens a drive's life." },
                         new() { Label = "Checking for thermal throttling", ScriptedStatus = CheckStatus.Pass, ResultText = "No throttling detected right now.", FixLabel = "See what to do", RealCheck = ThermalDiagnosticsService.CheckThermalThrottling, FixInfoText = ThrottlingGuidance },
+                        new() { Label = "Checking for sudden shutdowns", ScriptedStatus = CheckStatus.Pass, ResultText = "The PC hasn't shut off unexpectedly.", FixLabel = "See what to do", RealCheck = EventLogDiagnosticsService.CheckUnexpectedShutdowns,
+                            FixInfoText = SuddenShutdownGuidance },
                         new() { Label = "Checking the fans Windows can see", ScriptedStatus = CheckStatus.Pass, ResultText = "Fans are responding normally.", FixLabel = "How to check your fans", RealCheck = ThermalDiagnosticsService.CheckFans,
-                            FixInfoText = "Windows can't measure fan speed on most PCs, so this relies on your ears and a look inside. Loud, grinding or rattling means a worn fan or one hitting a cable. A fan that's silent when the PC is hot means it has stopped. On a desktop, switch the PC off and unplug it, open the side panel and blow dust from the fans, filters and heatsink with compressed air, holding the fan blades still so they don't over-spin. On a laptop, blow air through the vents; for a deeper clean, a technician can open it. Fan curves can also be changed in the BIOS or with the maker's own fan software." },
-                        new() { Label = "Checking how hard the CPU is working", ScriptedStatus = CheckStatus.Pass, ResultText = "CPU usage is normal.", FixLabel = "See what to do", RealCheck = SystemDiagnosticsService.CheckCpuLoad,
+                            FixInfoText = FanGuidance },
+                        new() { Label = "Checking how hard the CPU is working", ScriptedStatus = CheckStatus.Pass, ResultText = "CPU usage is normal.", FixLabel = "See what to do", RealCheck = () => SystemDiagnosticsService.CheckCpuLoad(includeBusiestPrograms: false), // the next check lists the busy programs
                             FixInfoText = "A CPU that works hard makes heat, and heat makes fans loud. Open Task Manager (Ctrl+Shift+Esc), sort by CPU, and close what you don't need. Games and video editing legitimately run the fans hard. A PC that's loud while doing nothing has a program stuck in the background, so check the next item." },
                         new() { Label = "Checking what is keeping the CPU busy", ScriptedStatus = CheckStatus.Warn, ResultText = "One background app is using significant CPU.", FixLabel = "Show top processes", RealCheck = SystemDiagnosticsService.CheckTopCpuConsumer,
                             FixInfoText = "Open Task Manager (Ctrl+Shift+Esc) and sort the Processes tab by CPU. If the busy program is one you don't need, right-click it and choose End task. If it's a Windows process such as Antimalware Service Executable or Windows Update, it usually settles after a scan or update finishes. If it never settles, or you don't recognise the name, run the Security checks option on the Home screen." },
@@ -172,33 +221,51 @@ public static class VitalsCatalog
                 },
                 new Symptom
                 {
-                    Id = "drivefail", Title = "A drive might be failing",
+                    Id = "drivefail", Title = "A drive might be failing", ReportTitle = "Drive health report",
                     Subtitle = "Check drive health before you lose anything.",
                     Checks = new List<CheckDefinition>
                     {
                         new() { Label = "Reading drive health status", ScriptedStatus = CheckStatus.Bad, ResultText = "Your drive is reporting early signs of wear.", FixLabel = "Back up this drive now", RealCheck = DriveDiagnosticsService.CheckDriveHealth, FixInfoText = BackupGuidance },
+                        new() { Label = "Asking the drives if they expect to fail", ScriptedStatus = CheckStatus.Pass, ResultText = "No drive reports a failure warning or bad sectors.", FixLabel = "See what to do", RealCheck = SmartDiagnosticsService.CheckFailurePrediction,
+                            FixInfoText = SmartGuidance },
                         new() { Label = "Checking drive wear and temperature", ScriptedStatus = CheckStatus.Pass, ResultText = "Your drives report normal wear and temperature.", FixLabel = "See what to do", RealCheck = DriveDiagnosticsService.CheckDriveWear,
-                            FixInfoText = "SSDs wear out by amount written, and a drive reporting most of its life used should be replaced soon. A hot drive (over about 60 degrees C) ages faster: check airflow around it, and for an M.2 drive consider a heatsink. In both cases, back up what matters first. Hard drives usually don't report wear at all, so for those the health and error checks matter more." },
-                        new() { Label = "Checking free space", ScriptedStatus = CheckStatus.Pass, ResultText = "Plenty of free space available.", FixLabel = "Clean temporary files", RealCheck = SystemDiagnosticsService.CheckFreeDiskSpace, Tier = FixTier.SafeAutoFix, ApplyFix = SystemDiagnosticsService.CleanTempFilesAsync },
+                            FixInfoText = DriveWearGuidance },
                         new() { Label = "Checking for read/write errors", ScriptedStatus = CheckStatus.Warn, ResultText = "A few recoverable errors were found.", FixLabel = "Show error details", RealCheck = EventLogDiagnosticsService.CheckDiskErrors,
-                            FixInfoText = "Windows logs a disk error every time a read or write failed. A single one can be a loose cable or a bad shutdown. Repeated ones mean trouble. Open Event Viewer (press the Windows key, type Event Viewer) > Windows Logs > System, and look for entries from \"disk\" or \"Ntfs\" to see which drive. Back up first, then check the drive's cable and run a disk check: open File Explorer, right-click the drive > Properties > Tools > Check." },
+                            FixInfoText = DriveErrorGuidance },
+                        new() { Label = "Checking for crashes caused by a drive", ScriptedStatus = CheckStatus.Pass, ResultText = "No blue screens point at a drive.", FixLabel = "See what to do", RealCheck = EventLogDiagnosticsService.CheckStorageCrashes,
+                            FixInfoText = "Some blue screen stop codes mean Windows asked a drive for something it needed and couldn't get it. That is often a failing drive or a loose cable, and bad memory can look the same. Back up what matters, check the other results on this card, and with the PC off and unplugged reseat the drive's cables. If it happens again, run Windows Memory Diagnostic (press the Windows key, type it) to rule out memory, and have the drive tested." },
                         new() { Label = "Checking whether Windows wants to scan a drive", ScriptedStatus = CheckStatus.Pass, ResultText = "No drive is flagged as needing a disk check.", FixLabel = "How to scan a drive", RealCheck = BootDiagnosticsService.CheckDiskFlags,
                             FixInfoText = "Windows sets this flag when a drive wasn't shut down cleanly or when it found errors it couldn't fix on its own. Back up what matters first. Then open File Explorer, right-click the flagged drive > Properties > Tools > Check > Scan drive. For a full repair, open Terminal as administrator and run chkdsk with the drive letter and /f; Windows may ask to run it at the next restart, which is normal." },
+                        new() { Label = "Checking free space", ScriptedStatus = CheckStatus.Pass, ResultText = "Plenty of free space available.", FixLabel = "Clean temporary files", RealCheck = SystemDiagnosticsService.CheckFreeDiskSpace, Tier = FixTier.SafeAutoFix, ApplyFix = SystemDiagnosticsService.CleanTempFilesAsync, FixInfoText = FreeSpaceGuidance },
                     }
                 },
                 new Symptom
                 {
-                    Id = "hwall", Title = "Not sure — check everything", IsCatchAll = true,
+                    Id = "hwall", Title = "Not sure — check everything", ReportTitle = "Hardware report", IsCatchAll = true,
                     Subtitle = "A general hardware health check, top to bottom.",
                     Checks = new List<CheckDefinition>
                     {
+                        new() { Label = "Listing what this PC is made of", ScriptedStatus = CheckStatus.Pass, ResultText = "The processor, memory and graphics card are listed below.", RealCheck = HardwareDiagnosticsService.CheckHardwareSummary },
                         new() { Label = "Checking CPU health", ScriptedStatus = CheckStatus.Pass, ResultText = "Looks good.", FixLabel = "See what to do", RealCheck = SystemDiagnosticsService.CheckCpuLoad,
                             FixInfoText = "A busy CPU means something is working hard right now. Open Task Manager (Ctrl+Shift+Esc), sort by CPU, and close what you don't need. The \"My computer feels slow\" card goes deeper." },
                         new() { Label = "Checking memory health", ScriptedStatus = CheckStatus.Pass, ResultText = "Looks good.", FixLabel = "See what to do", RealCheck = SystemDiagnosticsService.CheckMemoryUsage,
                             FixInfoText = "Open Task Manager (Ctrl+Shift+Esc), click the Memory column, and close the biggest programs you don't need, browser tabs first. If memory is high even with little open, adding RAM is the lasting fix." },
-                        new() { Label = "Checking drive health", ScriptedStatus = CheckStatus.Pass, ResultText = "Looks good.", FixLabel = "Back up this drive now", RealCheck = DriveDiagnosticsService.CheckDriveHealth, FixInfoText = BackupGuidance },
+                        new() { Label = "Checking the memory sticks", ScriptedStatus = CheckStatus.Pass, ResultText = "The memory is installed and running at its full speed.", FixLabel = "See what to do", RealCheck = HardwareDiagnosticsService.CheckInstalledMemory, FixInfoText = InstalledMemoryGuidance },
+                        new() { Label = "Checking the last memory test", ScriptedStatus = CheckStatus.Pass, ResultText = "Windows' memory test found no errors.", FixLabel = "See what to do", RealCheck = EventLogDiagnosticsService.CheckMemoryTestResults, FixInfoText = MemoryTestGuidance },
+                        new() { Label = "Checking for hardware errors Windows logged", ScriptedStatus = CheckStatus.Pass, ResultText = "Windows hasn't logged any hardware errors.", FixLabel = "See what to do", RealCheck = EventLogDiagnosticsService.CheckHardwareErrors, FixInfoText = HardwareErrorGuidance },
                         new() { Label = "Checking temperatures", ScriptedStatus = CheckStatus.Pass, ResultText = "All within normal range.", FixLabel = "Show cooling tips", RealCheck = ThermalDiagnosticsService.CheckTemperature, FixInfoText = CoolingGuidance },
                         new() { Label = "Checking whether the CPU is being slowed down", ScriptedStatus = CheckStatus.Pass, ResultText = "The CPU isn't being slowed down.", FixLabel = "See what to do", RealCheck = ThermalDiagnosticsService.CheckThermalThrottling, FixInfoText = ThrottlingGuidance },
+                        new() { Label = "Checking the graphics card", ScriptedStatus = CheckStatus.Pass, ResultText = "The graphics card is running at a normal temperature.", FixLabel = "See what to do", RealCheck = GpuDiagnosticsService.CheckGraphicsCard, FixInfoText = GraphicsCardGuidance },
+                        new() { Label = "Checking for graphics driver crashes", ScriptedStatus = CheckStatus.Pass, ResultText = "The graphics driver hasn't stopped responding.", FixLabel = "See what to do", RealCheck = EventLogDiagnosticsService.CheckGraphicsResets, FixInfoText = GraphicsResetGuidance },
+                        new() { Label = "Checking the fans Windows can see", ScriptedStatus = CheckStatus.Pass, ResultText = "Fans are responding normally.", FixLabel = "How to check your fans", RealCheck = ThermalDiagnosticsService.CheckFans, FixInfoText = FanGuidance },
+                        new() { Label = "Checking drive health", ScriptedStatus = CheckStatus.Pass, ResultText = "Looks good.", FixLabel = "Back up this drive now", RealCheck = DriveDiagnosticsService.CheckDriveHealth, FixInfoText = BackupGuidance },
+                        new() { Label = "Asking the drives if they expect to fail", ScriptedStatus = CheckStatus.Pass, ResultText = "No drive reports a failure warning or bad sectors.", FixLabel = "See what to do", RealCheck = SmartDiagnosticsService.CheckFailurePrediction, FixInfoText = SmartGuidance },
+                        new() { Label = "Checking drive wear and temperature", ScriptedStatus = CheckStatus.Pass, ResultText = "Your drives report normal wear and temperature.", FixLabel = "See what to do", RealCheck = DriveDiagnosticsService.CheckDriveWear, FixInfoText = DriveWearGuidance },
+                        new() { Label = "Checking for read/write errors", ScriptedStatus = CheckStatus.Pass, ResultText = "Windows hasn't logged any drive errors.", FixLabel = "Show error details", RealCheck = EventLogDiagnosticsService.CheckDiskErrors, FixInfoText = DriveErrorGuidance },
+                        new() { Label = "Checking free space", ScriptedStatus = CheckStatus.Pass, ResultText = "Plenty of free space available.", FixLabel = "Clean temporary files", RealCheck = SystemDiagnosticsService.CheckFreeDiskSpace, Tier = FixTier.SafeAutoFix, ApplyFix = SystemDiagnosticsService.CleanTempFilesAsync, FixInfoText = FreeSpaceGuidance },
+                        new() { Label = "Checking for sudden shutdowns", ScriptedStatus = CheckStatus.Pass, ResultText = "The PC hasn't shut off unexpectedly.", FixLabel = "See what to do", RealCheck = EventLogDiagnosticsService.CheckUnexpectedShutdowns, FixInfoText = SuddenShutdownGuidance },
+                        new() { Label = "Checking for devices with problems", ScriptedStatus = CheckStatus.Pass, ResultText = "Device Manager shows no devices with problems.", FixLabel = "See what to do", RealCheck = HardwareDiagnosticsService.CheckDeviceProblems, FixInfoText = DeviceProblemGuidance },
+                        new() { Label = "Checking the battery", ScriptedStatus = CheckStatus.Pass, ResultText = "The battery still holds most of its original charge.", FixLabel = "See what to do", RealCheck = HardwareDiagnosticsService.CheckBattery, FixInfoText = BatteryGuidance },
                     }
                 },
             }
@@ -214,7 +281,7 @@ public static class VitalsCatalog
             {
                 new Symptom
                 {
-                    Id = "crash", Title = "A program keeps crashing",
+                    Id = "crash", Title = "A program keeps crashing", ReportTitle = "Program crash report",
                     Subtitle = "Check for common causes of repeated crashes.",
                     Checks = new List<CheckDefinition>
                     {
@@ -228,7 +295,7 @@ public static class VitalsCatalog
                 },
                 new Symptom
                 {
-                    Id = "boot", Title = "Computer won't start up properly",
+                    Id = "boot", Title = "Computer won't start up properly", ReportTitle = "Startup report",
                     Subtitle = "Check startup, updates, and disk issues.",
                     Checks = new List<CheckDefinition>
                     {
@@ -245,7 +312,7 @@ public static class VitalsCatalog
                 },
                 new Symptom
                 {
-                    Id = "resource", Title = "Something's using too much CPU or RAM",
+                    Id = "resource", Title = "Something's using too much CPU or RAM", ReportTitle = "CPU and RAM report",
                     Subtitle = "Find out what's eating your resources.",
                     Checks = new List<CheckDefinition>
                     {
@@ -272,13 +339,13 @@ public static class VitalsCatalog
             {
                 new Symptom
                 {
-                    Id = "update", Title = "Windows won't update",
+                    Id = "update", Title = "Windows won't update", ReportTitle = "Windows Update report",
                     Subtitle = "Check what's blocking the update process.",
                     Checks = new List<CheckDefinition>
                     {
                         new() { Label = "Checking the Windows Update services", ScriptedStatus = CheckStatus.Pass, ResultText = "The update service is running.", FixLabel = "How to switch them back on", RealCheck = WindowsUpdateDiagnosticsService.CheckUpdateServices,
                             FixInfoText = "Windows Update needs four services to be allowed to run. If one is switched off, press Win+R, type services.msc and press Enter, double-click the named service, set Startup type to Manual (or Automatic for Background Intelligent Transfer and Cryptographic Services), and press Apply. They start themselves when needed, so seeing them \"Stopped\" is normal. Some \"PC optimizer\" tools switch these off, which is worth knowing if you've used one." },
-                        new() { Label = "Checking room on the Windows drive", ScriptedStatus = CheckStatus.Bad, ResultText = "Not enough free space to complete the update.", FixLabel = "Free up disk space", RealCheck = WindowsUpdateDiagnosticsService.CheckSystemDriveSpace, Tier = FixTier.SafeAutoFix, ApplyFix = SystemDiagnosticsService.CleanTempFilesAsync },
+                        new() { Label = "Checking room on the Windows drive", ScriptedStatus = CheckStatus.Bad, ResultText = "Not enough free space to complete the update.", FixLabel = "Free up disk space", RealCheck = WindowsUpdateDiagnosticsService.CheckSystemDriveSpace, Tier = FixTier.SafeAutoFix, ApplyFix = SystemDiagnosticsService.CleanTempFilesAsync, FixInfoText = FreeSpaceGuidance },
                         new() { Label = "Checking for stuck update files", ScriptedStatus = CheckStatus.Warn, ResultText = "Some leftover update files may be causing issues.", FixLabel = "How to clear the update cache", RealCheck = SystemDiagnosticsService.CheckStuckUpdateFiles,
                             FixInfoText = "A damaged download blocks every later update until it's cleared. Open Terminal as administrator (right-click Start > Terminal (Admin)) and run these four lines one at a time: net stop wuauserv, net stop bits, then rd /s /q C:\\Windows\\SoftwareDistribution\\Download, then net start bits, and finally net start wuauserv. Windows downloads what it needs again, so nothing is lost. Then open Settings > Windows Update and check for updates." },
                         new() { Label = "Checking whether Windows is waiting for a restart", ScriptedStatus = CheckStatus.Pass, ResultText = "Nothing is waiting for a restart.", FixLabel = "How to restart properly", RealCheck = WindowsUpdateDiagnosticsService.CheckPendingRestart, FixInfoText = RestartGuidance },
@@ -289,7 +356,7 @@ public static class VitalsCatalog
                 },
                 new Symptom
                 {
-                    Id = "settings", Title = "Settings keep resetting or acting weird",
+                    Id = "settings", Title = "Settings keep resetting or acting weird", ReportTitle = "Settings report",
                     Subtitle = "Check your system files and user profile.",
                     Checks = new List<CheckDefinition>
                     {
@@ -303,7 +370,7 @@ public static class VitalsCatalog
                 },
                 new Symptom
                 {
-                    Id = "general", Title = "General health check", IsCatchAll = true,
+                    Id = "general", Title = "General health check", ReportTitle = "General health report", IsCatchAll = true,
                     Subtitle = "A broad look at your system's overall condition.",
                     Checks = new List<CheckDefinition>
                     {
@@ -314,7 +381,7 @@ public static class VitalsCatalog
                         new() { Label = "Checking whether Windows is waiting for a restart", ScriptedStatus = CheckStatus.Pass, ResultText = "Nothing is waiting for a restart.", FixLabel = "How to restart properly", RealCheck = WindowsUpdateDiagnosticsService.CheckPendingRestart, FixInfoText = RestartGuidance },
                         new() { Label = "Checking recent errors", ScriptedStatus = CheckStatus.Pass, ResultText = "Nothing concerning found.", FixLabel = "How to read them", RealCheck = EventLogDiagnosticsService.CheckRecentSystemErrors,
                             FixInfoText = "Some errors are logged on every healthy PC, so a few mean little. To see them, press the Windows key, type Event Viewer, open Windows Logs > System, and click Filter Current Log > Error. Look at the Source column for names that repeat, and search the Event ID with the source name to find what it means. A pile of errors from \"disk\", \"Ntfs\" or \"volmgr\" means look at the drive cards; many from a driver or service name means that driver or service is the one to update or reinstall." },
-                        new() { Label = "Checking room on the Windows drive", ScriptedStatus = CheckStatus.Pass, ResultText = "Plenty of room.", FixLabel = "Free up disk space", RealCheck = WindowsUpdateDiagnosticsService.CheckSystemDriveSpace, Tier = FixTier.SafeAutoFix, ApplyFix = SystemDiagnosticsService.CleanTempFilesAsync },
+                        new() { Label = "Checking room on the Windows drive", ScriptedStatus = CheckStatus.Pass, ResultText = "Plenty of room.", FixLabel = "Free up disk space", RealCheck = WindowsUpdateDiagnosticsService.CheckSystemDriveSpace, Tier = FixTier.SafeAutoFix, ApplyFix = SystemDiagnosticsService.CleanTempFilesAsync, FixInfoText = FreeSpaceGuidance },
                     }
                 },
             }

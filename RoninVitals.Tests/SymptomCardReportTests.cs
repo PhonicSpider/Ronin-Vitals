@@ -6,7 +6,7 @@ using Xunit;
 
 namespace RoninVitals.Tests;
 
-/// <summary>The "View report" button on a card. Shares ReportService's settable folder, so it runs one at a time.</summary>
+/// <summary>The "Show report" button on a card and the report that opens by itself. Shares ReportService's settable folder, so it runs one at a time.</summary>
 [Collection(ReportServiceCollection.Name)]
 public sealed class SymptomCardReportTests : IDisposable
 {
@@ -143,12 +143,12 @@ public sealed class SymptomCardReportTests : IDisposable
     {
         var card = MakeCard("Security report", _ => { });
         await card.RunDiagnosticCommand.ExecuteAsync(null);
-        Assert.Equal("View report", card.ReportButtonLabel);
+        Assert.Equal("Show report", card.ReportButtonLabel);
 
         await card.ViewReportCommand.ExecuteAsync(null);
 
         Assert.False(card.IsCreatingReport);
-        Assert.Equal("View report", card.ReportButtonLabel);
+        Assert.Equal("Show report", card.ReportButtonLabel);
     }
 
     [Fact]
@@ -203,5 +203,71 @@ public sealed class SymptomCardReportTests : IDisposable
         card.ResetRun();
 
         Assert.Empty(card.Checks[0].Tables);
+    }
+
+    // ── The report opens by itself, and the button brings it back ───────────
+
+    [Fact]
+    public async Task AReport_OpensByItselfWhenTheChecksFinish()
+    {
+        var shown = new List<ReportPreviewViewModel>();
+        var card = MakeCard("Slow computer report", shown.Add);
+
+        await card.RunDiagnosticCommand.ExecuteAsync(null);
+
+        var report = Assert.Single(shown);
+        Assert.Equal("Slow computer report", report.Title);
+        Assert.Contains("One program is open.", report.Html);
+    }
+
+    [Fact]
+    public async Task AReport_DoesNotOpenWhenTheSettingIsOff()
+    {
+        var shown = new List<ReportPreviewViewModel>();
+        var card = MakeCard("Slow computer report", shown.Add);
+        SymptomCardViewModel.ShowReportAutomatically = false;
+        try { await card.RunDiagnosticCommand.ExecuteAsync(null); }
+        finally { SymptomCardViewModel.ShowReportAutomatically = true; }
+
+        Assert.Empty(shown);
+        Assert.True(card.ShowReportButton);
+    }
+
+    [Fact]
+    public async Task AReport_DoesNotOpenOnACardWithoutOne()
+    {
+        var shown = new List<ReportPreviewViewModel>();
+        var card = MakeCard(null, shown.Add);
+
+        await card.RunDiagnosticCommand.ExecuteAsync(null);
+
+        Assert.Empty(shown);
+    }
+
+    [Fact]
+    public async Task TheShowReportButton_OpensTheReportAgainAfterItWasClosed()
+    {
+        var shown = new List<ReportPreviewViewModel>();
+        var card = MakeCard("Slow computer report", shown.Add);
+        await card.RunDiagnosticCommand.ExecuteAsync(null);
+
+        await card.ViewReportCommand.ExecuteAsync(null);
+
+        Assert.Equal(2, shown.Count);
+    }
+
+    [Fact]
+    public async Task ARunThatWasAbandonedMidWay_NeverShowsAReportOrTheButton()
+    {
+        var shown = new List<ReportPreviewViewModel>();
+        var card = MakeCard("Slow computer report", shown.Add);
+
+        var run = card.RunDiagnosticCommand.ExecuteAsync(null);
+        card.ResetRun(); // the user backed out of the card while it was still checking
+        await run;
+
+        Assert.Empty(shown);
+        Assert.False(card.ShowReportButton);
+        Assert.False(card.HasRunOnce);
     }
 }

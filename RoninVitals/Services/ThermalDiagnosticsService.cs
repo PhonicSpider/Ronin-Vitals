@@ -11,17 +11,15 @@ public static partial class ThermalDiagnosticsService
     private const string ThermalZoneQuery = "SELECT Name, HighPrecisionTemperature, PercentPassiveLimit, ThrottleReasons FROM Win32_PerfFormattedData_Counters_ThermalZoneInformation";
     private const long MillisecondsPerDay = 86_400_000;
 
-    private sealed record ThermalZone(string Name, double Celsius, uint PassiveLimitPercent, uint ThrottleReasons);
-
-    private static List<ThermalZone> ReadThermalZones()
+    private static List<ThermalSensorReading> ReadThermalZones()
     {
         using var searcher = new ManagementObjectSearcher(ThermalZoneQuery);
-        var zones = new List<ThermalZone>();
+        var zones = new List<ThermalSensorReading>();
         foreach (ManagementBaseObject zone in searcher.Get())
         {
             using (zone)
             {
-                zones.Add(new ThermalZone(
+                zones.Add(new ThermalSensorReading(
                     Name: zone["Name"]?.ToString() ?? "thermal zone",
                     Celsius: ThermalRules.TenthsOfKelvinToCelsius(Convert.ToDouble(zone["HighPrecisionTemperature"] ?? 0)),
                     PassiveLimitPercent: Convert.ToUInt32(zone["PercentPassiveLimit"] ?? 100u),
@@ -42,7 +40,7 @@ public static partial class ThermalDiagnosticsService
 
             var hottest = zones.MaxBy(zone => zone.Celsius)!;
             var detail = string.Join("; ", zones.Select(zone => $"{zone.Name}: {zone.Celsius:0.0} °C"));
-            return ThermalRules.JudgeTemperature(hottest.Celsius) with { TechCommand = techCommand, TechDetail = detail };
+            return ThermalRules.JudgeTemperature(hottest.Celsius) with { TechCommand = techCommand, TechDetail = detail, Tables = ThermalRules.BuildSensorTables(zones) };
         }
         catch (Exception exception) when (exception is ManagementException or UnauthorizedAccessException)
         {
@@ -59,13 +57,18 @@ public static partial class ThermalDiagnosticsService
         {
             var zones = ReadThermalZones();
             var throttlingNow = zones.Any(zone => zone.PassiveLimitPercent < 100 || zone.ThrottleReasons != 0);
-            var limitEvents = EventLogDiagnosticsService.ReadEvents("System", query).Count;
+            var limitEvents = EventLogDiagnosticsService.ReadEvents("System", query);
 
             var zoneDetail = zones.Count == 0
                 ? "No thermal zones reported"
                 : string.Join(", ", zones.Select(zone => $"{zone.Name} passive limit {zone.PassiveLimitPercent}%, throttle reasons {zone.ThrottleReasons}"));
-            var detail = $"{zoneDetail}. Firmware speed-limit events (ID 37) in {ThermalRules.RecentThrottleDays} days: {limitEvents}.";
-            return ThermalRules.JudgeThrottling(throttlingNow, limitEvents) with { TechCommand = techCommand, TechDetail = detail };
+            var detail = $"{zoneDetail}. Firmware speed-limit events (ID 37) in {ThermalRules.RecentThrottleDays} days: {limitEvents.Count}.";
+            return ThermalRules.JudgeThrottling(throttlingNow, limitEvents.Count) with
+            {
+                TechCommand = techCommand,
+                TechDetail = detail,
+                Tables = ThermalRules.BuildSlowdownTables(limitEvents.Select(logged => logged.Time).ToList()),
+            };
         }
         catch (Exception exception) when (exception is ManagementException or EventLogException or UnauthorizedAccessException)
         {
@@ -87,11 +90,38 @@ public static partial class ThermalDiagnosticsService
 
             var problems = statuses.Count(status => !status.Equals("OK", StringComparison.OrdinalIgnoreCase) && !status.Equals("Unknown", StringComparison.OrdinalIgnoreCase));
             var detail = statuses.Count == 0 ? "Win32_Fan returned no devices." : $"Statuses: {string.Join(", ", statuses)}.";
-            return ThermalRules.JudgeFans(statuses.Count, problems) with { TechCommand = techCommand, TechDetail = detail };
+            return ThermalRules.JudgeFans(statuses.Count, problems) with { TechCommand = techCommand, TechDetail = detail, Tables = ReadHardwareTables() };
         }
         catch (Exception exception) when (exception is ManagementException or UnauthorizedAccessException)
         {
             return new CheckResult(CheckStatus.Warn, "Couldn't read the fan list from Windows.", techCommand, CheckText.DescribeException(exception));
+        }
+    }
+
+    /// <summary>The processor, graphics cards and kind of PC, so the report says what is being cooled. Empty if Windows won't say.</summary>
+    private static IReadOnlyList<ReportTable> ReadHardwareTables()
+    {
+        try
+        {
+            using var processors = new ManagementObjectSearcher("SELECT Name, NumberOfCores, NumberOfLogicalProcessors FROM Win32_Processor");
+            using var processor = processors.Get().Cast<ManagementBaseObject>().FirstOrDefault();
+            using var cards = new ManagementObjectSearcher("SELECT Name FROM Win32_VideoController");
+            var graphics = cards.Get().Cast<ManagementBaseObject>().Select(card => { using (card) return card["Name"]?.ToString(); }).OfType<string>().ToList();
+            using var enclosures = new ManagementObjectSearcher("SELECT ChassisTypes FROM Win32_SystemEnclosure");
+            using var enclosure = enclosures.Get().Cast<ManagementBaseObject>().FirstOrDefault();
+            var chassisTypes = (enclosure?["ChassisTypes"] as ushort[] ?? []).Select(type => (int)type).ToList();
+
+            if (processor is null) return [];
+            return ThermalRules.BuildHardwareTables(new PcHardware(
+                Processor: processor["Name"]?.ToString()?.Trim() ?? "Unknown processor",
+                PhysicalCores: Convert.ToInt32(processor["NumberOfCores"] ?? 0),
+                LogicalProcessors: Convert.ToInt32(processor["NumberOfLogicalProcessors"] ?? 0),
+                GraphicsCards: graphics,
+                Chassis: ThermalRules.DescribeChassis(chassisTypes)));
+        }
+        catch (Exception exception) when (exception is ManagementException or UnauthorizedAccessException)
+        {
+            return [];
         }
     }
 

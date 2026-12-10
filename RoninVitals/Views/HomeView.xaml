@@ -213,6 +213,32 @@
             </Grid>
         </Button>
 
+        <Button Style="{StaticResource SectionTile}" Margin="0,12,0,0" HorizontalContentAlignment="Stretch"
+                Command="{Binding OpenDebloatCommand}">
+            <Grid>
+                <Grid.ColumnDefinitions>
+                    <ColumnDefinition Width="Auto"/>
+                    <ColumnDefinition Width="*"/>
+                </Grid.ColumnDefinitions>
+                <Border Style="{StaticResource IconWrap}" Width="34" Height="34" Background="{StaticResource Vitals.BlueDim.Brush}" Margin="0,0,14,0">
+                    <Viewbox Width="17" Height="17">
+                        <Canvas Width="24" Height="24">
+                            <!-- bin: lid, body and two ribs -->
+                            <Path Data="M4,7 L20,7 M9,7 L9,4 L15,4 L15,7 M6,7 L7,20 L17,20 L18,7 M10,11 L10,16 M14,11 L14,16"
+                                  Stroke="{StaticResource Vitals.Blue.Brush}" StrokeThickness="1.8"
+                                  StrokeStartLineCap="Round" StrokeEndLineCap="Round" StrokeLineJoin="Round"/>
+                        </Canvas>
+                    </Viewbox>
+                </Border>
+                <StackPanel Grid.Column="1" VerticalAlignment="Center">
+                    <TextBlock Text="Debloat Windows" FontFamily="{StaticResource Vitals.Font.Display}"
+                               FontSize="13.5" FontWeight="SemiBold" Foreground="{StaticResource Vitals.Text.Brush}"/>
+                    <TextBlock Text="Remove preinstalled apps and switch off ads, tracking and AI extras - you choose each one"
+                               Style="{StaticResource Vitals.Text.Body}" FontSize="11.5" Margin="0,2,0,0"/>
+                </StackPanel>
+            </Grid>
+        </Button>
+
         <!-- Cards supplied by optional modules. Collapsed, and taking no space, when there are none. -->
         <ItemsControl ItemsSource="{Binding ModuleCards}"
                       Visibility="{Binding HasModuleCards, Converter={StaticResource BoolToVis}}">

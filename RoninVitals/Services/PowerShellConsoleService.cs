@@ -19,6 +19,9 @@ public sealed class PowerShellConsoleService : IDisposable
         _process = process;
     }
 
+    /// <summary>The PowerShell process id. Internal so tests can check what survives Dispose.</summary>
+    internal int ProcessId => _process.Id;
+
     public static Task<PowerShellConsoleService> CreateAsync()
     {
         var startInfo = new ProcessStartInfo
@@ -87,14 +90,11 @@ public sealed class PowerShellConsoleService : IDisposable
     {
         try
         {
-            if (!_process.HasExited)
-            {
-                _process.StandardInput.WriteLine("exit");
-                _process.StandardInput.Flush();
-                if (!_process.WaitForExit(1000)) _process.Kill();
-            }
+            // No graceful "exit": the session holds nothing worth saving, and a polite exit would leave
+            // anything the shell started (ping, a stuck installer) running on its own.
+            if (!_process.HasExited) _process.Kill(entireProcessTree: true);
         }
-        catch (Exception exception) when (exception is InvalidOperationException or IOException or Win32Exception)
+        catch (Exception exception) when (exception is InvalidOperationException or IOException or Win32Exception or AggregateException)
         {
             // The process already exited or its pipe closed; nothing left to clean up.
         }
