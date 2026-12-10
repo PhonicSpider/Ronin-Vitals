@@ -78,6 +78,18 @@ public static partial class BootRules
         return new CheckResult(CheckStatus.Pass, "No drive is flagged as needing a disk check.");
     }
 
+    /// <summary>Each drive and whether Windows has flagged it for a disk check.</summary>
+    public static IReadOnlyList<ReportTable> BuildDirtyTables(IReadOnlyList<(string Drive, DirtyState State)> drives)
+    {
+        if (drives.Count == 0) return [];
+
+        var rows = drives.Select(drive => new ReportRow(
+            [drive.Drive, drive.State switch { DirtyState.Dirty => "Flagged: needs a disk check", DirtyState.Clean => "Clean", _ => "Couldn't be read" }],
+            drive.State switch { DirtyState.Dirty => ReportRowEmphasis.Notable, DirtyState.Unknown => ReportRowEmphasis.Muted, _ => ReportRowEmphasis.Normal })).ToList();
+
+        return [new ReportTable("Disk-check flag on each drive", ["Drive", "Flag"], rows)];
+    }
+
     [GeneratedRegex(@"0x[0-9a-fA-F]{8}")]
     private static partial Regex StopCodePattern();
 

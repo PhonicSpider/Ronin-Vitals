@@ -125,14 +125,14 @@
                             <StackPanel Visibility="Collapsed" Opacity="0" Margin="16,0,16,18" Loaded="ExpandPanel_Loaded">
                                 <Button Content="Back to options" Command="{Binding CollapseCommand}" Style="{StaticResource Vitals.InlineBackButton}" Margin="0,0,0,12"/>
 
-                                <!-- "Gathering information..." pre-flight step - shown once per expand, before
+                                <!-- "Checking Your Vitals..." pre-flight step - shown once per expand, before
                                      the checklist appears. Animated ellipsis + a traveling copy of the app's
                                      pulse-line glyph sweeping left to right, looping - not a percentage bar,
                                      since there's nothing meaningful to measure progress against. -->
                                 <StackPanel Visibility="{Binding IsGatheringInfo, Converter={StaticResource BoolToVis}}"
                                             HorizontalAlignment="Center" Margin="0,32,0,32">
                                     <StackPanel x:Name="GatheringLabelRow" Orientation="Horizontal" HorizontalAlignment="Center">
-                                        <TextBlock Text="Gathering information" FontSize="13.5" Foreground="{StaticResource Vitals.Text.Brush}"/>
+                                        <TextBlock Text="Checking Your Vitals" FontSize="13.5" Foreground="{StaticResource Vitals.Text.Brush}"/>
                                         <TextBlock Width="22" FontSize="13.5" Foreground="{StaticResource Vitals.Text.Brush}">
                                             <TextBlock.Triggers>
                                                 <EventTrigger RoutedEvent="Loaded">
@@ -156,7 +156,7 @@
                                          and valley depth, like an actual heart monitor trace. Stretch="Fill"
                                          forces the Canvas's fixed 80x32 coordinate space to fill whatever width
                                          is bound below, so the glyph always spans the full width of the
-                                         "Gathering information..." text row regardless of its own aspect ratio. -->
+                                         "Checking Your Vitals..." text row regardless of its own aspect ratio. -->
                                     <Viewbox Width="{Binding ActualWidth, ElementName=GatheringLabelRow}" Height="32"
                                              Stretch="Fill" Margin="0,20,0,0" HorizontalAlignment="Center">
                                         <Canvas Width="80" Height="32">
@@ -198,12 +198,18 @@
 
                                 <StackPanel Visibility="{Binding IsGatheringInfo, Converter={StaticResource InvBoolToVis}}">
                                 <TextBlock Style="{StaticResource Vitals.Text.Body}" FontSize="12.5" Margin="0,0,0,14">
-                                    <Run Text="We'll check "/><Run Text="{Binding CheckCount, Mode=OneWay}"/><Run Text=" things related to this."/>
+                                    <Run Text="We'll check "/><Run Text="{Binding CheckCount, Mode=OneWay}"/><Run Text=" things related to this and generate a report for you to view afterwards."/>
                                 </TextBlock>
 
                                 <Button Content="{Binding RunButtonLabel}" Style="{StaticResource Vitals.PrimaryButton}"
                                         Command="{Binding RunDiagnosticCommand}"
                                         IsEnabled="{Binding IsRunning, Converter={StaticResource InvBool}}" Margin="0,0,0,4"/>
+
+                                <!-- Shown only after a run has finished, and cleared whenever the card is reset (leaving it, or running again). -->
+                                <Button Content="{Binding ReportButtonLabel}" Style="{StaticResource Vitals.FixButton}" HorizontalAlignment="Left" Margin="0,8,0,0"
+                                        Command="{Binding ViewReportCommand}"
+                                        Visibility="{Binding ShowReportButton, Converter={StaticResource BoolToVis}}"
+                                        IsEnabled="{Binding IsCreatingReport, Converter={StaticResource InvBool}}"/>
 
                                 <ItemsControl ItemsSource="{Binding Checks}" Margin="0,16,0,0">
                                     <ItemsControl.ItemsPanel>
@@ -336,12 +342,6 @@
                                     </TextBlock>
                                 </Border>
 
-                                <!-- Only on cards with a ReportTitle (the Security card) and only after a run has finished. -->
-                                <StackPanel Margin="0,10,0,0" Visibility="{Binding ShowReportButton, Converter={StaticResource BoolToVis}}">
-                                    <Button Content="{Binding ReportButtonLabel}" Style="{StaticResource Vitals.FixButton}" HorizontalAlignment="Left"
-                                            Command="{Binding ViewReportCommand}"
-                                            IsEnabled="{Binding IsCreatingReport, Converter={StaticResource InvBool}}"/>
-                                </StackPanel>
                                 </StackPanel>
                             </StackPanel>
                         </StackPanel>

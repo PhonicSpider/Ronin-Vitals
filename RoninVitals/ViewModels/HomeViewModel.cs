@@ -11,16 +11,19 @@ public partial class HomeViewModel : ObservableObject
     private readonly Action<SectionKey> _navigateToSection;
     private readonly Action _navigateToDrivers;
     private readonly Action<ModuleCard> _openModuleCard;
+    private readonly Action _navigateToDebloat;
 
     public HomeViewModel(
         Action<SectionKey> navigateToSection,
         Action navigateToDrivers,
         IReadOnlyList<ModuleCard>? moduleCards = null,
-        Action<ModuleCard>? openModuleCard = null)
+        Action<ModuleCard>? openModuleCard = null,
+        Action? navigateToDebloat = null)
     {
         _navigateToSection = navigateToSection;
         _navigateToDrivers = navigateToDrivers;
         _openModuleCard = openModuleCard ?? (_ => { });
+        _navigateToDebloat = navigateToDebloat ?? (() => { });
         ModuleCards = moduleCards ?? [];
     }
 
@@ -44,6 +47,9 @@ public partial class HomeViewModel : ObservableObject
 
     [RelayCommand]
     private void OpenModuleCard(ModuleCard card) => _openModuleCard(card);
+
+    [RelayCommand]
+    private void OpenDebloat() => _navigateToDebloat();
 
     /// <summary>
     /// A standalone safety checkpoint, independent of any fix. Uses the same ConfirmationRequired path a risky fix would.

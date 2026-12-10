@@ -24,43 +24,66 @@ public static class DriveDiagnosticsService
             DriveHealthLevel.Unhealthy => new CheckResult(CheckStatus.Bad, $"{string.Join(", ", health.ConcerningDisks)} reporting a failure warning - back up now."),
             _ => new CheckResult(CheckStatus.Warn, "Couldn't read drive health status on this system."),
         };
-        return result with { TechCommand = techCommand, TechDetail = detail };
+        return result with { TechCommand = techCommand, TechDetail = detail, Tables = DriveRules.BuildHealthTables(health.Disks ?? []) };
     }
 
     /// <summary>Phrasing scales with disk count so it never contradicts the vitals strip's drive-letter count (physical disks and partitions differ).</summary>
     private static string HealthyDriveMessage(int diskCount, int partitionCount) => diskCount switch
     {
-        1 => "Your hard drive has come back healthy across all partitions.",
-        2 => $"Both hard drives have come back healthy across {partitionCount} drive partitions.",
-        _ => $"All {diskCount} hard drives report healthy across {partitionCount} drive partitions.",
+        1 => "Your drive has come back healthy across all partitions.",
+        2 => $"Both drives have come back healthy across {partitionCount} drive partitions.",
+        _ => $"All {diskCount} drives report healthy across {partitionCount} drive partitions.",
     };
 
+    private const string ReliabilityCommand = "Get-PhysicalDisk | Get-StorageReliabilityCounter | Select DeviceId,Wear,Temperature,PowerOnHours,ReadErrorsUncorrected,WriteErrorsUncorrected";
+
+    /// <summary>What the drives' own counters said, or the finished result to show when they couldn't be read.</summary>
+    private sealed record ReliabilityReading(IReadOnlyList<DiskReliability>? Disks, CheckResult? Failure);
+
     /// <summary>Reads SSD wear, temperature and uncorrected read errors. Windows only allows this with administrator rights.</summary>
-    public static CheckResult CheckDriveWear()
+    private static ReliabilityReading ReadReliability()
     {
-        const string techCommand = "Get-PhysicalDisk | Get-StorageReliabilityCounter | Select DeviceId,Wear,Temperature,PowerOnHours,ReadErrorsUncorrected";
         const string script =
             "$disks = @(Get-PhysicalDisk | ForEach-Object { $counter = $_ | Get-StorageReliabilityCounter; " +
-            "[pscustomobject]@{ Name = $_.FriendlyName; Wear = $counter.Wear; Temperature = $counter.Temperature; PowerOnHours = $counter.PowerOnHours; ReadErrorsUncorrected = $counter.ReadErrorsUncorrected } }); " +
+            "[pscustomobject]@{ Name = $_.FriendlyName; Wear = $counter.Wear; Temperature = $counter.Temperature; PowerOnHours = $counter.PowerOnHours; ReadErrorsUncorrected = $counter.ReadErrorsUncorrected; WriteErrorsUncorrected = $counter.WriteErrorsUncorrected } }); " +
             "ConvertTo-Json -InputObject $disks -Compress";
 
         if (!ElevationService.IsElevated)
-            return new CheckResult(CheckStatus.Warn, "Reading drive wear and temperature needs administrator rights.", techCommand, "The app isn't running as administrator.");
+            return new ReliabilityReading(null, new CheckResult(CheckStatus.Warn, "Reading drive wear and temperature needs administrator rights.", ReliabilityCommand, "The app isn't running as administrator."));
 
         var run = PowerShellRunner.Run(script, ReliabilityTimeout);
         if (!run.Succeeded)
-            return new CheckResult(CheckStatus.Warn, "Couldn't read wear and temperature from your drives.", techCommand, run.TimedOut ? "Timed out." : run.Error);
+            return new ReliabilityReading(null, new CheckResult(CheckStatus.Warn, "Couldn't read wear and temperature from your drives.", ReliabilityCommand, run.TimedOut ? "Timed out." : run.Error));
 
         try
         {
-            var disks = DriveRules.ParseReliability(run.Output);
-            var detail = string.Join("; ", disks.Select(disk => $"{disk.Name}: wear {Show(disk.WearPercent, "%")}, {Show(disk.TemperatureCelsius, " °C")}, {Show(disk.PowerOnHours, " h")} powered on, {Show(disk.UncorrectedReadErrors, "")} read errors"));
-            return DriveRules.JudgeReliability(disks) with { TechCommand = techCommand, TechDetail = detail };
+            return new ReliabilityReading(DriveRules.ParseReliability(run.Output), null);
         }
         catch (JsonException exception)
         {
-            return new CheckResult(CheckStatus.Warn, "Couldn't understand what the drives reported.", techCommand, CheckText.DescribeException(exception));
+            return new ReliabilityReading(null, new CheckResult(CheckStatus.Warn, "Couldn't understand what the drives reported.", ReliabilityCommand, CheckText.DescribeException(exception)));
         }
+    }
+
+    public static CheckResult CheckDriveWear()
+    {
+        var reading = ReadReliability();
+        if (reading.Failure is { } failure) return failure;
+
+        var disks = reading.Disks!;
+        var detail = string.Join("; ", disks.Select(disk => $"{disk.Name}: wear {Show(disk.WearPercent, "%")}, {Show(disk.TemperatureCelsius, " °C")}, {Show(disk.PowerOnHours, " h")} powered on, {Show(disk.UncorrectedReadErrors, "")} read errors, {Show(disk.UncorrectedWriteErrors, "")} write errors"));
+        return DriveRules.JudgeReliability(disks) with { TechCommand = ReliabilityCommand, TechDetail = detail, Tables = DriveRules.BuildReliabilityTables(disks) };
+    }
+
+    /// <summary>The same counters as the wear check, asked a different question: are the drives running hot?</summary>
+    public static CheckResult CheckDriveTemperature()
+    {
+        var reading = ReadReliability();
+        if (reading.Failure is { } failure) return failure;
+
+        var disks = reading.Disks!;
+        var detail = disks.Count == 0 ? "No drives reported." : string.Join("; ", disks.Select(disk => $"{disk.Name}: {Show(disk.TemperatureCelsius, " °C")}"));
+        return DriveRules.JudgeTemperatures(disks) with { TechCommand = ReliabilityCommand, TechDetail = detail, Tables = DriveRules.BuildTemperatureTables(disks) };
     }
 
     private static string Show<T>(T? value, string unit) where T : struct => value is null ? "not reported" : $"{value}{unit}";

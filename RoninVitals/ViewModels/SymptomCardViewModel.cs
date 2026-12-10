@@ -51,7 +51,7 @@ public partial class SymptomCardViewModel : ObservableObject
     /// <summary>How long after a diagnostic run starts before the Tech Mode console zooms in.</summary>
     public static TimeSpan TechConsoleRevealDelay { get; set; } = TimeSpan.FromSeconds(1);
 
-    /// <summary>Set by the "Gathering information..." pre-flight step (see GatherInformationAsync)
+    /// <summary>Set by the "Checking Your Vitals..." pre-flight step (see GatherInformationAsync)
     /// - re-verified drive/partition data for this machine, for future checks to draw on.</summary>
     public IReadOnlyList<DriveInventoryEntry> DriveInventory { get; private set; } = Array.Empty<DriveInventoryEntry>();
 
@@ -62,13 +62,22 @@ public partial class SymptomCardViewModel : ObservableObject
     /// ~40s the first time this was wired in.</summary>
     public static TimeSpan GatheringMinimumDuration { get; set; } = TimeSpan.FromSeconds(10);
 
+    /// <summary>
+    /// Whether a card's report opens by itself when its checks finish. A settable static so a future setting, and the tests,
+    /// can turn it off; the "Show report" button still works either way.
+    /// </summary>
+    public static bool ShowReportAutomatically { get; set; } = true;
+
+    /// <summary>Counts how many times the card has been reset, so a run the user backed out of can tell it is no longer wanted.</summary>
+    private int _runGeneration;
+
     public string RunButtonLabel => IsRunning ? "Checking…" : HasRunOnce ? "Run again" : "Run diagnostic";
 
     [ObservableProperty] private bool _isCreatingReport;
 
     /// <summary>The "View report" button shows once a run has finished, on cards that offer a report.</summary>
     public bool ShowReportButton => _symptom.ReportTitle is not null && HasRunOnce && !IsRunning;
-    public string ReportButtonLabel => IsCreatingReport ? "Preparing report…" : "View report";
+    public string ReportButtonLabel => IsCreatingReport ? "Preparing report…" : "Show report";
 
     partial void OnIsRunningChanged(bool value)
     {
@@ -96,6 +105,7 @@ public partial class SymptomCardViewModel : ObservableObject
 
     public void ResetRun()
     {
+        _runGeneration++;
         IsRunning = false;
         HasRunOnce = false;
         ShowSummary = false;
@@ -114,7 +124,7 @@ public partial class SymptomCardViewModel : ObservableObject
     }
 
     /// <summary>
-    /// Real background work for the "Gathering information..." pre-flight step shown once per
+    /// Real background work for the "Checking Your Vitals..." pre-flight step shown once per
     /// card expand, paced to a ~10s minimum so it reads as substantive rather than instant (the
     /// underlying WMI queries usually finish in well under a second on their own). The caller
     /// (SymptomsViewModel.ExpandCard) sets IsGatheringInfo=true before flipping IsExpanded, so
@@ -153,12 +163,19 @@ public partial class SymptomCardViewModel : ObservableObject
             _ = RevealTechConsoleAsync();
         }
 
+        var generation = _runGeneration;
         var issues = 0;
         foreach (var check in Checks)
         {
             check.Status = CheckStatus.Running;
             await Task.Delay(550);
+            if (generation != _runGeneration) return; // the user left the card; the reset already cleared everything
             await check.CompleteAsync();
+            if (generation != _runGeneration)
+            {
+                check.Reset(); // this result arrived after the reset and belongs to a run nobody is watching
+                return;
+            }
             if (check.Status != CheckStatus.Pass) issues++;
             Console?.AppendSystemLine(check.TechCommand ?? check.Label, check.TechDetail ?? check.ResultText);
         }
@@ -170,6 +187,8 @@ public partial class SymptomCardViewModel : ObservableObject
             ? "Everything checks out — no issues found here."
             : $"Found {issues} thing{(issues > 1 ? "s" : "")} worth fixing above.";
         ShowSummary = true;
+
+        if (ShowReportAutomatically && ShowReportButton) await ViewReportAsync();
     }
 
     /// <summary>Shows the results of the run just finished as a report in the app. Nothing is saved until the user asks, and nothing on the PC is changed.</summary>

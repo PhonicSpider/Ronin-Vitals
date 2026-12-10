@@ -1,4 +1,5 @@
 using RoninVitals.Models;
+using RoninVitals.Services;
 using RoninVitals.ViewModels;
 
 namespace RoninVitals.Tests;
@@ -107,4 +108,24 @@ public class SymptomsViewModelTests
         Assert.True(viewModel.Cards[1].IsExpanded);
         Assert.Same(viewModel.Cards[1], viewModel.ExpandedCard);
     }
+
+    [Fact]
+    public void TheShowReportButton_StaysAwayAfterLeavingACardAndComingBackUntilTheChecksRunAgain()
+    {
+        var viewModel = MakeViewModel();
+        var card = viewModel.Cards[0];
+        card.ExpandCommand.Execute(null);
+        card.HasRunOnce = true;
+        Assert.True(card.ShowReportButton);
+
+        viewModel.BackCommand.Execute(null);
+        card.ExpandCommand.Execute(null);
+
+        Assert.False(card.ShowReportButton);
+    }
+
+    [Fact]
+    public void EveryCardOffersAReport() =>
+        Assert.All(Enum.GetValues<SectionKey>().SelectMany(key => VitalsCatalog.GetSection(key).Symptoms),
+            symptom => Assert.False(string.IsNullOrWhiteSpace(symptom.ReportTitle), $"{symptom.Title} has no report title"));
 }

@@ -50,10 +50,108 @@ public class PowerShellConsoleServiceTests
     {
         var output = await RunAsync("1..3000 | ForEach-Object { Write-Error \"failure number $_\" }");
 
-        Assert.Contains("failure number 3000", output);
+        Assert.Matches(@"(?m)failure number 1\r?$", output);
+        Assert.Matches(@"(?m)failure number 3000\r?$", output);
     }
 
     [Fact]
     public async Task StillWorksAfterACommandFailed() =>
         Assert.Equal("ok", await RunAsync("Get-Date '", "Write-Output ok"));
+
+    [Fact]
+    public async Task StillWorksAfterARuntimeErrorIsThrown()
+    {
+        // A second failure trigger, independent of the parse error above.
+        var output = await RunAsync("throw 'x'", "Write-Output ok");
+
+        Assert.Equal("ok", output);
+    }
+
+    [Fact]
+    public async Task ARuntimeErrorIsPrintedNotSwallowed()
+    {
+        var output = await RunAsync("throw 'boom-marker'");
+
+        Assert.Contains("boom-marker", output);
+    }
+
+    [Fact]
+    public async Task DisposingAHungShellAlsoKillsTheProcessesItStarted()
+    {
+        var shell = await PowerShellConsoleService.CreateAsync();
+        System.Diagnostics.Process? child = null;
+        try
+        {
+            child = await StartChildAsync(shell);
+
+            // Keep the shell busy so "exit" queues behind it and Dispose has to force-kill.
+            _ = shell.RunCommandAsync("Start-Sleep 60");
+            await Task.Delay(500);
+
+            shell.Dispose();
+
+            Assert.True(child.WaitForExit(5000), "the child process outlived Dispose");
+        }
+        finally
+        {
+            shell.Dispose();
+            CleanUp(child);
+        }
+    }
+
+    [Fact]
+    public async Task DisposingAnIdleShellAlsoKillsTheProcessesItStarted()
+    {
+        var shell = await PowerShellConsoleService.CreateAsync();
+        System.Diagnostics.Process? child = null;
+        try
+        {
+            child = await StartChildAsync(shell);
+
+            shell.Dispose();
+
+            Assert.True(child.WaitForExit(5000), "the child process outlived Dispose");
+        }
+        finally
+        {
+            shell.Dispose();
+            CleanUp(child);
+        }
+    }
+
+    /// <summary>
+    /// Starts a long ping through the shell and returns a handle to it. Touching SafeHandle opens the OS
+    /// handle now, which pins this exact process, so a reused PID can't make the test watch something else.
+    /// </summary>
+    private static async Task<System.Diagnostics.Process> StartChildAsync(PowerShellConsoleService shell)
+    {
+        var idText = await shell.RunCommandAsync(
+            "(Start-Process ping -ArgumentList '-n','60','127.0.0.1' -PassThru -WindowStyle Hidden).Id").WaitAsync(HangLimit);
+        var childId = int.Parse(idText.Trim());
+        Assert.NotEqual(shell.ProcessId, childId);
+        var child = System.Diagnostics.Process.GetProcessById(childId);
+        _ = child.SafeHandle;
+        return child;
+    }
+
+    private static void CleanUp(System.Diagnostics.Process? child)
+    {
+        if (child is null) return;
+        try { if (!child.HasExited) child.Kill(); }
+        catch (InvalidOperationException) { }
+        child.Dispose();
+    }
+
+    [Fact]
+    public async Task ACommandThatKillsTheShellStillReturnsInsteadOfHanging()
+    {
+        // TEMPORARY: this pins today's quiet behavior, which is known to be the worst option.
+        // A null read ends both loops silently, so the call returns partial or empty output with no error.
+        // When ShellExited lands this test MUST flip to assert that explicit result. Do not keep it as is.
+        using var shell = await PowerShellConsoleService.CreateAsync();
+
+        var exception = await Record.ExceptionAsync(() => shell.RunCommandAsync("exit").WaitAsync(HangLimit));
+
+        Assert.IsNotType<TimeoutException>(exception);
+    }
 }

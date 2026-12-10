@@ -1,0 +1,264 @@
+<UserControl x:Class="RoninVitals.Views.DebloatView"
+             xmlns="http://schemas.microsoft.com/winfx/2006/xaml/presentation"
+             xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
+             xmlns:vm="clr-namespace:RoninVitals.ViewModels"
+             xmlns:conv="clr-namespace:RoninVitals.Converters">
+
+    <UserControl.Resources>
+        <BooleanToVisibilityConverter x:Key="BoolToVis"/>
+        <conv:InverseBoolToVisibilityConverter x:Key="InvBoolToVis"/>
+        <conv:InverseBoolConverter x:Key="InvBool"/>
+
+        <Style x:Key="TickBox" TargetType="CheckBox">
+            <Setter Property="Cursor" Value="Hand"/>
+            <Setter Property="VerticalAlignment" Value="Top"/>
+            <Setter Property="Margin" Value="0,1,12,0"/>
+            <Setter Property="Template">
+                <Setter.Value>
+                    <ControlTemplate TargetType="CheckBox">
+                        <Border x:Name="Box" Width="19" Height="19" CornerRadius="6" BorderThickness="1.5"
+                                Background="{StaticResource Vitals.Surface3.Brush}" BorderBrush="{StaticResource Vitals.MutedDim.Brush}">
+                            <TextBlock x:Name="Tick" Text="&#xE73E;" FontFamily="{StaticResource Vitals.Font.Icons}" FontSize="10"
+                                       Foreground="{StaticResource Vitals.OnAccent.Brush}"
+                                       HorizontalAlignment="Center" VerticalAlignment="Center" Visibility="Collapsed"/>
+                        </Border>
+                        <ControlTemplate.Triggers>
+                            <Trigger Property="IsChecked" Value="True">
+                                <Setter TargetName="Box" Property="Background" Value="{StaticResource Vitals.Teal.Brush}"/>
+                                <Setter TargetName="Box" Property="BorderBrush" Value="{StaticResource Vitals.Teal.Brush}"/>
+                                <Setter TargetName="Tick" Property="Visibility" Value="Visible"/>
+                            </Trigger>
+                            <Trigger Property="IsKeyboardFocused" Value="True">
+                                <Setter TargetName="Box" Property="BorderBrush" Value="{StaticResource Vitals.Blue.Brush}"/>
+                            </Trigger>
+                            <Trigger Property="IsEnabled" Value="False">
+                                <Setter TargetName="Box" Property="Opacity" Value="0.3"/>
+                            </Trigger>
+                        </ControlTemplate.Triggers>
+                    </ControlTemplate>
+                </Setter.Value>
+            </Setter>
+        </Style>
+
+        <!-- The shared primary button ignores Padding, so it is sized here to give its label room. -->
+        <Style x:Key="BarButton" TargetType="Button" BasedOn="{StaticResource Vitals.PrimaryButton}">
+            <Setter Property="MinWidth" Value="190"/>
+            <Setter Property="Height" Value="38"/>
+        </Style>
+
+        <!-- A boxed message that disappears when it has nothing to say. -->
+        <Style x:Key="Notice" TargetType="Border">
+            <Setter Property="Background" Value="{StaticResource Vitals.Surface2.Brush}"/>
+            <Setter Property="BorderThickness" Value="1"/>
+            <Setter Property="CornerRadius" Value="12"/>
+            <Setter Property="Padding" Value="14,12"/>
+            <Setter Property="Margin" Value="0,0,0,14"/>
+        </Style>
+
+        <DataTemplate x:Key="DebloatRow" DataType="{x:Type vm:DebloatRowViewModel}">
+            <Border BorderThickness="2" CornerRadius="12" Padding="13,12" Margin="0,0,0,7" ToolTip="{Binding ChangeDetail}">
+                <Border.Style>
+                    <Style TargetType="Border">
+                        <Setter Property="Background" Value="{StaticResource Vitals.Surface.Brush}"/>
+                        <Setter Property="BorderBrush" Value="{StaticResource Vitals.Border.Brush}"/>
+                        <Style.Triggers>
+                            <DataTrigger Binding="{Binding IsSelected}" Value="True">
+                                <Setter Property="Background" Value="{StaticResource Vitals.Surface2.Brush}"/>
+                                <Setter Property="BorderBrush" Value="{StaticResource Vitals.Teal.Brush}"/>
+                            </DataTrigger>
+                        </Style.Triggers>
+                    </Style>
+                </Border.Style>
+                <Grid>
+                    <Grid.ColumnDefinitions>
+                        <ColumnDefinition Width="Auto"/>
+                        <ColumnDefinition Width="*"/>
+                        <ColumnDefinition Width="Auto"/>
+                    </Grid.ColumnDefinitions>
+
+                    <CheckBox Style="{StaticResource TickBox}" IsChecked="{Binding IsSelected}" IsEnabled="{Binding CanSelect, Mode=OneWay}"
+                              AutomationProperties.Name="{Binding Item.Name}" AutomationProperties.HelpText="{Binding Item.Description}"/>
+
+                    <StackPanel Grid.Column="1">
+                        <StackPanel Orientation="Horizontal">
+                            <TextBlock Text="{Binding Item.Name}" FontFamily="{StaticResource Vitals.Font.Body.SemiBold}" FontWeight="SemiBold"
+                                       FontSize="13" Foreground="{StaticResource Vitals.Text.Brush}" VerticalAlignment="Center"/>
+                            <Border CornerRadius="6" Padding="7,2" Margin="8,0,0,0" Background="{StaticResource Vitals.Surface3.Brush}" VerticalAlignment="Center">
+                                <TextBlock Text="{Binding RiskTag}" FontFamily="{StaticResource Vitals.Font.Body.SemiBold}" FontSize="9.5" FontWeight="SemiBold">
+                                    <TextBlock.Style>
+                                        <Style TargetType="TextBlock">
+                                            <Setter Property="Foreground" Value="{StaticResource Vitals.Muted.Brush}"/>
+                                            <Style.Triggers>
+                                                <DataTrigger Binding="{Binding Item.NeedsCare}" Value="True">
+                                                    <Setter Property="Foreground" Value="{StaticResource Vitals.Yellow.Brush}"/>
+                                                </DataTrigger>
+                                            </Style.Triggers>
+                                        </Style>
+                                    </TextBlock.Style>
+                                </TextBlock>
+                            </Border>
+                        </StackPanel>
+                        <TextBlock Text="{Binding Item.Description}" Style="{StaticResource Vitals.Text.Body}" FontSize="12" Margin="0,3,0,0"/>
+                        <TextBlock Style="{StaticResource Vitals.Text.Body}" FontSize="11.5" Margin="0,2,0,0">
+                            <Run Text="You lose:" Foreground="{StaticResource Vitals.MutedDim.Brush}"/>
+                            <Run Text="{Binding Item.WhatYouLose, Mode=OneWay}"/>
+                        </TextBlock>
+                    </StackPanel>
+
+                    <StackPanel Grid.Column="2" Margin="14,0,0,0" Width="108">
+                        <TextBlock Text="{Binding StateText, Mode=OneWay}" FontFamily="{StaticResource Vitals.Font.Mono}" FontSize="11"
+                                   HorizontalAlignment="Right" TextAlignment="Right" TextWrapping="Wrap">
+                            <TextBlock.Style>
+                                <Style TargetType="TextBlock">
+                                    <Setter Property="Foreground" Value="{StaticResource Vitals.Muted.Brush}"/>
+                                    <Style.Triggers>
+                                        <DataTrigger Binding="{Binding State}" Value="Present">
+                                            <Setter Property="Foreground" Value="{StaticResource Vitals.Yellow.Brush}"/>
+                                        </DataTrigger>
+                                        <DataTrigger Binding="{Binding State}" Value="Done">
+                                            <Setter Property="Foreground" Value="{StaticResource Vitals.Green.Brush}"/>
+                                        </DataTrigger>
+                                    </Style.Triggers>
+                                </Style>
+                            </TextBlock.Style>
+                        </TextBlock>
+                        <Button Content="Turn back on" Style="{StaticResource Vitals.FixButton}" HorizontalAlignment="Right" Margin="0,8,0,0"
+                                Command="{Binding DataContext.TurnBackOnCommand, RelativeSource={RelativeSource AncestorType=UserControl}}"
+                                CommandParameter="{Binding}"
+                                Visibility="{Binding CanTurnBackOn, Mode=OneWay, Converter={StaticResource BoolToVis}}"/>
+                        <Button Content="Get from Store" Style="{StaticResource Vitals.FixButton}" HorizontalAlignment="Right" Margin="0,8,0,0"
+                                Command="{Binding DataContext.ReinstallCommand, RelativeSource={RelativeSource AncestorType=UserControl}}"
+                                CommandParameter="{Binding}"
+                                Visibility="{Binding CanReinstall, Mode=OneWay, Converter={StaticResource BoolToVis}}"/>
+                    </StackPanel>
+                </Grid>
+            </Border>
+        </DataTemplate>
+    </UserControl.Resources>
+
+    <Grid>
+        <Grid.RowDefinitions>
+            <RowDefinition Height="*"/>
+            <RowDefinition Height="Auto"/>
+        </Grid.RowDefinitions>
+
+        <ScrollViewer x:Name="Scroller" Grid.Row="0" VerticalScrollBarVisibility="Auto" HorizontalScrollBarVisibility="Disabled" Padding="28,24,28,24">
+            <StackPanel MaxWidth="820">
+                <Button Content="All areas" Command="{Binding BackCommand}" Style="{StaticResource Vitals.BackButton}"
+                        IsEnabled="{Binding IsWorking, Converter={StaticResource InvBool}}"/>
+                <TextBlock Text="DEBLOAT WINDOWS" Style="{StaticResource Vitals.Text.Eyebrow}" Margin="0,10,0,6"/>
+                <TextBlock Text="Choose what you don't want" Style="{StaticResource Vitals.Text.Headline}" Margin="0,0,0,8"/>
+                <TextBlock Style="{StaticResource Vitals.Text.Body}" TextAlignment="Center" Margin="0,0,0,20"
+                           Text="Each line says what it is, what you'd lose and where it stands on this PC. Nothing is ticked for you, and nothing changes until you've looked over your choices."/>
+
+                <Border BorderBrush="{StaticResource Vitals.Yellow.Brush}">
+                    <Border.Style>
+                        <Style TargetType="Border" BasedOn="{StaticResource Notice}">
+                            <Style.Triggers>
+                                <DataTrigger Binding="{Binding AccountWarning}" Value="{x:Null}">
+                                    <Setter Property="Visibility" Value="Collapsed"/>
+                                </DataTrigger>
+                            </Style.Triggers>
+                        </Style>
+                    </Border.Style>
+                    <TextBlock Text="{Binding AccountWarning}" Style="{StaticResource Vitals.Text.Body}" Foreground="{StaticResource Vitals.Text.Brush}"/>
+                </Border>
+
+                <Border BorderBrush="{StaticResource Vitals.Blue.Brush}" AutomationProperties.LiveSetting="Polite">
+                    <Border.Style>
+                        <Style TargetType="Border" BasedOn="{StaticResource Notice}">
+                            <Style.Triggers>
+                                <DataTrigger Binding="{Binding ResultMessage}" Value="{x:Null}">
+                                    <Setter Property="Visibility" Value="Collapsed"/>
+                                </DataTrigger>
+                            </Style.Triggers>
+                        </Style>
+                    </Border.Style>
+                    <StackPanel>
+                        <TextBlock Text="{Binding ResultMessage}" Style="{StaticResource Vitals.Text.Body}" Foreground="{StaticResource Vitals.Text.Brush}"/>
+                        <Button Content="Open System Restore settings" Style="{StaticResource Vitals.FixButton}" Margin="0,10,0,0"
+                                Command="{Binding OpenSystemProtectionCommand}"
+                                Visibility="{Binding NeedsSystemRestore, Converter={StaticResource BoolToVis}}"/>
+                    </StackPanel>
+                </Border>
+
+                <!-- Review: exactly what will happen, before anything does. -->
+                <StackPanel Visibility="{Binding IsReviewing, Converter={StaticResource BoolToVis}}">
+                    <TextBlock Text="You're about to change these" Style="{StaticResource Vitals.Text.CardTitle}" Margin="0,0,0,10"/>
+                    <ItemsControl ItemsSource="{Binding ReviewRows}">
+                        <ItemsControl.ItemTemplate>
+                            <DataTemplate DataType="{x:Type vm:DebloatRowViewModel}">
+                                <Border Style="{StaticResource Vitals.Card}" CornerRadius="12" Padding="14,10" Margin="0,0,0,7" Effect="{x:Null}">
+                                    <StackPanel>
+                                        <TextBlock FontSize="13" Foreground="{StaticResource Vitals.Text.Brush}" TextWrapping="Wrap">
+                                            <Run Text="{Binding Item.Name, Mode=OneWay}" FontWeight="SemiBold"/>
+                                        </TextBlock>
+                                        <TextBlock Style="{StaticResource Vitals.Text.Body}" FontSize="11.5">
+                                            <Run Text="You lose:" Foreground="{StaticResource Vitals.MutedDim.Brush}"/>
+                                            <Run Text="{Binding Item.WhatYouLose, Mode=OneWay}"/>
+                                        </TextBlock>
+                                    </StackPanel>
+                                </Border>
+                            </DataTemplate>
+                        </ItemsControl.ItemTemplate>
+                    </ItemsControl>
+                    <TextBlock Style="{StaticResource Vitals.Text.Body}" Margin="0,8,0,0"
+                               Text="A restore point is made first as a backstop. It won't bring removed apps back: use Get from Store for those. Settings can be switched back on from this screen."/>
+                </StackPanel>
+
+                <!-- The list -->
+                <StackPanel Visibility="{Binding IsReviewing, Converter={StaticResource InvBoolToVis}}"
+                            IsEnabled="{Binding IsWorking, Converter={StaticResource InvBool}}">
+                    <ItemsControl ItemsSource="{Binding Groups}">
+                        <ItemsControl.ItemTemplate>
+                            <DataTemplate DataType="{x:Type vm:DebloatGroupViewModel}">
+                                <StackPanel Margin="0,0,0,18">
+                                    <Grid Margin="0,0,0,8">
+                                        <Grid.ColumnDefinitions>
+                                            <ColumnDefinition Width="Auto"/>
+                                            <ColumnDefinition Width="*"/>
+                                        </Grid.ColumnDefinitions>
+                                        <TextBlock Text="{Binding Title}" FontFamily="{StaticResource Vitals.Font.Display}" FontSize="12" FontWeight="SemiBold"
+                                                   Foreground="{StaticResource Vitals.Muted.Brush}" VerticalAlignment="Center" Margin="0,0,8,0"/>
+                                        <Border Grid.Column="1" Height="1" Background="{StaticResource Vitals.Border.Brush}" VerticalAlignment="Center"/>
+                                    </Grid>
+                                    <ItemsControl ItemsSource="{Binding Rows}" ItemTemplate="{StaticResource DebloatRow}"/>
+                                </StackPanel>
+                            </DataTemplate>
+                        </ItemsControl.ItemTemplate>
+                    </ItemsControl>
+                    <TextBlock Style="{StaticResource Vitals.Text.Body}" FontSize="11.5" Foreground="{StaticResource Vitals.MutedDim.Brush}"
+                               Text="A few of these use Windows policy switches, so the Settings app may say they are managed by your organization. Hover over a line to see the exact change."/>
+                </StackPanel>
+            </StackPanel>
+        </ScrollViewer>
+
+        <!-- Pinned below the list so the button is always in reach. -->
+        <Border Grid.Row="1" Background="{StaticResource Vitals.Surface2.Brush}" BorderBrush="{StaticResource Vitals.Border.Brush}"
+                BorderThickness="0,1,0,0" Padding="28,14">
+            <Grid MaxWidth="820">
+                <Grid.ColumnDefinitions>
+                    <ColumnDefinition Width="*"/>
+                    <ColumnDefinition Width="Auto"/>
+                </Grid.ColumnDefinitions>
+
+                <TextBlock Text="{Binding SelectionText, Mode=OneWay}" Style="{StaticResource Vitals.Text.Body}" VerticalAlignment="Center"
+                           Visibility="{Binding IsWorking, Converter={StaticResource InvBoolToVis}}"/>
+                <TextBlock Text="{Binding ProgressText}" Style="{StaticResource Vitals.Text.Body}" VerticalAlignment="Center"
+                           Visibility="{Binding IsWorking, Converter={StaticResource BoolToVis}}"/>
+
+                <StackPanel Grid.Column="1" Orientation="Horizontal" Margin="14,0,0,0">
+                    <Button Content="{Binding ReviewButtonText, Mode=OneWay}" Style="{StaticResource BarButton}"
+                            Command="{Binding ReviewCommand}" IsEnabled="{Binding CanReview, Mode=OneWay}"
+                            Visibility="{Binding IsReviewing, Converter={StaticResource InvBoolToVis}}"/>
+                    <StackPanel Orientation="Horizontal" Visibility="{Binding IsReviewing, Converter={StaticResource BoolToVis}}">
+                        <Button Content="Go back" Style="{StaticResource Vitals.FixButton}" VerticalAlignment="Center" Margin="0,0,10,0"
+                                Command="{Binding CancelReviewCommand}"/>
+                        <Button Content="Make these changes" Style="{StaticResource BarButton}"
+                                Command="{Binding ApplyCommand}"/>
+                    </StackPanel>
+                </StackPanel>
+            </Grid>
+        </Border>
+    </Grid>
+</UserControl>

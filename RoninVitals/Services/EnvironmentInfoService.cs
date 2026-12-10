@@ -5,7 +5,7 @@ namespace RoninVitals.Services;
 
 /// <summary>
 /// Builds a fresh snapshot of attached drives (physical disk + type + drive letters/partitions).
-/// The first real category wired into the "Gathering information..." pre-flight step shown when
+/// The first real category wired into the "Checking Your Vitals..." pre-flight step shown when
 /// a symptom card expands (SymptomCardViewModel.GatherInformationAsync) - re-verifies what the
 /// vitals strip shows and maps each physical disk to its drive letters. Read-only WMI, same APIs
 /// DriveHealthService already uses. Also the single source of truth other checks
@@ -38,10 +38,9 @@ public static class EnvironmentInfoService
                         4 => DriveMediaType.Ssd,
                         _ => DriveMediaType.Unspecified,
                     };
-                    var letters = disk["DeviceId"] is string idText && uint.TryParse(idText, out var index)
-                        ? GetDriveLettersForIndex(index)
-                        : Array.Empty<string>();
-                    entries.Add(new DriveInventoryEntry(name, mediaType, letters));
+                    uint? diskNumber = disk["DeviceId"] is string idText && uint.TryParse(idText, out var parsed) ? parsed : null;
+                    var letters = diskNumber is { } number ? GetDriveLettersForIndex(number) : Array.Empty<string>();
+                    entries.Add(new DriveInventoryEntry(name, mediaType, letters, (int?)diskNumber));
                 }
             }
         }
@@ -52,7 +51,7 @@ public static class EnvironmentInfoService
         return entries;
     }
 
-    private static IReadOnlyList<string> GetDriveLettersForIndex(uint index)
+    internal static IReadOnlyList<string> GetDriveLettersForIndex(uint index)
     {
         var letters = new List<string>();
         try

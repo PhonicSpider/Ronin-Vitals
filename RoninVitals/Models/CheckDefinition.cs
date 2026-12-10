@@ -15,9 +15,11 @@ public sealed class CheckDefinition
 
     /// <summary>
     /// Static advice shown under the fix button when clicked, for conditions Vitals can't act on
-    /// directly (a router's Wi-Fi channel, physical adapter placement, etc.) - only used when
-    /// <see cref="ApplyFix"/> is null. Without this, clicking an informational fix button just
-    /// flips to "Applied" with nothing to show for it, which reads as broken.
+    /// directly (a router's Wi-Fi channel, physical adapter placement, etc.) - only shown on
+    /// click when <see cref="ApplyFix"/> is null. Without this, clicking an informational fix
+    /// button just flips to "Applied" with nothing to show for it, which reads as broken.
+    /// The report also prints it as "What to do" for a warning or problem, so a check with a
+    /// real fix should set it too, for the reader who can't press the button.
     /// </summary>
     public string? FixInfoText { get; init; }
 

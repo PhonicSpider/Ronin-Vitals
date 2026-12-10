@@ -77,8 +77,7 @@ public static class AntivirusRules
             return new CheckResult(CheckStatus.Bad, $"No antivirus is protecting this PC right now: {string.Join(" and ", products.Select(DescribeInactive))}.");
 
         var thirdParty = active.Where(product => !product.IsMicrosoft).ToList();
-        if (thirdParty.Count > 1)
-            return new CheckResult(CheckStatus.Warn, $"{JoinNames(thirdParty)} are all switched on. Two antivirus programs running together can slow the PC and interfere with each other; keep one and remove the other.");
+        if (thirdParty.Count > 1) return WarnAboutSeveral(thirdParty);
 
         var yours = thirdParty.Count > 0 ? thirdParty : active;
         var outOfDate = yours.Where(product => product.DefinitionsOutOfDate).ToList();
@@ -87,6 +86,21 @@ public static class AntivirusRules
 
         return new CheckResult(CheckStatus.Pass, $"{JoinNames(yours)} {Plural(yours.Count, "is", "are")} your antivirus: switched on, with up-to-date virus definitions.");
     }
+
+    /// <summary>
+    /// The slow-PC view of the same list: only whether programs are working against each other. Whether any
+    /// antivirus is on, or up to date, is the security checks' business.
+    /// </summary>
+    public static CheckResult JudgeForSlowdown(IReadOnlyList<AntivirusProduct> products)
+    {
+        var otherAntivirusOn = products.Where(product => product.IsOn && !product.IsMicrosoft).ToList();
+        return otherAntivirusOn.Count > 1
+            ? WarnAboutSeveral(otherAntivirusOn)
+            : new CheckResult(CheckStatus.Pass, "No two antivirus programs are running against each other.");
+    }
+
+    private static CheckResult WarnAboutSeveral(IReadOnlyList<AntivirusProduct> running) =>
+        new(CheckStatus.Warn, $"{JoinNames(running)} are all switched on. Two antivirus programs running together can slow the PC and interfere with each other; keep one and remove the other.");
 
     public static IReadOnlyList<ReportTable> BuildTables(IReadOnlyList<AntivirusProduct> products)
     {

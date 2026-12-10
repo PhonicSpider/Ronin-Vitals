@@ -1,4 +1,5 @@
 using System.Collections.ObjectModel;
+using System.Collections.Specialized;
 using System.Diagnostics;
 using System.Windows.Threading;
 using CommunityToolkit.Mvvm.ComponentModel;
@@ -22,7 +23,11 @@ public partial class ShellViewModel : ObservableObject
         // Stays collapsed until the first fix is applied, then stays visible for the rest of
         // the session (even past the undo window) so the user can always review what changed.
         LogEntries = ActionLogService.Entries;
-        LogEntries.CollectionChanged += (_, _) => HasLogEntries = LogEntries.Count > 0;
+        LogEntries.CollectionChanged += (_, change) =>
+        {
+            HasLogEntries = LogEntries.Count > 0;
+            if (change.Action == NotifyCollectionChangedAction.Add) IsLogHidden = false; // new news brings the panel back
+        };
 
         var network = new VitalMetricViewModel("Network", "Vitals.Blue.Brush", _metrics.SampleNetwork);
         var cpu = new VitalMetricViewModel("CPU", "Vitals.Teal.Brush", _metrics.SampleCpu);
@@ -74,7 +79,19 @@ public partial class ShellViewModel : ObservableObject
     public ObservableCollection<ActionLogEntry> LogEntries { get; }
 
     [ObservableProperty] private object _currentView;
-    [ObservableProperty] private bool _hasLogEntries;
+    [ObservableProperty]
+    [NotifyPropertyChangedFor(nameof(IsLogVisible))]
+    private bool _hasLogEntries;
+
+    [ObservableProperty]
+    [NotifyPropertyChangedFor(nameof(IsLogVisible))]
+    private bool _isLogHidden;
+
+    /// <summary>The action log shows once something is logged, until the person hides it. Hiding keeps the entries and their undo.</summary>
+    public bool IsLogVisible => HasLogEntries && !IsLogHidden;
+
+    [RelayCommand]
+    private void HideLog() => IsLogHidden = true;
 
     /// <summary>The report window drawn over the whole app while a report is being looked at; null when none is open.</summary>
     [ObservableProperty]
@@ -100,7 +117,7 @@ public partial class ShellViewModel : ObservableObject
         CurrentView = CreateHome();
     }
 
-    private HomeViewModel CreateHome() => new(NavigateToSection, NavigateToDrivers, _moduleCards, OpenModuleCard);
+    private HomeViewModel CreateHome() => new(NavigateToSection, NavigateToDrivers, _moduleCards, OpenModuleCard, NavigateToDebloat);
 
     /// <summary>Initializes the discovered modules and gathers their cards in module order. Modules that fail are skipped.</summary>
     private IReadOnlyList<ModuleCard> InitializeModules(IReadOnlyList<IFeatureModule> discovered)
@@ -145,6 +162,14 @@ public partial class ShellViewModel : ObservableObject
     {
         preview.CloseRequested += (_, _) => ReportPreview = null;
         ReportPreview = preview;
+    }
+
+    private async void NavigateToDebloat()
+    {
+        if (!await LeaveGuard.CanLeaveAsync(CurrentView)) return;
+        var debloatViewModel = new DebloatViewModel(NavigateHome);
+        CurrentView = debloatViewModel;
+        await debloatViewModel.LoadAsync();
     }
 
     private async void NavigateToDrivers()

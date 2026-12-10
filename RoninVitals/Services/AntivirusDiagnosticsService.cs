@@ -36,6 +36,21 @@ public static class AntivirusDiagnosticsService
         }
     }
 
+    /// <summary>The same list, asked a different question: are two of them running against each other?</summary>
+    public static CheckResult CheckCompetingAntivirus()
+    {
+        try
+        {
+            var products = ReadProducts();
+            return AntivirusRules.JudgeForSlowdown(products) with { TechCommand = TechCommand, TechDetail = DescribeForTechnician(products) };
+        }
+        catch (Exception exception) when (exception is ManagementException or UnauthorizedAccessException)
+        {
+            return new CheckResult(CheckStatus.Warn, "Couldn't read the list of antivirus programs from Windows, so this couldn't be checked.",
+                TechCommand, DescribeException(exception));
+        }
+    }
+
     /// <summary>Throws <see cref="ManagementException"/> when Security Center isn't available (for example on Windows Server).</summary>
     internal static IReadOnlyList<AntivirusProduct> ReadProducts() =>
         AntivirusRules.Combine(ReadRegistrations())
