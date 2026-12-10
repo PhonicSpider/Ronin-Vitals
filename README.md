@@ -41,6 +41,8 @@ A separate card at the bottom of the home screen opens a security screen with fo
 
 **Report.** When the checks on any card finish, the report opens by itself in a window inside the app, so you can read the findings first and close it to use the fix buttons on the card. **Show report** at the top of the card, above the checks, opens it again; it appears only after a run and goes away when you leave the card, so it never shows an old report. The window is in the same spirit as the report Windows makes for the battery. Nothing is saved at that point. It shows a summary, a one-line result for every check, then each check in full with what to do about it, the complete lists of ports and tasks, and the technical detail behind each result. **Go back** closes the window and the report is gone; **Save this Report** writes the same page to `Documents\Ronin Vitals\Reports` as one HTML file you can open in any browser. The page has no script and loads nothing from the internet, in the app's own colours and fonts, and the window inside the app can't follow links or download anything. It includes your computer name and program locations, so look it over before sharing it. The window uses Microsoft Edge WebView2, which comes with Windows 11 and current Windows 10; if it is missing, the report can still be saved and opened in your browser.
 
+![The report window, showing the one-line result for every check](docs/screenshots/report.png)
+
 None of this deletes, moves, disables or closes anything. Defender handles what it is sure about by its own normal policy.
 
 ![Run every check with Tech Mode on, on a PC that uses ESET](docs/screenshots/security-checks-run-every-check.png)
@@ -50,6 +52,8 @@ None of this deletes, moves, disables or closes anything. Defender handles what 
 A card below Security checks lists things many people don't want: preinstalled apps and games, Copilot and other AI features, data sent to Microsoft, ads and suggestions, location, and a few things that run in the background. Each line says what it is, what you would lose, and where it stands on this PC right now (installed or not, on or off). Anything already removed or switched off is shown that way and can't be ticked again.
 
 Nothing is ticked for you. You tick what you want, look over the list, then confirm. Vitals makes one System Restore point, makes the changes and writes each one to the action log. A switched-off setting has a **Turn back on** button. A removed app has a **Get from Store** button; apps are removed for your account only, and a restore point does not bring them back. Some switches are Windows policies, so the Settings app may say they are managed by your organization.
+
+![The Debloat screen, with each app marked installed or not installed](docs/screenshots/debloat.png)
 
 It deliberately leaves Windows Update, Microsoft Defender, Windows services, Edge itself and the Store alone.
 
