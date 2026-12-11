@@ -8,6 +8,12 @@ A **Tech Mode** switch reveals the same results the way a technician wants to se
 
 ![Home screen](docs/screenshots/home.png)
 
+## Download and updates
+
+Get the latest `RoninVitals-<version>-win-x64.zip` from the [Releases page](https://github.com/PhonicSpider/Ronin-Vitals/releases), unzip it anywhere and run `RoninVitals.exe`. It is one self-contained file, so there is nothing to install and no .NET needed. It runs on 64-bit Windows 10 and 11. The report preview uses the Microsoft Edge WebView2 runtime, which Windows 11 includes. Windows may show a SmartScreen warning, because the app is not code-signed yet. Each release also carries a `.sha256` file if you want to check the download.
+
+When it starts, Vitals asks GitHub whether a newer release exists. If the check is quick and you are up to date, you see nothing. If it takes a moment, or there is an update, a small loading screen appears. An update is only downloaded after you press **Update now**; it is checked against the release's SHA-256 before it replaces the running file, and the app restarts into the new version. **Not now** starts the current version as it is. Start the app with `--skip-update-check` to skip the check.
+
 ## How it works
 
 You choose an area, then a symptom. Each symptom is a card with a short list of checks.
@@ -106,6 +112,7 @@ This tool is meant to be safe to run on a machine you care about.
 - **Checks only read.** Registry reads, WMI queries, event log reads, pings and DNS lookups. They do not change settings.
 - **Fixes are few, small and reversible.** Today: flush the DNS cache, renew the IP address, clear temporary files, update Microsoft Defender's virus definitions, re-sync the system clock, clear browser caches (never passwords, cookies or history, and only when the browser is closed), and turn off Wi-Fi power saving. The last one remembers your previous values and has an **Undo** button. The [Debloat screen](#debloat-windows) changes more, and only what you tick.
 - **Fixes go through one gate.** Each fix has a safety tier. A fix marked as needing confirmation must create a System Restore point first and refuses to run if it cannot. The Debloat screen goes through this gate, with one restore point for everything you confirm together. None of the fix buttons on the symptom cards needs one.
+- **The only thing it sends is the update check.** One request to GitHub's releases page for this project, carrying the app name and version. Nothing from your PC is uploaded.
 - **Everything is logged.** Applied fixes appear in an on-screen action log in plain language, with undo while it is still available.
 - **Tech Mode is the exception.** The console is a real PowerShell session. It bypasses the fix gate, creates no restore point and cannot be undone. It is off by default and meant for someone who knows what they are typing.
 
@@ -123,6 +130,8 @@ dotnet test
 ```
 
 Run the app from `RoninVitals/bin/Debug/net8.0-windows/RoninVitals.exe`. Windows will show the administrator prompt.
+
+To build the release package (a self-contained single-file `RoninVitals.exe`, zipped, with its checksum) run `tools/Publish-Release.ps1`. The result lands in `publish/<version>/`. A development build never updates itself; only the published single-file app does.
 
 For development, `dotnet watch run` from an elevated terminal in the `RoninVitals` folder applies most XAML changes live.
 
