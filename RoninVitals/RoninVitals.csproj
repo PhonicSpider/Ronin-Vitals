@@ -10,7 +10,7 @@
     <AssemblyName>RoninVitals</AssemblyName>
     <RootNamespace>RoninVitals</RootNamespace>
     <ApplicationIcon>Assets\icon.ico</ApplicationIcon>
-    <Version>0.3.1</Version>
+    <Version>0.3.2</Version>
     <Authors>Ronin Empire</Authors>
     <Description>Consumer diagnostic and repair tool for Windows PCs.</Description>
     <Copyright>Copyright © 2026 Ronin Empire</Copyright>

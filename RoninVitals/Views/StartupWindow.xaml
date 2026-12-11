@@ -6,6 +6,8 @@
         Width="520" SizeToContent="Height"
         ResizeMode="NoResize" WindowStyle="None"
         WindowStartupLocation="CenterScreen"
+        Background="{StaticResource Vitals.Surface.Brush}"
+        Foreground="{StaticResource Vitals.Text.Brush}"
         AutomationProperties.Name="Ronin Vitals start-up">
 
     <Window.Resources>
@@ -13,7 +15,8 @@
     </Window.Resources>
 
     <!-- Borderless, so the whole card drags the window. -->
-    <Border BorderBrush="{StaticResource Vitals.Border.Brush}" BorderThickness="1" Padding="32,28,32,28"
+    <Border Background="{StaticResource Vitals.Bg.Brush}"
+            BorderBrush="{StaticResource Vitals.Border.Brush}" BorderThickness="1" Padding="32,28,32,28"
             MouseLeftButtonDown="OnDragWindow">
         <StackPanel>
             <StackPanel Orientation="Horizontal" Margin="0,0,0,22">
