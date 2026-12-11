@@ -1,3 +1,4 @@
+using System.Runtime.InteropServices;
 using RoninVitals.Services;
 using Xunit;
 
@@ -46,11 +47,57 @@ public class AppUpdateRulesTests
         Assert.False(AppUpdateRules.IsNewer(new Version(0, 2, 9), new Version(0, 3, 0)));
     }
 
+    [Theory]
+    [InlineData(Architecture.X64, "win-x64")]
+    [InlineData(Architecture.X86, "win-x86")]
+    public void PlatformFor_NamesThePackagePublishedForTheRunningArchitecture(Architecture architecture, string expected) =>
+        Assert.Equal(expected, AppUpdateRules.PlatformFor(architecture));
+
+    [Theory]
+    [InlineData(Architecture.Arm64)]
+    [InlineData(Architecture.Arm)]
+    public void PlatformFor_ArchitecturesWithoutAPackageGetNone(Architecture architecture) =>
+        Assert.Null(AppUpdateRules.PlatformFor(architecture));
+
+    [Theory]
+    [InlineData("--skip-update-check", null, true)]
+    [InlineData("--SKIP-UPDATE-CHECK", null, true)]
+    [InlineData("", "1", true)]
+    [InlineData("", "true", true)]
+    [InlineData("", " TRUE ", true)]
+    [InlineData("", "0", false)]
+    [InlineData("", "", false)]
+    [InlineData("", null, false)]
+    [InlineData("--other", "no", false)]
+    public void IsUpdateCheckDisabled_HonorsTheFlagAndTheMachineWideVariable(string argument, string? variable, bool expected) =>
+        Assert.Equal(expected, AppUpdateRules.IsUpdateCheckDisabled(argument.Length == 0 ? [] : [argument], variable));
+
+    [Fact]
+    public void FindUpdate_ThirtyTwoBitInstallsAreOfferedTheThirtyTwoBitPackage()
+    {
+        var release = Release() with
+        {
+            Assets =
+            [
+                new ReleaseAsset("RoninVitals-0.4.0-win-x64.zip", DownloadBase + "RoninVitals-0.4.0-win-x64.zip", 70_000_000, null),
+                new ReleaseAsset("RoninVitals-0.4.0-win-x86.zip", DownloadBase + "RoninVitals-0.4.0-win-x86.zip", 60_000_000, null),
+            ],
+        };
+
+        var update = AppUpdateRules.FindUpdate(release, Current, Hash + "  RoninVitals-0.4.0-win-x86.zip", "win-x86");
+
+        Assert.Equal(DownloadBase + "RoninVitals-0.4.0-win-x86.zip", update!.PackageUrl);
+    }
+
+    [Fact]
+    public void FindUpdate_AReleaseWithOnlyAnotherPlatformsPackageIsNotOffered() =>
+        Assert.Null(AppUpdateRules.FindUpdate(Release(), Current, Hash, "win-x86"));
+
     [Fact]
     public void PackageAndChecksumNames_FollowTheReleaseNamingScheme()
     {
-        Assert.Equal("RoninVitals-0.4.0-win-x64.zip", AppUpdateRules.PackageName(new Version(0, 4, 0)));
-        Assert.Equal("RoninVitals-1.2.0-win-x64.zip.sha256", AppUpdateRules.ChecksumName(new Version(1, 2)));
+        Assert.Equal("RoninVitals-0.4.0-win-x64.zip", AppUpdateRules.PackageName(new Version(0, 4, 0), "win-x64"));
+        Assert.Equal("RoninVitals-1.2.0-win-x64.zip.sha256", AppUpdateRules.ChecksumName(new Version(1, 2), "win-x64"));
     }
 
     [Theory]
@@ -101,7 +148,7 @@ public class AppUpdateRulesTests
     [Fact]
     public void FindUpdate_ANewerPublishedReleaseWithAPackageAndChecksumIsOffered()
     {
-        var update = AppUpdateRules.FindUpdate(Release(), Current, Hash + "  RoninVitals-0.4.0-win-x64.zip");
+        var update = AppUpdateRules.FindUpdate(Release(), Current, Hash + "  RoninVitals-0.4.0-win-x64.zip", "win-x64");
 
         Assert.NotNull(update);
         Assert.Equal(new Version(0, 4, 0), update.Version);
@@ -113,42 +160,42 @@ public class AppUpdateRulesTests
     [InlineData("v0.3.0")]
     [InlineData("v0.2.0")]
     public void FindUpdate_TheSameOrAnOlderVersionIsNotOffered(string tag) =>
-        Assert.Null(AppUpdateRules.FindUpdate(Release(tag), Current, Hash));
+        Assert.Null(AppUpdateRules.FindUpdate(Release(tag), Current, Hash, "win-x64"));
 
     [Fact]
     public void FindUpdate_DraftsAndPrereleasesAreNotOffered()
     {
-        Assert.Null(AppUpdateRules.FindUpdate(Release(draft: true), Current, Hash));
-        Assert.Null(AppUpdateRules.FindUpdate(Release(prerelease: true), Current, Hash));
+        Assert.Null(AppUpdateRules.FindUpdate(Release(draft: true), Current, Hash, "win-x64"));
+        Assert.Null(AppUpdateRules.FindUpdate(Release(prerelease: true), Current, Hash, "win-x64"));
     }
 
     [Fact]
     public void FindUpdate_WithoutAChecksumNothingIsOffered() =>
-        Assert.Null(AppUpdateRules.FindUpdate(Release(), Current, null));
+        Assert.Null(AppUpdateRules.FindUpdate(Release(), Current, null, "win-x64"));
 
     [Fact]
     public void FindUpdate_AReleaseMissingItsPackageIsNotOffered()
     {
         var withoutPackage = Release() with { Assets = [] };
 
-        Assert.Null(AppUpdateRules.FindUpdate(withoutPackage, Current, Hash));
+        Assert.Null(AppUpdateRules.FindUpdate(withoutPackage, Current, Hash, "win-x64"));
     }
 
     [Fact]
     public void FindUpdate_APackageFromAnotherAddressIsNotOffered() =>
-        Assert.Null(AppUpdateRules.FindUpdate(Release(packageUrl: "https://example.com/RoninVitals-0.4.0-win-x64.zip"), Current, Hash));
+        Assert.Null(AppUpdateRules.FindUpdate(Release(packageUrl: "https://example.com/RoninVitals-0.4.0-win-x64.zip"), Current, Hash, "win-x64"));
 
     [Theory]
     [InlineData(0)]
     [InlineData(AppUpdateRules.MaxPackageBytes + 1)]
     public void FindUpdate_AnImplausiblePackageSizeIsNotOffered(long size) =>
-        Assert.Null(AppUpdateRules.FindUpdate(Release(size: size), Current, Hash));
+        Assert.Null(AppUpdateRules.FindUpdate(Release(size: size), Current, Hash, "win-x64"));
 
     [Fact]
     public void FindUpdate_GitHubsOwnDigestMustAgreeWithTheChecksumFile()
     {
-        Assert.NotNull(AppUpdateRules.FindUpdate(Release(digest: "sha256:" + Hash), Current, Hash));
-        Assert.Null(AppUpdateRules.FindUpdate(Release(digest: "sha256:" + OtherHash), Current, Hash));
+        Assert.NotNull(AppUpdateRules.FindUpdate(Release(digest: "sha256:" + Hash), Current, Hash, "win-x64"));
+        Assert.Null(AppUpdateRules.FindUpdate(Release(digest: "sha256:" + OtherHash), Current, Hash, "win-x64"));
     }
 
     [Fact]
@@ -156,7 +203,7 @@ public class AppUpdateRulesTests
     {
         var release = Release() with { PageUrl = "https://example.com/phish" };
 
-        Assert.Equal("https://github.com/PhonicSpider/Ronin-Vitals/releases/latest", AppUpdateRules.FindUpdate(release, Current, Hash)!.PageUrl);
+        Assert.Equal("https://github.com/PhonicSpider/Ronin-Vitals/releases/latest", AppUpdateRules.FindUpdate(release, Current, Hash, "win-x64")!.PageUrl);
     }
 
     [Fact]

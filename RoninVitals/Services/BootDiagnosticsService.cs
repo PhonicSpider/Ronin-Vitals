@@ -171,7 +171,7 @@ public static class BootDiagnosticsService
 
     private static int? ReadDword(string subKey, string valueName)
     {
-        using var key = Registry.LocalMachine.OpenSubKey(subKey);
+        using var key = NativeRegistry.LocalMachine.OpenSubKey(subKey);
         return key?.GetValue(valueName) is int value ? value : null;
     }
 
@@ -187,7 +187,7 @@ public static class BootDiagnosticsService
     public static CheckResult CheckStartupRepairHistory()
     {
         const string techCommand = "Get-Content C:\\Windows\\System32\\Logfiles\\Srt\\SrtTrail.txt";
-        var logPath = Path.Combine(Environment.SystemDirectory, "Logfiles", "Srt", "SrtTrail.txt");
+        var logPath = Path.Combine(SystemTools.NativeSystemDirectory, "Logfiles", "Srt", "SrtTrail.txt");
         try
         {
             if (!File.Exists(logPath))
@@ -210,7 +210,7 @@ public static class BootDiagnosticsService
     public static CheckResult CheckRecoveryEnvironment()
     {
         const string techCommand = "reagentc /info";
-        var configPath = Path.Combine(Environment.SystemDirectory, "Recovery", "ReAgent.xml");
+        var configPath = Path.Combine(SystemTools.NativeSystemDirectory, "Recovery", "ReAgent.xml");
         try
         {
             return BootRules.JudgeRecoveryEnvironment(File.ReadAllText(configPath)) with { TechCommand = techCommand, TechDetail = $"Read {configPath}." };

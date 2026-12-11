@@ -166,7 +166,7 @@ public static class ConnectionDiagnosticsService
     /// <summary>The DNS servers typed in for an adapter. Windows leaves the value empty when they come from the router.</summary>
     private static IReadOnlyList<string> ReadManualDnsServers(string adapterId)
     {
-        using var key = Registry.LocalMachine.OpenSubKey($@"{TcpipInterfacesKey}\{adapterId}");
+        using var key = NativeRegistry.LocalMachine.OpenSubKey($@"{TcpipInterfacesKey}\{adapterId}");
         return AddressRules.ParseNameServers(key?.GetValue("NameServer") as string);
     }
 

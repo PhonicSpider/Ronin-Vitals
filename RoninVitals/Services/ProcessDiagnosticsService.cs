@@ -49,7 +49,7 @@ public static class ProcessDiagnosticsService
 
         var ranked = ProcessRules.GroupByProgram(usage);
         var detail = string.Join("; ", ranked.Take(TopProgramsShown).Select(group => $"{group.Name}: {group.WorkingSetBytes / 1_048_576} MB ({group.InstanceCount})"));
-        var totalPhysicalBytes = GC.GetGCMemoryInfo().TotalAvailableMemoryBytes;
+        var totalPhysicalBytes = SystemDiagnosticsService.ReadTotalPhysicalBytes() is > 0 and var installedBytes ? installedBytes : GC.GetGCMemoryInfo().TotalAvailableMemoryBytes;
         return ProcessRules.JudgeMemoryUse(ranked, totalPhysicalBytes) with
         {
             TechCommand = techCommand,

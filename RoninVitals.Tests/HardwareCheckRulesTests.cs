@@ -424,8 +424,22 @@ public class HardwareCheckRulesTests
     [InlineData(null, 40_000L)]
     [InlineData(50_000L, null)]
     [InlineData(0L, 40_000L)]
+    [InlineData(50_000L, 0L)]
     public void HealthPercent_IsUnknownWhenABatteryDoesNotReportBothFigures(long? design, long? full) =>
         Assert.Null(BatteryRules.HealthPercent(Battery(design, full)));
+
+    [Fact]
+    public void HealthPercent_NeverGoesAboveOneHundredWhenFirmwareReportsMoreThanTheDesign() =>
+        Assert.Equal(100.0, BatteryRules.HealthPercent(Battery(50_000, 52_500)));
+
+    [Fact]
+    public void BatteryJudge_AZeroFullChargeFromTheFirmwareIsNotBlamedOnTheBattery()
+    {
+        var result = BatteryRules.Judge(Battery(50_000, 0));
+
+        Assert.Equal(CheckStatus.Pass, result.Status);
+        Assert.Contains("can't be checked", result.ResultText);
+    }
 
     [Fact]
     public void BatteryJudge_AHealthyBatteryIsAPassThatGivesTheWattHours()
@@ -508,7 +522,11 @@ public class HardwareCheckRulesTests
     [Theory]
     [InlineData("Microsoft Remote Display Adapter", true)]
     [InlineData("Virtual Desktop Monitor", true)]
+    [InlineData("Citrix Indirect Display Adapter", true)]
+    [InlineData("Microsoft Basic Render Driver", true)]
     [InlineData("NVIDIA GeForce RTX 3070", false)]
+    [InlineData("Intel(R) UHD Graphics", false)]
+    [InlineData("Microsoft Basic Display Adapter", false)]
     public void IsVirtualAdapter_SetsAsideRemoteAndVirtualDisplays(string name, bool expected) =>
         Assert.Equal(expected, HardwareSummaryRules.IsVirtualAdapter(name));
 

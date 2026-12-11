@@ -14,9 +14,9 @@ internal static class InstalledPrograms
     public static IReadOnlyList<InstalledProgram> Read()
     {
         var programs = new List<InstalledProgram>();
-        AddFrom(Registry.LocalMachine, UninstallKey, programs);
-        AddFrom(Registry.LocalMachine, UninstallKey32Bit, programs);
-        AddFrom(Registry.CurrentUser, UninstallKey, programs);
+        AddFrom(NativeRegistry.LocalMachine, UninstallKey, programs);
+        AddFrom(NativeRegistry.LocalMachine, UninstallKey32Bit, programs);
+        AddFrom(NativeRegistry.CurrentUser, UninstallKey, programs);
 
         return programs
             .GroupBy(program => (program.Name, program.Version))

@@ -1,5 +1,6 @@
 using System.Diagnostics;
 using System.Net.Http;
+using System.Runtime.InteropServices;
 using System.Windows;
 using RoninVitals.Modules;
 using RoninVitals.Services;
@@ -11,7 +12,6 @@ namespace RoninVitals;
 public partial class App : Application
 {
     /// <summary>Start-up skips the update check when run with this, for a quick start or when offline on purpose.</summary>
-    private const string SkipUpdateCheckArg = "--skip-update-check";
 
     /// <summary>A check that finishes within this time never shows the loading screen.</summary>
     private static readonly TimeSpan ShowLoadingScreenAfter = TimeSpan.FromMilliseconds(700);
@@ -58,10 +58,12 @@ public partial class App : Application
         try
         {
             AppUpdateService.CleanUpPreviousVersion(Environment.ProcessPath!);
-            if (args.Contains(SkipUpdateCheckArg, StringComparer.OrdinalIgnoreCase)) return StartupOutcome.LaunchApp;
+            if (AppUpdateRules.IsUpdateCheckDisabled(args, Environment.GetEnvironmentVariable(AppUpdateRules.SkipUpdateCheckVariable))) return StartupOutcome.LaunchApp;
+
+            if (AppUpdateRules.PlatformFor(RuntimeInformation.ProcessArchitecture) is not { } platform) return StartupOutcome.LaunchApp;
 
             using var http = new HttpClient { Timeout = TimeSpan.FromMinutes(10) };
-            var updater = new AppUpdateService(http, AppUpdateService.CurrentVersion);
+            var updater = new AppUpdateService(http, AppUpdateService.CurrentVersion, platform);
             return await new StartupUpdateFlow(updater, viewModel => new StartupWindow(viewModel), ShowLoadingScreenAfter).RunAsync();
         }
         catch (Exception exception)

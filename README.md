@@ -10,9 +10,9 @@ A **Tech Mode** switch reveals the same results the way a technician wants to se
 
 ## Download and updates
 
-Get the latest `RoninVitals-<version>-win-x64.zip` from the [Releases page](https://github.com/PhonicSpider/Ronin-Vitals/releases), unzip it anywhere and run `RoninVitals.exe`. It is one self-contained file, so there is nothing to install and no .NET needed. It runs on 64-bit Windows 10 and 11. The report preview uses the Microsoft Edge WebView2 runtime, which Windows 11 includes. Releases from 0.3.1 on are code-signed, so Windows shows the publisher name on the administrator prompt. SmartScreen may still warn about a new download for a while, because it builds trust from download history. Each release also carries a `.sha256` file if you want to check the download.
+Get the latest `RoninVitals-<version>-win-x64.zip` from the [Releases page](https://github.com/PhonicSpider/Ronin-Vitals/releases), unzip it anywhere and run `RoninVitals.exe`. It is one self-contained file, so there is nothing to install and no .NET needed. It runs on 64-bit Windows 10 and 11. For a PC that runs 32-bit Windows 10, use `RoninVitals-<version>-win-x86.zip` instead; the app updates itself with the matching package. The report preview uses the Microsoft Edge WebView2 runtime, which Windows 11 includes. Releases from 0.3.1 on are code-signed, so Windows shows the publisher name on the administrator prompt. SmartScreen may still warn about a new download for a while, because it builds trust from download history. Each release also carries a `.sha256` file if you want to check the download.
 
-When it starts, Vitals asks GitHub whether a newer release exists. If the check is quick and you are up to date, you see nothing. If it takes a moment, or there is an update, a small loading screen appears. An update is only downloaded after you press **Update now**; it is checked against the release's SHA-256 before it replaces the running file, and the app restarts into the new version. **Not now** starts the current version as it is. Start the app with `--skip-update-check` to skip the check.
+When it starts, Vitals asks GitHub whether a newer release exists. If the check is quick and you are up to date, you see nothing. If it takes a moment, or there is an update, a small loading screen appears. An update is only downloaded after you press **Update now**; it is checked against the release's SHA-256 before it replaces the running file, and the app restarts into the new version. **Not now** starts the current version as it is. Start the app with `--skip-update-check` to skip the check, or set the environment variable `RONINVITALS_SKIP_UPDATE_CHECK` to `1` on a PC (or push it to many PCs from a management tool) to turn it off for good.
 
 ## How it works
 
@@ -131,7 +131,7 @@ dotnet test
 
 Run the app from `RoninVitals/bin/Debug/net8.0-windows/RoninVitals.exe`. Windows will show the administrator prompt.
 
-To build the release package (a self-contained single-file `RoninVitals.exe`, zipped, with its checksum) run `tools/Publish-Release.ps1`. The result lands in `publish/<version>/`. Add `-Sign` to sign the exe with Azure Artifact Signing; that needs the Azure CLI logged in and a git-ignored `tools/signing.local.json` (see `tools/signing.local.example.json`). A development build never updates itself; only the published single-file app does.
+To build the release package (a self-contained single-file `RoninVitals.exe`, zipped, with its checksum) run `tools/Publish-Release.ps1`. The result lands in `publish/<version>/`. It builds both the 64-bit and 32-bit packages. Add `-Sign` to sign the exes with Azure Artifact Signing; that needs the Azure CLI logged in and a git-ignored `tools/signing.local.json` (see `tools/signing.local.example.json`). A development build never updates itself; only the published single-file app does.
 
 For development, `dotnet watch run` from an elevated terminal in the `RoninVitals` folder applies most XAML changes live.
 

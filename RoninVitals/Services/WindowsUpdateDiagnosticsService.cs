@@ -49,13 +49,13 @@ public static class WindowsUpdateDiagnosticsService
 
     private static bool KeyExists(string subKeyPath)
     {
-        using var key = Registry.LocalMachine.OpenSubKey(subKeyPath);
+        using var key = NativeRegistry.LocalMachine.OpenSubKey(subKeyPath);
         return key is not null;
     }
 
     private static bool HasPendingFileRenames()
     {
-        using var key = Registry.LocalMachine.OpenSubKey(@"SYSTEM\CurrentControlSet\Control\Session Manager");
+        using var key = NativeRegistry.LocalMachine.OpenSubKey(@"SYSTEM\CurrentControlSet\Control\Session Manager");
         return key?.GetValue("PendingFileRenameOperations") is string[] { Length: > 0 };
     }
 
@@ -155,7 +155,7 @@ public static class WindowsUpdateDiagnosticsService
 
     private static IEnumerable<UpdateSetting> ReadSettings(string keyPath, string[] valueNames, Func<string, object?, UpdateSetting?> toSetting)
     {
-        using var key = Registry.LocalMachine.OpenSubKey(keyPath);
+        using var key = NativeRegistry.LocalMachine.OpenSubKey(keyPath);
         if (key is null) yield break;
 
         foreach (var valueName in valueNames)
@@ -207,7 +207,7 @@ public static class WindowsUpdateDiagnosticsService
         const string techCommand = "Get-ItemProperty 'HKLM:\\SOFTWARE\\Microsoft\\Windows NT\\CurrentVersion' | Select CurrentBuildNumber,UBR,DisplayVersion,EditionID";
         try
         {
-            using var key = Registry.LocalMachine.OpenSubKey(WindowsVersionKey);
+            using var key = NativeRegistry.LocalMachine.OpenSubKey(WindowsVersionKey);
             if (key is null || !int.TryParse(key.GetValue("CurrentBuildNumber") as string, out var build))
                 return new CheckResult(CheckStatus.Warn, "Couldn't read which version of Windows this is.", techCommand, "The build number isn't in the registry.");
 

@@ -1,3 +1,4 @@
+using System.Globalization;
 using System.Net.NetworkInformation;
 using System.Text.RegularExpressions;
 using RoninVitals.Models;
@@ -61,7 +62,7 @@ public static class WifiDiagnosticsService
             return unavailable with { TechCommand = techCommand, TechDetail = $"netsh wlan show interfaces: {reading.Access}" };
 
         if (reading.Link is null)
-            return new CheckResult(CheckStatus.Warn, "Couldn't read the Wi-Fi details Windows reports.", techCommand, "netsh listed no Wi-Fi adapter.");
+            return new CheckResult(CheckStatus.Warn, WlanOutput.DescribeUnreadable(CultureInfo.InstalledUICulture.TwoLetterISOLanguageName), techCommand, "netsh listed no Wi-Fi adapter Vitals could read.");
 
         var result = judge(reading.Link);
         return result with { TechCommand = result.TechCommand ?? techCommand, TechDetail = result.TechDetail ?? DescribeLink(reading.Link) };

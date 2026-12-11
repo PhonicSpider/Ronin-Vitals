@@ -39,9 +39,11 @@ public static class HardwareSummaryRules
     public static bool IsPlaceholder(string text) =>
         PlaceholderText.Any(placeholder => text.Contains(placeholder, StringComparison.OrdinalIgnoreCase));
 
-    /// <summary>Remote-desktop and virtual-reality drivers add display adapters that aren't graphics cards.</summary>
+    private static readonly string[] VirtualAdapterMarkers = ["Remote Display", "Virtual", "Indirect Display", "Basic Render"];
+
+    /// <summary>Remote-desktop, remote-support and virtual-reality drivers add display adapters that aren't graphics cards.</summary>
     public static bool IsVirtualAdapter(string name) =>
-        name.Contains("Remote Display", StringComparison.OrdinalIgnoreCase) || name.Contains("Virtual", StringComparison.OrdinalIgnoreCase);
+        VirtualAdapterMarkers.Any(marker => name.Contains(marker, StringComparison.OrdinalIgnoreCase));
 
     public static CheckResult Judge(HardwareSummary summary)
     {

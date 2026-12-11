@@ -43,8 +43,8 @@ public sealed class AppUpdateServiceTests : IDisposable
         }
     }
 
-    private static AppUpdateService ServiceAnswering(Func<HttpRequestMessage, HttpResponseMessage> respond, Version? current = null) =>
-        new(new HttpClient(new StubHandler(respond)), current ?? new Version(0, 3, 0));
+    private static AppUpdateService ServiceAnswering(Func<HttpRequestMessage, HttpResponseMessage> respond, Version? current = null, string platform = "win-x64") =>
+        new(new HttpClient(new StubHandler(respond)), current ?? new Version(0, 3, 0), platform);
 
     private static HttpResponseMessage Text(string content, HttpStatusCode status = HttpStatusCode.OK) =>
         new(status) { Content = new StringContent(content, Encoding.UTF8) };
@@ -92,6 +92,27 @@ public sealed class AppUpdateServiceTests : IDisposable
         Assert.Null(result.Problem);
         Assert.Equal(new Version(0, 4, 0), result.Update!.Version);
         Assert.Equal(Hash, result.Update.Sha256);
+    }
+
+    [Fact]
+    public async Task CheckAsync_ThirtyTwoBitInstallsAreOfferedTheirOwnPackageAndChecksum()
+    {
+        var latestJson = LatestJson.Replace("win-x64", "win-x86").Replace("sha256:AAAA", "sha256:" + Hash);
+        var service = ServiceAnswering(request => request.RequestUri!.AbsolutePath.EndsWith(".sha256") ? Text(Hash + "  RoninVitals-0.4.0-win-x86.zip") : Text(latestJson), platform: "win-x86");
+
+        var result = await service.CheckAsync(CancellationToken.None);
+
+        Assert.EndsWith("RoninVitals-0.4.0-win-x86.zip", result.Update!.PackageUrl);
+    }
+
+    [Fact]
+    public async Task CheckAsync_AReleaseWithoutThisPlatformsPackageMeansNoUpdate()
+    {
+        var service = ServiceAnswering(_ => Text(LatestJson), platform: "win-x86");
+
+        var result = await service.CheckAsync(CancellationToken.None);
+
+        Assert.Null(result.Update);
     }
 
     [Fact]

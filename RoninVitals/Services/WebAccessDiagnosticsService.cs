@@ -104,7 +104,7 @@ public static class WebAccessDiagnosticsService
     public static CheckResult CheckHostsFile()
     {
         const string techCommand = @"Get-Content $env:SystemRoot\System32\drivers\etc\hosts | Where-Object { $_ -notmatch '^\s*#' -and $_.Trim() }";
-        var hostsPath = Path.Combine(Environment.SystemDirectory, "drivers", "etc", "hosts");
+        var hostsPath = Path.Combine(SystemTools.NativeSystemDirectory, "drivers", "etc", "hosts");
         try
         {
             var entries = ParseHostsFile(File.ReadAllText(hostsPath));

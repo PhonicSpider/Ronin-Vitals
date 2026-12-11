@@ -17,11 +17,11 @@ internal sealed record ToolResult(int ExitCode, string Output, string Error, boo
 internal static class ProcessRunner
 {
     internal static ToolResult Run(string fileName, string arguments, TimeSpan timeout, Encoding? outputEncoding = null) =>
-        Run(new ProcessStartInfo { FileName = fileName, Arguments = arguments }, timeout, outputEncoding);
+        Run(new ProcessStartInfo { FileName = SystemTools.Resolve(fileName), Arguments = arguments }, timeout, outputEncoding);
 
     internal static ToolResult Run(string fileName, IEnumerable<string> argumentList, TimeSpan timeout, Encoding? outputEncoding = null)
     {
-        var startInfo = new ProcessStartInfo { FileName = fileName };
+        var startInfo = new ProcessStartInfo { FileName = SystemTools.Resolve(fileName) };
         foreach (var argument in argumentList) startInfo.ArgumentList.Add(argument);
         return Run(startInfo, timeout, outputEncoding);
     }

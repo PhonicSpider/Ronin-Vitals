@@ -47,7 +47,7 @@ public static class GpuDiagnosticsService
     internal static string? FindNvidiaSmi() =>
         new[]
         {
-            Path.Combine(Environment.SystemDirectory, "nvidia-smi.exe"),
+            Path.Combine(SystemTools.NativeSystemDirectory, "nvidia-smi.exe"),
             Path.Combine(Environment.GetFolderPath(Environment.SpecialFolder.ProgramFiles), "NVIDIA Corporation", "NVSMI", "nvidia-smi.exe"),
         }.FirstOrDefault(File.Exists);
 }

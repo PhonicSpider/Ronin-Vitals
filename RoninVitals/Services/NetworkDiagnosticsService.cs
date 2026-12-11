@@ -210,7 +210,7 @@ public static class NetworkDiagnosticsService
         const string techCommand = @"Get-ItemProperty 'HKCU:\Software\Microsoft\Windows\CurrentVersion\Internet Settings'; netsh winhttp show proxy";
         try
         {
-            using var internetSettings = Registry.CurrentUser.OpenSubKey(@"Software\Microsoft\Windows\CurrentVersion\Internet Settings");
+            using var internetSettings = NativeRegistry.CurrentUser.OpenSubKey(@"Software\Microsoft\Windows\CurrentVersion\Internet Settings");
             var settings = new ProxySettings(
                 ProxyEnabled: internetSettings?.GetValue("ProxyEnable") is int proxyEnableValue && proxyEnableValue != 0,
                 ProxyServer: internetSettings?.GetValue("ProxyServer") as string,

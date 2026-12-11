@@ -32,7 +32,7 @@ public interface IAppUpdater
 /// Looks for a newer Ronin Vitals on this project's GitHub releases and installs it with the person's go-ahead. A package is used only
 /// when its SHA-256 matches the checksum published with the release, and only the program file is taken out of it.
 /// </summary>
-public sealed class AppUpdateService(HttpClient http, Version currentVersion) : IAppUpdater
+public sealed class AppUpdateService(HttpClient http, Version currentVersion, string platform) : IAppUpdater
 {
     private const long MaxExecutableBytes = 500L * 1024 * 1024;
     private const long MaxChecksumBytes = 4096;
@@ -68,7 +68,7 @@ public sealed class AppUpdateService(HttpClient http, Version currentVersion) : 
                 return new UpdateCheckResult(null, null);
 
             var checksumText = await ReadChecksumAsync(release, latest, timeout.Token);
-            return new UpdateCheckResult(AppUpdateRules.FindUpdate(release, currentVersion, checksumText), null);
+            return new UpdateCheckResult(AppUpdateRules.FindUpdate(release, currentVersion, checksumText, platform), null);
         }
         catch (OperationCanceledException) when (!cancellationToken.IsCancellationRequested)
         {
@@ -114,7 +114,7 @@ public sealed class AppUpdateService(HttpClient http, Version currentVersion) : 
         Directory.CreateDirectory(folder);
         try
         {
-            var packagePath = Path.Combine(folder, AppUpdateRules.PackageName(update.Version));
+            var packagePath = Path.Combine(folder, AppUpdateRules.PackageName(update.Version, platform));
             await DownloadPackageAsync(update, packagePath, progress, cancellationToken);
 
             var executablePath = ExtractVerifiedExecutable(packagePath, update.Sha256, folder);
@@ -219,7 +219,7 @@ public sealed class AppUpdateService(HttpClient http, Version currentVersion) : 
 
     private async Task<string?> ReadChecksumAsync(ReleaseInfo release, Version latest, CancellationToken cancellationToken)
     {
-        var asset = AppUpdateRules.FindAsset(release, AppUpdateRules.ChecksumName(latest));
+        var asset = AppUpdateRules.FindAsset(release, AppUpdateRules.ChecksumName(latest, platform));
         if (asset is null || !AppUpdateRules.IsTrustedDownloadUrl(asset.DownloadUrl) || asset.SizeBytes > MaxChecksumBytes) return null;
 
         using var response = await SendAsync(asset.DownloadUrl, HttpCompletionOption.ResponseContentRead, cancellationToken);

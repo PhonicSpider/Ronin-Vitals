@@ -20,10 +20,14 @@ public static class BatteryRules
     /// <summary>Below this the battery holds under half of what it did new, and a replacement is the real fix.</summary>
     public const int BadBelowPercent = 50;
 
-    /// <summary>The share of its original capacity the battery still holds, or null when the battery doesn't report both figures.</summary>
+    /// <summary>
+    /// The share of its original capacity the battery still holds, or null when the battery doesn't report both figures. Some firmware
+    /// reports a full charge of 0 (not a real reading) or a little over the design figure (a calibration quirk), so zero counts as
+    /// "not reported" and the share never goes above 100.
+    /// </summary>
     public static double? HealthPercent(BatteryReading reading) =>
-        reading is { DesignCapacityMilliwattHours: > 0, FullChargeCapacityMilliwattHours: { } full }
-            ? full * 100.0 / reading.DesignCapacityMilliwattHours.Value
+        reading is { DesignCapacityMilliwattHours: > 0, FullChargeCapacityMilliwattHours: > 0 and var full }
+            ? Math.Min(100.0, full * 100.0 / reading.DesignCapacityMilliwattHours.Value)
             : null;
 
     public static CheckResult Judge(BatteryReading reading)

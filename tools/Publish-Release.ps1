@@ -3,10 +3,10 @@
   Builds the Ronin Vitals release package: a self-contained single-file RoninVitals.exe, zipped, with its SHA-256 checksum.
 
 .DESCRIPTION
-  The version comes from <Version> in RoninVitals\RoninVitals.csproj. The app's updater looks for exactly these two files on the
-  GitHub release, so keep their names as they are:
-    RoninVitals-<version>-win-x64.zip          (holds RoninVitals.exe)
-    RoninVitals-<version>-win-x64.zip.sha256   ("<hash>  <zip name>")
+  The version comes from <Version> in RoninVitals\RoninVitals.csproj. The app's updater looks for exactly these files on the
+  GitHub release (one pair per platform, win-x64 and win-x86), so keep their names as they are:
+    RoninVitals-<version>-<platform>.zip          (holds RoninVitals.exe)
+    RoninVitals-<version>-<platform>.zip.sha256   ("<hash>  <zip name>")
   Output goes to publish\<version>\ (ignored by git).
 
   With -Sign, RoninVitals.exe is Authenticode-signed with Azure Artifact Signing before it is zipped. That needs:
@@ -21,7 +21,8 @@
 param(
     [string]$ArtifactsPath,
     [switch]$Sign,
-    [switch]$DownloadSigningClientOnly
+    [switch]$DownloadSigningClientOnly,
+    [string[]]$Platforms = @('win-x64', 'win-x86')
 )
 
 $ErrorActionPreference = 'Stop'
@@ -90,35 +91,42 @@ $version = ([xml](Get-Content $project)).Project.PropertyGroup.Version | Where-O
 if (-not $version) { throw "No <Version> found in $project" }
 
 $outputFolder = Join-Path $root "publish\$version"
-$stagingFolder = Join-Path $outputFolder 'staging'
 if (Test-Path $outputFolder) { Remove-Item $outputFolder -Recurse -Force }
-New-Item -ItemType Directory -Path $stagingFolder | Out-Null
+New-Item -ItemType Directory -Path $outputFolder | Out-Null
 
-$publishArguments = @(
-    'publish', $project,
-    '-c', 'Release', '-r', 'win-x64', '--self-contained',
-    '-p:PublishSingleFile=true',
-    '-p:IncludeNativeLibrariesForSelfExtract=true',
-    '-p:EnableCompressionInSingleFile=true',
-    '-p:DebugType=None',
-    '-o', $stagingFolder
-)
-if ($ArtifactsPath) { $publishArguments += @('--artifacts-path', $ArtifactsPath) }
-dotnet @publishArguments
-if ($LASTEXITCODE -ne 0) { throw 'dotnet publish failed' }
+function Build-Package([string]$platform) {
+    $stagingFolder = Join-Path $outputFolder "staging-$platform"
+    New-Item -ItemType Directory -Path $stagingFolder | Out-Null
 
-$program = Join-Path $stagingFolder 'RoninVitals.exe'
-if (-not (Test-Path $program)) { throw 'The publish did not produce RoninVitals.exe' }
+    $publishArguments = @(
+        'publish', $project,
+        '-c', 'Release', '-r', $platform, '--self-contained',
+        '-p:PublishSingleFile=true',
+        '-p:IncludeNativeLibrariesForSelfExtract=true',
+        '-p:EnableCompressionInSingleFile=true',
+        '-p:DebugType=None',
+        '-o', $stagingFolder
+    )
+    if ($ArtifactsPath) { $publishArguments += @('--artifacts-path', (Join-Path $ArtifactsPath $platform)) }
+    dotnet @publishArguments
+    if ($LASTEXITCODE -ne 0) { throw "dotnet publish failed for $platform" }
 
-if ($Sign) { Sign-Executable $program }
+    $program = Join-Path $stagingFolder 'RoninVitals.exe'
+    if (-not (Test-Path $program)) { throw "The $platform publish did not produce RoninVitals.exe" }
 
-$packageName = "RoninVitals-$version-win-x64.zip"
-$packagePath = Join-Path $outputFolder $packageName
-Compress-Archive -Path $program -DestinationPath $packagePath -CompressionLevel Optimal
+    if ($Sign) { Sign-Executable $program }
 
-$hash = (Get-FileHash $packagePath -Algorithm SHA256).Hash.ToLowerInvariant()
-"$hash  $packageName" | Set-Content -Path "$packagePath.sha256" -Encoding ascii -NoNewline
+    $packageName = "RoninVitals-$version-$platform.zip"
+    $packagePath = Join-Path $outputFolder $packageName
+    Compress-Archive -Path $program -DestinationPath $packagePath -CompressionLevel Optimal
 
-Remove-Item $stagingFolder -Recurse -Force
-"{0}  ({1:N1} MB)" -f $packagePath, ((Get-Item $packagePath).Length / 1MB)
-"SHA-256: $hash"
+    $hash = (Get-FileHash $packagePath -Algorithm SHA256).Hash.ToLowerInvariant()
+    "$hash  $packageName" | Set-Content -Path "$packagePath.sha256" -Encoding ascii -NoNewline
+
+    Remove-Item $stagingFolder -Recurse -Force
+    "{0}  ({1:N1} MB)" -f $packagePath, ((Get-Item $packagePath).Length / 1MB)
+    "SHA-256: $hash"
+}
+
+# 64-bit is the normal build; 32-bit is for the few PCs still running 32-bit Windows 10.
+foreach ($platform in $Platforms) { Build-Package $platform }

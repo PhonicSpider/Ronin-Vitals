@@ -162,9 +162,9 @@ public static class SuspiciousFileService
 
             (RegistryKey Hive, string Label, string SubKey)[] runKeys =
             [
-                (Registry.CurrentUser, "HKCU", @"Software\Microsoft\Windows\CurrentVersion\Run"),
-                (Registry.LocalMachine, "HKLM", @"Software\Microsoft\Windows\CurrentVersion\Run"),
-                (Registry.LocalMachine, "HKLM (32-bit)", @"Software\WOW6432Node\Microsoft\Windows\CurrentVersion\Run"),
+                (NativeRegistry.CurrentUser, "HKCU", @"Software\Microsoft\Windows\CurrentVersion\Run"),
+                (NativeRegistry.LocalMachine, "HKLM", @"Software\Microsoft\Windows\CurrentVersion\Run"),
+                (NativeRegistry.LocalMachine, "HKLM (32-bit)", @"Software\WOW6432Node\Microsoft\Windows\CurrentVersion\Run"),
             ];
             foreach (var (hive, label, subKey) in runKeys)
             {

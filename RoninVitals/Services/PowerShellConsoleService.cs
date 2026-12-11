@@ -26,7 +26,7 @@ public sealed class PowerShellConsoleService : IDisposable
     {
         var startInfo = new ProcessStartInfo
         {
-            FileName = "powershell.exe",
+            FileName = SystemTools.Resolve("powershell.exe"),
             Arguments = "-NoLogo -NoProfile",
             UseShellExecute = false,
             RedirectStandardInput = true,

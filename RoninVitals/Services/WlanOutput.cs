@@ -50,6 +50,12 @@ public static class WlanOutput
     private static readonly Regex NetworkHeading = new(@"^SSID\s+\d+$", RegexOptions.Compiled | RegexOptions.IgnoreCase);
     private static readonly Regex AccessPointHeading = new(@"^BSSID\s+\d+$", RegexOptions.Compiled | RegexOptions.IgnoreCase);
 
+    /// <summary>What to tell the person when no adapter could be read. On a PC set to another language the likely cause is the English-only parser.</summary>
+    public static string DescribeUnreadable(string displayLanguageCode) =>
+        displayLanguageCode.Equals("en", StringComparison.OrdinalIgnoreCase)
+            ? "Couldn't read the Wi-Fi details Windows reports."
+            : "Couldn't read the Wi-Fi details. Vitals reads Windows' Wi-Fi report in English only, and this PC's display language is something else.";
+
     public static WlanAccess ClassifyAccess(string output)
     {
         if (output.Contains("no wireless interface", StringComparison.OrdinalIgnoreCase)) return WlanAccess.NoWirelessAdapter;

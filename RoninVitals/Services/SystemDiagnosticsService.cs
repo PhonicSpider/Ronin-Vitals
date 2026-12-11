@@ -115,6 +115,13 @@ public static class SystemDiagnosticsService
     [return: MarshalAs(UnmanagedType.Bool)]
     private static extern bool GlobalMemoryStatusEx(ref MEMORYSTATUSEX buffer);
 
+    /// <summary>The installed memory Windows can use, or 0 when Windows doesn't answer. Unlike the runtime's own figure, a 32-bit process still sees all of it.</summary>
+    internal static long ReadTotalPhysicalBytes()
+    {
+        var status = new MEMORYSTATUSEX { dwLength = (uint)Marshal.SizeOf<MEMORYSTATUSEX>() };
+        return GlobalMemoryStatusEx(ref status) ? (long)status.ullTotalPhys : 0;
+    }
+
     public static CheckResult CheckMemoryUsage() => CheckMemoryUsage(includeBiggestPrograms: true);
 
     /// <summary>The same reading; pass false when the card already lists the biggest memory users elsewhere, to keep the report from repeating it.</summary>
@@ -269,11 +276,11 @@ public static class SystemDiagnosticsService
     private static List<StartupEntry> ReadStartupEntries()
     {
         List<StartupEntry> entries = [];
-        entries.AddRange(ReadRunKey(Registry.CurrentUser, CurrentVersionKey + @"\Run", "Run", StartupSource.CurrentUserRun));
-        entries.AddRange(ReadRunKey(Registry.LocalMachine, CurrentVersionKey + @"\Run", "Run", StartupSource.AllUsersRun));
-        entries.AddRange(ReadRunKey(Registry.LocalMachine, @"Software\WOW6432Node\Microsoft\Windows\CurrentVersion\Run", "Run32", StartupSource.AllUsersRun32Bit));
-        entries.AddRange(ReadStartupFolder(Environment.SpecialFolder.Startup, Registry.CurrentUser, StartupSource.CurrentUserFolder));
-        entries.AddRange(ReadStartupFolder(Environment.SpecialFolder.CommonStartup, Registry.LocalMachine, StartupSource.AllUsersFolder));
+        entries.AddRange(ReadRunKey(NativeRegistry.CurrentUser, CurrentVersionKey + @"\Run", "Run", StartupSource.CurrentUserRun));
+        entries.AddRange(ReadRunKey(NativeRegistry.LocalMachine, CurrentVersionKey + @"\Run", "Run", StartupSource.AllUsersRun));
+        entries.AddRange(ReadRunKey(NativeRegistry.LocalMachine, @"Software\WOW6432Node\Microsoft\Windows\CurrentVersion\Run", "Run32", StartupSource.AllUsersRun32Bit));
+        entries.AddRange(ReadStartupFolder(Environment.SpecialFolder.Startup, NativeRegistry.CurrentUser, StartupSource.CurrentUserFolder));
+        entries.AddRange(ReadStartupFolder(Environment.SpecialFolder.CommonStartup, NativeRegistry.LocalMachine, StartupSource.AllUsersFolder));
         return entries;
     }
 

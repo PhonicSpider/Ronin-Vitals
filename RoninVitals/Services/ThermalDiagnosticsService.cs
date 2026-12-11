@@ -29,12 +29,34 @@ public static partial class ThermalDiagnosticsService
         return zones;
     }
 
+    private static bool IsVirtualMachine()
+    {
+        try
+        {
+            using var searcher = new ManagementObjectSearcher("SELECT Manufacturer, Model FROM Win32_ComputerSystem");
+            foreach (ManagementBaseObject system in searcher.Get())
+            {
+                using (system)
+                    return VirtualMachineRules.IsVirtualMachine(system["Manufacturer"]?.ToString(), system["Model"]?.ToString());
+            }
+        }
+        catch (Exception exception) when (exception is ManagementException or UnauthorizedAccessException)
+        {
+            // Not knowing is the same as "physical": the original warning then shows.
+        }
+
+        return false;
+    }
+
     public static CheckResult CheckTemperature()
     {
         const string techCommand = "Get-CimInstance Win32_PerfFormattedData_Counters_ThermalZoneInformation | Select Name,HighPrecisionTemperature";
         try
         {
             var zones = ReadThermalZones().Where(zone => zone.Celsius > -50 && zone.Celsius < 150).ToList();
+            if (zones.Count == 0 && IsVirtualMachine())
+                return new CheckResult(CheckStatus.Pass, "This is a virtual machine, so it has no temperature sensors of its own. Heat is a matter for the physical host it runs on.", techCommand, "No thermal zones returned; the model reports a virtual machine.");
+
             if (zones.Count == 0)
                 return new CheckResult(CheckStatus.Warn, "This PC doesn't share any temperature readings with Windows. A tool such as HWiNFO can read the CPU temperature directly.", techCommand, "No thermal zones returned.");
 

@@ -63,7 +63,7 @@ public static class SystemIntegrityService
 
     private static int CountBrokenProfileKeys()
     {
-        using var profileList = Registry.LocalMachine.OpenSubKey(@"SOFTWARE\Microsoft\Windows NT\CurrentVersion\ProfileList");
+        using var profileList = NativeRegistry.LocalMachine.OpenSubKey(@"SOFTWARE\Microsoft\Windows NT\CurrentVersion\ProfileList");
         return profileList?.GetSubKeyNames().Count(IntegrityRules.IsBrokenProfileKey) ?? 0;
     }
 
@@ -75,8 +75,8 @@ public static class SystemIntegrityService
         {
             var valuesByGroup = new Dictionary<string, int>(StringComparer.OrdinalIgnoreCase);
             var values = new List<PolicyValue>();
-            CountPolicyValues(Registry.LocalMachine, valuesByGroup, values);
-            CountPolicyValues(Registry.CurrentUser, valuesByGroup, values);
+            CountPolicyValues(NativeRegistry.LocalMachine, valuesByGroup, values);
+            CountPolicyValues(NativeRegistry.CurrentUser, valuesByGroup, values);
 
             var detail = valuesByGroup.Count == 0
                 ? "No values under SOFTWARE\\Policies\\Microsoft."

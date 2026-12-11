@@ -200,4 +200,15 @@ public class WlanOutputTests
     [Fact]
     public void ParseNearbyNetworks_ABlockedScanGivesNothing() =>
         Assert.Empty(WlanOutput.ParseNearbyNetworks("Network shell commands need location permission to access WLAN information."));
+
+    [Fact]
+    public void DescribeUnreadable_OnEnglishWindowsKeepsTheShortMessage() =>
+        Assert.Equal("Couldn't read the Wi-Fi details Windows reports.", WlanOutput.DescribeUnreadable("en"));
+
+    [Theory]
+    [InlineData("es")]
+    [InlineData("fr")]
+    [InlineData("de")]
+    public void DescribeUnreadable_OnOtherLanguagesNamesTheEnglishOnlyReader(string language) =>
+        Assert.Contains("English only", WlanOutput.DescribeUnreadable(language));
 }

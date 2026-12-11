@@ -82,15 +82,15 @@ public static class WindowsSettingsDiagnosticsService
             }
         }
 
-        using var cloudJoin = Registry.LocalMachine.OpenSubKey(CloudDomainJoinKey);
-        using var registeredAccounts = Registry.CurrentUser.OpenSubKey(RegisteredWorkAccountsKey);
+        using var cloudJoin = NativeRegistry.LocalMachine.OpenSubKey(CloudDomainJoinKey);
+        using var registeredAccounts = NativeRegistry.CurrentUser.OpenSubKey(RegisteredWorkAccountsKey);
         return new ManagementState(domainJoined, domainName, cloudJoin?.GetSubKeyNames().Length > 0, HasDeviceManagementEnrolment(), registeredAccounts?.GetSubKeyNames().Length ?? 0);
     }
 
     /// <summary>Windows keeps three built-in entries on every PC; only another provider, with an enrolled state, is a real management server.</summary>
     private static bool HasDeviceManagementEnrolment()
     {
-        using var enrollments = Registry.LocalMachine.OpenSubKey(EnrollmentsKey);
+        using var enrollments = NativeRegistry.LocalMachine.OpenSubKey(EnrollmentsKey);
         if (enrollments is null) return false;
 
         foreach (var name in enrollments.GetSubKeyNames())

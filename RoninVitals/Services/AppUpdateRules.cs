@@ -1,3 +1,4 @@
+using System.Runtime.InteropServices;
 using System.Text.RegularExpressions;
 
 namespace RoninVitals.Services;
@@ -45,10 +46,29 @@ public static partial class AppUpdateRules
 
     public static bool IsNewer(Version candidate, Version current) => Normalize(candidate) > Normalize(current);
 
-    public static string PackageName(Version version) =>
-        $"RoninVitals-{version.Major}.{version.Minor}.{Math.Max(version.Build, 0)}-win-x64.zip";
+    public const string SkipUpdateCheckArgument = "--skip-update-check";
+    public const string SkipUpdateCheckVariable = "RONINVITALS_SKIP_UPDATE_CHECK";
 
-    public static string ChecksumName(Version version) => PackageName(version) + ".sha256";
+    /// <summary>
+    /// Whether the start-up update check is turned off: by the command-line flag, or by the environment variable set to 1 or true,
+    /// which can be pushed to many PCs at once (for example from a remote-management tool).
+    /// </summary>
+    public static bool IsUpdateCheckDisabled(IEnumerable<string> arguments, string? variableValue) =>
+        arguments.Contains(SkipUpdateCheckArgument, StringComparer.OrdinalIgnoreCase)
+        || variableValue?.Trim() is "1" || string.Equals(variableValue?.Trim(), "true", StringComparison.OrdinalIgnoreCase);
+
+    /// <summary>The release platform name for a process architecture, or null when no package is published for it.</summary>
+    public static string? PlatformFor(Architecture architecture) => architecture switch
+    {
+        Architecture.X64 => "win-x64",
+        Architecture.X86 => "win-x86",
+        _ => null,
+    };
+
+    public static string PackageName(Version version, string platform) =>
+        $"RoninVitals-{version.Major}.{version.Minor}.{Math.Max(version.Build, 0)}-{platform}.zip";
+
+    public static string ChecksumName(Version version, string platform) => PackageName(version, platform) + ".sha256";
 
     /// <summary>Whether a download address is a file attached to one of this project's own GitHub releases, over HTTPS.</summary>
     public static bool IsTrustedDownloadUrl(string? url) =>
@@ -85,12 +105,12 @@ public static partial class AppUpdateRules
     /// The update to offer, or null when there is none: the release must be a published, newer version with a package from this
     /// project's releases and a checksum, and GitHub's own digest of the package (when it gives one) must agree with that checksum.
     /// </summary>
-    public static AvailableUpdate? FindUpdate(ReleaseInfo release, Version current, string? checksumText)
+    public static AvailableUpdate? FindUpdate(ReleaseInfo release, Version current, string? checksumText, string platform)
     {
         if (release.IsDraft || release.IsPrerelease) return null;
         if (ParseVersion(release.Tag) is not { } version || !IsNewer(version, current)) return null;
 
-        var package = FindAsset(release, PackageName(version));
+        var package = FindAsset(release, PackageName(version, platform));
         if (package is null || !IsTrustedDownloadUrl(package.DownloadUrl) || package.SizeBytes <= 0 || package.SizeBytes > MaxPackageBytes) return null;
 
         var checksum = ParseSha256(checksumText, package.Name);
