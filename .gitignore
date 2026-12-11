@@ -27,6 +27,8 @@ coverage*.xml
 .env
 .env.*
 appsettings.*.local.json
+tools/signing.local.json
+tools/.signing/
 
 # Private working notes, kept locally but not published
 CHECKLIST.md
