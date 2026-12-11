@@ -46,11 +46,14 @@ public static class SystemIntegrityService
             var profilePath = Environment.GetFolderPath(Environment.SpecialFolder.UserProfile);
             var temporary = IntegrityRules.IsTemporaryProfileFolder(profilePath);
             var brokenKeys = CountBrokenProfileKeys();
-            var recentErrors = EventLogDiagnosticsService.ReadEvents("Application",
-                $"*[System[Provider[@Name='Microsoft-Windows-User Profiles Service'] and (EventID=1511 or EventID=1515) and TimeCreated[timediff(@SystemTime) <= {ThirtyDaysInMilliseconds}]]]").Count;
+            var eventIds = string.Join(" or ", IntegrityRules.ProfileErrorEventIds.Select(eventId => $"EventID={eventId}"));
+            var profileEvents = EventLogDiagnosticsService.ReadEvents("Application",
+                    $"*[System[Provider[@Name='Microsoft-Windows-User Profiles Service'] and ({eventIds}) and TimeCreated[timediff(@SystemTime) <= {ThirtyDaysInMilliseconds}]]]")
+                .Select(logged => new ProfileEvent(logged.Id, logged.Time))
+                .ToList();
 
-            var detail = $"Profile folder: {profilePath}. Damaged profile records (.bak): {brokenKeys}. Profile errors (events 1511/1515) in 30 days: {recentErrors}.";
-            return IntegrityRules.JudgeProfile(temporary, brokenKeys, recentErrors) with { TechCommand = techCommand, TechDetail = detail };
+            var detail = $"Profile folder: {IntegrityRules.HideAccountName(profilePath)}. Damaged profile records (.bak): {brokenKeys}. Profile errors ({string.Join("/", IntegrityRules.ProfileErrorEventIds)}) in 30 days: {profileEvents.Count}.";
+            return IntegrityRules.JudgeProfile(temporary, brokenKeys, profileEvents.Count) with { TechCommand = techCommand, TechDetail = detail, Tables = IntegrityRules.BuildProfileTables(profileEvents) };
         }
         catch (Exception exception) when (exception is EventLogException or UnauthorizedAccessException or System.Security.SecurityException)
         {
@@ -71,13 +74,14 @@ public static class SystemIntegrityService
         try
         {
             var valuesByGroup = new Dictionary<string, int>(StringComparer.OrdinalIgnoreCase);
-            CountPolicyValues(Registry.LocalMachine, valuesByGroup);
-            CountPolicyValues(Registry.CurrentUser, valuesByGroup);
+            var values = new List<PolicyValue>();
+            CountPolicyValues(Registry.LocalMachine, valuesByGroup, values);
+            CountPolicyValues(Registry.CurrentUser, valuesByGroup, values);
 
             var detail = valuesByGroup.Count == 0
                 ? "No values under SOFTWARE\\Policies\\Microsoft."
                 : string.Join("; ", valuesByGroup.OrderByDescending(group => group.Value).Select(group => $"{group.Key}: {group.Value}"));
-            return IntegrityRules.JudgePolicies(valuesByGroup) with { TechCommand = techCommand, TechDetail = detail };
+            return IntegrityRules.JudgePolicies(valuesByGroup) with { TechCommand = techCommand, TechDetail = detail, Tables = IntegrityRules.BuildPolicyTables(values) };
         }
         catch (System.Security.SecurityException exception)
         {
@@ -85,7 +89,7 @@ public static class SystemIntegrityService
         }
     }
 
-    private static void CountPolicyValues(RegistryKey hive, Dictionary<string, int> valuesByGroup)
+    private static void CountPolicyValues(RegistryKey hive, Dictionary<string, int> valuesByGroup, List<PolicyValue> values)
     {
         using var policies = TryOpenSubKey(hive, @"SOFTWARE\Policies\Microsoft");
         if (policies is null) return;
@@ -95,20 +99,38 @@ public static class SystemIntegrityService
             using var group = TryOpenSubKey(policies, groupName);
             if (group is null) continue;
 
-            var count = CountNamedValues(group);
+            var countBefore = values.Count;
+            CollectNamedValues(group, groupName, string.Empty, values);
+            var count = values.Count - countBefore;
             if (count > 0) valuesByGroup[groupName] = valuesByGroup.GetValueOrDefault(groupName) + count;
         }
     }
 
-    private static int CountNamedValues(RegistryKey key)
+    /// <summary>Walks a policy key and its sub-keys, recording each named value with the section it sits in.</summary>
+    private static void CollectNamedValues(RegistryKey key, string group, string path, List<PolicyValue> values)
     {
-        var count = key.GetValueNames().Count(name => name.Length > 0);
+        foreach (var name in key.GetValueNames().Where(name => name.Length > 0))
+            values.Add(new PolicyValue(group, path, name, FormatPolicyValue(key.GetValue(name))));
+
         foreach (var childName in key.GetSubKeyNames())
         {
             using var child = TryOpenSubKey(key, childName);
-            if (child is not null) count += CountNamedValues(child);
+            if (child is not null) CollectNamedValues(child, group, path.Length == 0 ? childName : $"{path}\\{childName}", values);
         }
-        return count;
+    }
+
+    private const int PolicyValueTextLimit = 60;
+
+    private static string FormatPolicyValue(object? value)
+    {
+        var text = value switch
+        {
+            string[] lines => string.Join(", ", lines),
+            byte[] bytes => $"{bytes.Length} bytes",
+            null => string.Empty,
+            _ => Convert.ToString(value, System.Globalization.CultureInfo.InvariantCulture) ?? string.Empty,
+        };
+        return text.Length > PolicyValueTextLimit ? text[..(PolicyValueTextLimit - 3)] + "..." : text;
     }
 
     /// <summary>Some policy keys can't be read without administrator rights; skipping one is better than failing the whole check.</summary>

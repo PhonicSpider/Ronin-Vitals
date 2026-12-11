@@ -75,15 +75,25 @@ public static class WebAccessDiagnosticsService
 
             var systemAverage = rows.Average(row => row.System.Milliseconds);
             var publicAverage = rows.Average(row => row.Public.Milliseconds);
-            return systemAverage > SlowDnsMilliseconds && systemAverage > publicAverage * SlowDnsMultiple
+            var verdict = systemAverage > SlowDnsMilliseconds && systemAverage > publicAverage * SlowDnsMultiple
                 ? new CheckResult(CheckStatus.Warn, $"Your PC's DNS works but is slow ({systemAverage:0} ms on average, against {publicAverage:0} ms for a public DNS), so pages will feel slow to start loading.", techCommand, techDetail)
                 : new CheckResult(CheckStatus.Pass, $"Your PC's DNS looked up all {total} test sites correctly, the same as a public DNS.", techCommand, techDetail);
+            return verdict with { Tables = BuildDnsTables(rows) };
         }
         catch (Exception exception)
         {
             return new CheckResult(CheckStatus.Warn, "Couldn't finish comparing DNS servers.", techCommand, DescribeException(exception));
         }
     }
+
+    private static string DescribeLookup(DnsLookup lookup) => lookup.Succeeded ? $"Found it ({lookup.Milliseconds} ms)" : "Failed";
+
+    private static IReadOnlyList<ReportTable> BuildDnsTables(IReadOnlyList<DnsComparisonRow> rows) =>
+    [
+        new ReportTable("DNS lookups, yours against a public DNS", ["Site", "Your PC's DNS", "Public DNS (1.1.1.1)"],
+            rows.Select(row => new ReportRow([row.HostName, DescribeLookup(row.System), DescribeLookup(row.Public)],
+                row.System.Succeeded ? ReportRowEmphasis.Normal : ReportRowEmphasis.Notable)).ToList()),
+    ];
 
     private static string DescribeRow(DnsComparisonRow row) =>
         $"{row.HostName}: yours {(row.System.Succeeded ? "ok" : "FAILED")} ({row.System.Milliseconds} ms, {row.System.Detail}), " +
@@ -110,7 +120,7 @@ public static class WebAccessDiagnosticsService
 
             return new CheckResult(CheckStatus.Warn,
                 $"Your hosts file has {description} that block or redirect website names (for example {Examples(entries.Select(entry => entry.Host))}). If one of them is the site or game that won't load, that is the reason.",
-                techCommand, techDetail);
+                techCommand, techDetail) with { Tables = BuildHostsTables(entries, MaxListedEntries) };
         }
         catch (FileNotFoundException)
         {
@@ -167,7 +177,15 @@ public static class WebAccessDiagnosticsService
 
         return new CheckResult(CheckStatus.Warn,
             $"Windows Firewall has {blockRules.Count} {Plural(blockRules.Count, "rule", "rules")} that block outgoing connections (for example {Examples(blockRules)}). If one of them covers the program or game that won't connect, that is why." + otherFirewallNote,
-            techCommand, techDetail);
+            techCommand, techDetail) with
+        {
+            Tables =
+            [
+                new ReportTable("Rules that block outgoing connections", ["Rule name"],
+                    blockRules.Take(MaxListedEntries).Select(rule => new ReportRow([rule])).ToList(),
+                    Note: blockRules.Count > MaxListedEntries ? $"Showing the first {MaxListedEntries} of {blockRules.Count} rules." : null),
+            ],
+        };
     }
 
     /// <summary>Firewalls other than Windows' own that Security Center knows about (an optional extra; not every PC has the class).</summary>
@@ -216,11 +234,31 @@ public static class WebAccessDiagnosticsService
 
             var techDetail = captivePortal.Detail + " " + string.Join(" | ", siteResults.Select(result =>
                 $"{result.Name}: {(result.Outcome == SiteOutcome.Loaded ? "loaded" : result.Outcome.ToString())} ({result.Detail}, {result.Milliseconds} ms)"));
-            return new CheckResult(summary.Status, summary.Text, techCommand, techDetail);
+            return new CheckResult(summary.Status, summary.Text, techCommand, techDetail) with { Tables = BuildSiteTables(siteResults) };
         }
         catch (Exception exception)
         {
             return new CheckResult(CheckStatus.Warn, "Couldn't finish testing popular sites.", techCommand, DescribeException(exception));
+        }
+    }
+
+    /// <summary>
+    /// Whether this network wants a sign-in first (hotel, cafe, campus). Windows' own test page is fetched without following
+    /// redirects, and a sign-in page answers instead of it.
+    /// </summary>
+    public static CheckResult CheckCaptivePortal()
+    {
+        const string techCommand = "(Invoke-WebRequest http://www.msftconnecttest.com/connecttest.txt -UseBasicParsing -MaximumRedirection 0).Content";
+        try
+        {
+            var captivePortal = SiteProbe.DetectCaptivePortalAsync().GetAwaiter().GetResult();
+            return captivePortal.Detected
+                ? new CheckResult(CheckStatus.Bad, CaptivePortalMessage, techCommand, captivePortal.Detail)
+                : new CheckResult(CheckStatus.Pass, "This network isn't asking you to sign in first.", techCommand, captivePortal.Detail);
+        }
+        catch (Exception exception)
+        {
+            return new CheckResult(CheckStatus.Warn, "Couldn't check whether this network wants a sign-in.", techCommand, DescribeException(exception));
         }
     }
 
@@ -291,11 +329,17 @@ public static class WebAccessDiagnosticsService
             var breakdown = string.Join(", ", sizeByBrowser.Where(browser => browser.Bytes > 0).Select(browser => $"{browser.Browser} {BrowserCaches.FormatSize(browser.Bytes)}"));
             var techDetail = $"Total {BrowserCaches.FormatSize(totalBytes)} across {cacheFolders.Count} cache folder(s): " + string.Join(" | ", cacheFolders.Select(folder => folder.Path));
 
-            return totalBytes >= BloatedCacheBytes
+            var cacheTables = new List<ReportTable>
+            {
+                new("Saved web files by browser", ["Browser", "Size"],
+                    sizeByBrowser.Select(browser => new ReportRow([browser.Browser, BrowserCaches.FormatSize(browser.Bytes)])).ToList()),
+            };
+
+            return (totalBytes >= BloatedCacheBytes
                 ? new CheckResult(CheckStatus.Warn, $"Your browsers are holding {BrowserCaches.FormatSize(totalBytes)} of saved web files ({breakdown}). A bloated cache can make sites load wrong or not at all, and clearing it is safe.", techCommand, techDetail)
                 : new CheckResult(CheckStatus.Pass,
                     $"Your browsers' saved web files are a normal size ({BrowserCaches.FormatSize(totalBytes)}{(breakdown.Length > 0 ? ": " + breakdown : "")}). If just one site won't load, try it in a private or incognito window: if it works there, that browser's saved data for the site is the cause.",
-                    techCommand, techDetail);
+                    techCommand, techDetail)) with { Tables = cacheTables };
         }
         catch (Exception exception)
         {

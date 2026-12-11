@@ -67,7 +67,7 @@ public partial class CheckItemViewModel : ObservableObject
     {
         if (_definition.RealCheck is not null)
         {
-            var result = await Task.Run(_definition.RealCheck);
+            var result = await RunGuardedAsync(_definition.RealCheck);
             Status = result.Status;
             ResultText = result.ResultText;
             TechCommand = result.TechCommand;
@@ -83,6 +83,20 @@ public partial class CheckItemViewModel : ObservableObject
             Tables = [];
         }
         ShowResult = true;
+    }
+
+    /// <summary>One check failing in an unexpected way must not stop the rest of the run, so it becomes a warning that says what went wrong.</summary>
+    private async Task<CheckResult> RunGuardedAsync(Func<CheckResult> check)
+    {
+        try
+        {
+            return await Task.Run(check);
+        }
+        catch (Exception exception)
+        {
+            return new CheckResult(CheckStatus.Warn, "Vitals couldn't finish this check. The rest of the checks carry on.",
+                TechDetail: CheckText.DescribeException(exception));
+        }
     }
 
     [RelayCommand]

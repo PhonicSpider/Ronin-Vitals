@@ -48,3 +48,39 @@ public class ErrorRulesTests
         Assert.Equal("Microsoft-Windows-DistributedCOM 10016 x5 (routine); A 1 x2", detail);
     }
 }
+
+public class ErrorTablesTests
+{
+    [Fact]
+    public void BuildTables_GroupsBySourceAndEventMostOftenFirstAndMutesRoutineNoise()
+    {
+        var errors = new List<LoggedError>();
+        errors.AddRange(Enumerable.Repeat(new LoggedError("Microsoft-Windows-DistributedCOM", 10016), 9));
+        errors.AddRange(Enumerable.Repeat(new LoggedError("Service Control Manager", 7000), 6));
+        errors.Add(new LoggedError("Some Vendor", 1));
+
+        var table = Assert.Single(ErrorRules.BuildTables(errors));
+
+        Assert.Equal("Microsoft-Windows-DistributedCOM", table.Rows[0].Cells[0]);
+        Assert.Equal(ReportRowEmphasis.Muted, table.Rows[0].Emphasis);
+        Assert.Equal("A service failed to start", table.Rows[1].Cells[2]);
+        Assert.Equal(ReportRowEmphasis.Notable, table.Rows[1].Emphasis);
+        Assert.StartsWith("Not one Vitals can explain", table.Rows[2].Cells[2]);
+        Assert.Equal(ReportRowEmphasis.Normal, table.Rows[2].Emphasis);
+    }
+
+    [Theory]
+    [InlineData("disk", 11, "A drive's controller reported an error")]
+    [InlineData("EventLog", 6008, "The last shutdown wasn't a clean one")]
+    [InlineData("Service Control Manager", 7031, "A service crashed")]
+    public void DescribeError_KnowsTheCommonOnes(string source, int eventId, string expected) =>
+        Assert.Equal(expected, ErrorRules.DescribeError(source, eventId));
+
+    [Fact]
+    public void DescribeError_AnUnknownEventIsNull() =>
+        Assert.Null(ErrorRules.DescribeError("Something", 99999));
+
+    [Fact]
+    public void BuildTables_NoErrorsMeansNoTable() =>
+        Assert.Empty(ErrorRules.BuildTables([]));
+}

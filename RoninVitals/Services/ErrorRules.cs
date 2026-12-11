@@ -1,3 +1,4 @@
+using System.Globalization;
 using RoninVitals.Models;
 
 namespace RoninVitals.Services;
@@ -27,6 +28,21 @@ public static class ErrorRules
         [7034] = "a service crashed",
     };
 
+    /// <summary>Other frequent error sources whose event ids have a well-known meaning, so the table can say more than a number.</summary>
+    private static readonly Dictionary<(string Source, int EventId), string> OtherKnownErrors = new()
+    {
+        [("disk", 7)] = "a drive reported a bad block",
+        [("disk", 11)] = "a drive's controller reported an error",
+        [("disk", 51)] = "a drive reported an error while Windows was using it as memory",
+        [("disk", 153)] = "a read or write to a drive had to be retried",
+        [("Ntfs", 55)] = "a drive's file structure is damaged",
+        [("EventLog", 6008)] = "the last shutdown wasn't a clean one",
+        [("Microsoft-Windows-WindowsUpdateClient", 20)] = "a Windows update failed to install",
+        [("Microsoft-Windows-WindowsUpdateClient", 31)] = "a Windows update failed to download",
+    };
+
+    private const int TableRowLimit = 12;
+
     public static bool IsRoutine(LoggedError error) => RoutineErrors.Contains((error.Source, error.EventId));
 
     public static CheckResult SummarizeSystemErrors(IReadOnlyList<LoggedError> errors)
@@ -44,6 +60,37 @@ public static class ErrorRules
 
         return new CheckResult(meaningful.Count <= WarnUpToCount ? CheckStatus.Warn : CheckStatus.Bad, summary);
     }
+
+    /// <summary>What an error source and event id usually mean, or null when it isn't one Vitals recognises.</summary>
+    public static string? DescribeError(string source, int eventId)
+    {
+        if (source == "Service Control Manager" && ServiceControlManagerMeanings.TryGetValue(eventId, out var service)) return Capitalize(service);
+        return OtherKnownErrors.TryGetValue((source, eventId), out var other) ? Capitalize(other) : null;
+    }
+
+    /// <summary>Each source and event that logged an error, most often first, with routine noise shown muted.</summary>
+    public static IReadOnlyList<ReportTable> BuildTables(IReadOnlyList<LoggedError> errors)
+    {
+        if (errors.Count == 0) return [];
+
+        var rows = errors
+            .GroupBy(error => (error.Source, error.EventId))
+            .OrderByDescending(group => group.Count())
+            .ThenBy(group => group.Key.Source, StringComparer.OrdinalIgnoreCase)
+            .Take(TableRowLimit)
+            .Select(group =>
+            {
+                var routine = RoutineErrors.Contains(group.Key);
+                var meaning = routine ? "Harmless noise Microsoft documents as safe to ignore" : DescribeError(group.Key.Source, group.Key.EventId) ?? "Not one Vitals can explain. Search the source and event number";
+                return new ReportRow([group.Key.Source, group.Key.EventId.ToString(CultureInfo.InvariantCulture), meaning, group.Count().ToString(CultureInfo.InvariantCulture)],
+                    routine ? ReportRowEmphasis.Muted : group.Count() >= 5 ? ReportRowEmphasis.Notable : ReportRowEmphasis.Normal);
+            })
+            .ToList();
+        return [new ReportTable("Errors in the System log in the last 24 hours", ["Reported by", "Event", "What it usually means", "Times"], rows,
+            Note: "A few errors a day are normal on any PC. Look at the ones that repeat, or that match something you've noticed.")];
+    }
+
+    private static string Capitalize(string text) => text.Length == 0 ? text : char.ToUpperInvariant(text[0]) + text[1..];
 
     public static string DescribeSources(IReadOnlyList<LoggedError> errors) =>
         errors.Count == 0

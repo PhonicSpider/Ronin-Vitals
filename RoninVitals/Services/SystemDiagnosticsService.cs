@@ -115,7 +115,10 @@ public static class SystemDiagnosticsService
     [return: MarshalAs(UnmanagedType.Bool)]
     private static extern bool GlobalMemoryStatusEx(ref MEMORYSTATUSEX buffer);
 
-    public static CheckResult CheckMemoryUsage()
+    public static CheckResult CheckMemoryUsage() => CheckMemoryUsage(includeBiggestPrograms: true);
+
+    /// <summary>The same reading; pass false when the card already lists the biggest memory users elsewhere, to keep the report from repeating it.</summary>
+    public static CheckResult CheckMemoryUsage(bool includeBiggestPrograms)
     {
         var status = new MEMORYSTATUSEX { dwLength = (uint)Marshal.SizeOf<MEMORYSTATUSEX>() };
         if (!GlobalMemoryStatusEx(ref status))
@@ -129,7 +132,7 @@ public static class SystemDiagnosticsService
         {
             TechCommand = techCommand,
             TechDetail = detail,
-            Tables = PerformanceRules.BuildMemoryTables(ReadProcessMemory()),
+            Tables = includeBiggestPrograms ? PerformanceRules.BuildMemoryTables(ReadProcessMemory()) : [],
         };
     }
 
@@ -337,8 +340,7 @@ public static class SystemDiagnosticsService
         };
     }
 
-    private static bool IsSystemProcess(string name) =>
-        name is "Idle" or "System" or "Registry" or "Secure System" or "Memory Compression";
+    private static bool IsSystemProcess(string name) => ProcessRules.IsKernelProcess(name);
 
     /// <summary>
     /// SafeAutoFix - deletes files and folders under the OS-designated temp directory

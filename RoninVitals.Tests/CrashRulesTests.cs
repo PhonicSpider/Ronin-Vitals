@@ -67,6 +67,6 @@ public class CrashRulesTests
     {
         var detail = CrashRules.DescribeEvents([Crash("a.exe", "x.dll"), Crash("a.exe", "x.dll"), Crash("b.exe", "unknown")]);
 
-        Assert.Equal("a.exe x2 (module x.dll); b.exe x1 (module unknown)", detail);
+        Assert.Equal("a.exe x2 (module x.dll, code unknown); b.exe x1 (module unknown, code unknown)", detail);
     }
 }

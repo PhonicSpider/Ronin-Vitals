@@ -183,6 +183,41 @@ public static class WebAccessRules
         return new SiteSummary(CheckStatus.Warn, $"{troubledSites.Count} of {siteResults.Count} {problem}: {troubledNames}. {verdict}");
     }
 
+    public static string DescribeOutcome(SiteOutcome outcome) => outcome switch
+    {
+        SiteOutcome.Loaded => "Loaded",
+        SiteOutcome.ServerError => "Their server returned an error",
+        SiteOutcome.DnsFailed => "Name lookup failed",
+        SiteOutcome.TimedOut => "No answer in time",
+        SiteOutcome.TlsFailed => "Secure connection failed",
+        _ => "Couldn't connect",
+    };
+
+    /// <summary>Every site tried and how it went, so a person can see which ones failed and how quickly the rest answered.</summary>
+    public static IReadOnlyList<ReportTable> BuildSiteTables(IReadOnlyList<SiteResult> siteResults)
+    {
+        if (siteResults.Count == 0) return [];
+
+        var rows = siteResults
+            .Select(site => new ReportRow(
+                [site.Name, site.Group, DescribeOutcome(site.Outcome), site.Outcome == SiteOutcome.Loaded ? $"{site.Milliseconds} ms" : "-"],
+                site.Troubled ? ReportRowEmphasis.Notable : ReportRowEmphasis.Normal))
+            .ToList();
+        return [new ReportTable("Sites and game services tried", ["Site", "Kind", "Result", "Time to answer"], rows)];
+    }
+
+    /// <summary>The first <paramref name="maxRows"/> active hosts-file entries, with what each does.</summary>
+    public static IReadOnlyList<ReportTable> BuildHostsTables(IReadOnlyList<HostsEntry> entries, int maxRows)
+    {
+        if (entries.Count == 0) return [];
+
+        var rows = entries.Take(maxRows)
+            .Select(entry => new ReportRow([entry.Host, entry.IsBlock ? "Blocked" : $"Sent to {entry.Address}"], entry.IsBlock ? ReportRowEmphasis.Normal : ReportRowEmphasis.Notable))
+            .ToList();
+        var note = entries.Count > maxRows ? $"Showing the first {maxRows} of {entries.Count} entries." : null;
+        return [new ReportTable("Entries in your hosts file", ["Site name", "What happens"], rows, Note: note)];
+    }
+
     /// <summary>The captive-portal test: Windows' own connectivity page returns this exact text when the network is open.</summary>
     public const string ConnectTestExpectedBody = "Microsoft Connect Test";
 

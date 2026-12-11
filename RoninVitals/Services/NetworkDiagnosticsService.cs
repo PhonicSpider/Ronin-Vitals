@@ -201,24 +201,28 @@ public static class NetworkDiagnosticsService
         };
     }
 
-    /// <summary>Reads the proxy setting Windows applies to all connections. A stale proxy slows or breaks everything and is invisible to most users.</summary>
+    /// <summary>
+    /// Reads every proxy setting Windows can apply: the manual one, a proxy script, and the one for background services. A
+    /// stale proxy slows or breaks everything and is invisible to most users.
+    /// </summary>
     public static CheckResult CheckProxyConfiguration()
     {
-        const string techCommand = @"Get-ItemProperty 'HKCU:\Software\Microsoft\Windows\CurrentVersion\Internet Settings'";
+        const string techCommand = @"Get-ItemProperty 'HKCU:\Software\Microsoft\Windows\CurrentVersion\Internet Settings'; netsh winhttp show proxy";
         try
         {
             using var internetSettings = Registry.CurrentUser.OpenSubKey(@"Software\Microsoft\Windows\CurrentVersion\Internet Settings");
-            var proxyIsEnabled = internetSettings?.GetValue("ProxyEnable") is int proxyEnableValue && proxyEnableValue != 0;
-            if (!proxyIsEnabled)
-                return new CheckResult(CheckStatus.Pass, "No proxy server is configured - your connection goes straight out.", techCommand, "ProxyEnable = 0");
+            var settings = new ProxySettings(
+                ProxyEnabled: internetSettings?.GetValue("ProxyEnable") is int proxyEnableValue && proxyEnableValue != 0,
+                ProxyServer: internetSettings?.GetValue("ProxyServer") as string,
+                AutoConfigUrl: internetSettings?.GetValue("AutoConfigURL") as string,
+                WinHttpProxy: ConnectionStateRules.ParseWinHttpProxy(ProcessRunner.Run("netsh", "winhttp show proxy", ToolTimeout).Output));
 
-            var proxyServer = internetSettings?.GetValue("ProxyServer") as string;
-            var techDetail = $"ProxyEnable = 1, ProxyServer = {(string.IsNullOrEmpty(proxyServer) ? "(empty)" : proxyServer)}";
-            return new CheckResult(CheckStatus.Warn,
-                string.IsNullOrEmpty(proxyServer)
-                    ? "A proxy server is configured for your connection - this can slow things down significantly if it wasn't set up intentionally."
-                    : $"A proxy server ({proxyServer}) is configured for your connection - this can slow things down significantly if it wasn't set up intentionally.",
-                techCommand, techDetail);
+            return ConnectionStateRules.JudgeProxy(settings) with
+            {
+                TechCommand = techCommand,
+                TechDetail = ConnectionStateRules.DescribeProxy(settings),
+                Tables = ConnectionStateRules.BuildProxyTables(settings),
+            };
         }
         catch (Exception exception) when (exception is System.Security.SecurityException or UnauthorizedAccessException or IOException)
         {

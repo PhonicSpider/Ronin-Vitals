@@ -9,54 +9,62 @@ namespace RoninVitals.Services;
 /// </summary>
 public static class EventLogDiagnosticsService
 {
-    private static int CountEvents(string logName, string xpathQuery)
-    {
-        var query = new EventLogQuery(logName, PathType.LogName, xpathQuery);
-        using var reader = new EventLogReader(query);
-
-        var count = 0;
-        EventRecord? record;
-        while ((record = reader.ReadEvent()) is not null)
-        {
-            count++;
-            record.Dispose();
-        }
-        return count;
-    }
-
     /// <summary>
-    /// Direct evidence of Wi-Fi drops: Windows logs every disconnect (event 8003) and failed
-    /// connection attempt (8002) to the WLAN AutoConfig operational log. Counts the last 24h. A
-    /// disconnect is also logged when the PC sleeps or the user switches networks, so a count of
-    /// 1-3 is only a Warn and the wording says so rather than claiming the Wi-Fi is faulty.
+    /// Direct evidence of Wi-Fi drops: Windows logs every disconnect (event 8003) and failed connection attempt (8002) to the
+    /// WLAN AutoConfig log. The reason code on each entry tells a real drop from a disconnect you or Windows chose, and the
+    /// virtual Wi-Fi Direct adapter is left out (see <see cref="WifiRules"/>).
     /// </summary>
     public static CheckResult CheckWifiDisconnects()
     {
-        const string log = "Microsoft-Windows-WLAN-AutoConfig/Operational";
         const string techCommand = "Get-WinEvent -LogName 'Microsoft-Windows-WLAN-AutoConfig/Operational' | Where-Object Id -in 8002,8003";
         try
         {
-            var disconnects = CountEvents(log, "*[System[(EventID=8003) and TimeCreated[timediff(@SystemTime) <= 86400000]]]");
-            var failures = CountEvents(log, "*[System[(EventID=8002) and TimeCreated[timediff(@SystemTime) <= 86400000]]]");
-            var techDetail = $"Last 24h: {disconnects} disconnect event(s) (ID 8003), {failures} failed connection attempt(s) (ID 8002).";
-
-            if (disconnects + failures == 0)
-                return new CheckResult(CheckStatus.Pass, "Windows hasn't logged any Wi-Fi disconnects in the last 24 hours.", techCommand, techDetail);
-            if (disconnects + failures <= 3)
-                return new CheckResult(CheckStatus.Warn, $"Windows logged {disconnects + failures} Wi-Fi disconnect or failed-connection event{(disconnects + failures == 1 ? "" : "s")} in the last 24 hours - sleeping or switching networks also does this, so it may be normal.", techCommand, techDetail);
-            return new CheckResult(CheckStatus.Bad, $"Windows logged {disconnects + failures} Wi-Fi disconnects or failed connections in the last 24 hours - your Wi-Fi really is dropping.", techCommand, techDetail);
+            var events = ReadEvents(WifiRules.LogName, WifiRules.BuildQuery(), includeNamedData: true)
+                .Select(ToWifiDisconnect)
+                .ToList();
+            return WifiRules.JudgeDisconnects(events, DateTime.Now) with
+            {
+                TechCommand = techCommand,
+                TechDetail = WifiRules.DescribeDisconnects(events),
+                Tables = WifiRules.BuildDisconnectTables(events),
+            };
         }
         catch (EventLogNotFoundException)
         {
-            return new CheckResult(CheckStatus.Pass, "No Wi-Fi connection history is recorded on this PC - nothing to check here.", techCommand, $"Log '{log}' not found.");
+            return new CheckResult(CheckStatus.Pass, "No Wi-Fi connection history is recorded on this PC - nothing to check here.", techCommand, $"Log '{WifiRules.LogName}' not found.");
         }
-        catch (EventLogException exception)
+        catch (Exception exception) when (exception is EventLogException or UnauthorizedAccessException)
         {
-            return new CheckResult(CheckStatus.Warn, "Couldn't read your Wi-Fi connection history.", techCommand, $"EventLogException: {exception.Message}");
+            return new CheckResult(CheckStatus.Warn, "Couldn't read your Wi-Fi connection history.", techCommand, CheckText.DescribeException(exception));
         }
-        catch (UnauthorizedAccessException)
+    }
+
+    private const int WifiConnectFailedEventId = 8002;
+
+    private static WifiDisconnectEvent ToWifiDisconnect(LoggedEvent logged)
+    {
+        var adapter = logged.NamedData.GetValueOrDefault("InterfaceDescription") ?? string.Empty;
+        var reasonCode = int.TryParse(logged.NamedData.GetValueOrDefault("ReasonCode"), out var code) ? code : -1;
+        return new WifiDisconnectEvent(logged.Time, adapter, logged.Id == WifiConnectFailedEventId, reasonCode);
+    }
+
+    /// <summary>Times Windows found another device using this PC's address (Tcpip event 4199), which knocks one of the two offline.</summary>
+    public static CheckResult CheckAddressConflicts()
+    {
+        const string techCommand = "Get-WinEvent -FilterHashtable @{LogName='System';ProviderName='Tcpip';Id=4199;StartTime=(Get-Date).AddDays(-30)}";
+        try
         {
-            return new CheckResult(CheckStatus.Warn, "Couldn't read your Wi-Fi connection history (access denied).", techCommand, "UnauthorizedAccessException.");
+            var times = ReadEvents("System", AddressRules.BuildConflictQuery()).Select(logged => logged.Time).ToList();
+            return AddressRules.JudgeConflicts(times) with
+            {
+                TechCommand = techCommand,
+                TechDetail = AddressRules.DescribeConflicts(times),
+                Tables = AddressRules.BuildConflictTables(times),
+            };
+        }
+        catch (Exception exception) when (exception is EventLogException or UnauthorizedAccessException)
+        {
+            return new CheckResult(CheckStatus.Warn, "Couldn't read the network address history.", techCommand, CheckText.DescribeException(exception));
         }
     }
 
@@ -159,20 +167,11 @@ public static class EventLogDiagnosticsService
     public static CheckResult CheckRecentCrashes()
     {
         const string techCommand = "Get-WinEvent -LogName Application | Where-Object { $_.Id -in 1000,1002 } | Group-Object { $_.Properties[0].Value } | Sort-Object Count -Descending";
-        const string applicationErrorId = "EventID=1000";
-        const string applicationHangId = "EventID=1002";
-        var query = $"*[System[Provider[@Name='Application Error' or @Name='Application Hang'] and ({applicationErrorId} or {applicationHangId}) and TimeCreated[timediff(@SystemTime) <= {CrashRules.WindowDays * MillisecondsPerDay}]]]";
 
         try
         {
-            var events = ReadEvents("Application", query)
-                .Select(logged => new CrashEvent(
-                    Program: logged.Fields.Count > 0 ? logged.Fields[0] : "unknown program",
-                    FaultingModule: logged.Id == 1000 && logged.Fields.Count > 3 ? logged.Fields[3] : "unknown",
-                    WasFreeze: logged.Id == 1002))
-                .ToList();
-
-            return CrashRules.Summarize(events) with { TechCommand = techCommand, TechDetail = CrashRules.DescribeEvents(events) };
+            var events = ReadCrashEvents(CrashRules.WindowDays);
+            return CrashRules.Summarize(events) with { TechCommand = techCommand, TechDetail = CrashRules.DescribeEvents(events), Tables = CrashRules.BuildTables(events) };
         }
         catch (EventLogException exception)
         {
@@ -184,7 +183,46 @@ public static class EventLogDiagnosticsService
         }
     }
 
+    /// <summary>Application Error (1000) and Application Hang (1002) entries, newest first. A crash lists the failing file and Windows' error code; a freeze lists neither.</summary>
+    private static IReadOnlyList<CrashEvent> ReadCrashEvents(int days)
+    {
+        const int failingModuleField = 3;
+        const int exceptionCodeField = 6;
+        var query = $"*[System[Provider[@Name='Application Error' or @Name='Application Hang'] and (EventID=1000 or EventID=1002) and {WithinDays(days)}]]";
+        return ReadEvents("Application", query)
+            .Select(logged => new CrashEvent(
+                Program: logged.Fields.Count > 0 ? logged.Fields[0] : "unknown program",
+                FaultingModule: logged.Id == 1000 && logged.Fields.Count > failingModuleField ? logged.Fields[failingModuleField] : "unknown",
+                WasFreeze: logged.Id == 1002,
+                Time: logged.Time,
+                ExceptionCode: logged.Id == 1000 && logged.Fields.Count > exceptionCodeField ? logged.Fields[exceptionCodeField] : string.Empty))
+            .ToList();
+    }
+
+    /// <summary>Crashes of Windows' own desktop, Start menu, search and Settings programs over the last month.</summary>
+    public static CheckResult CheckWindowsShellCrashes()
+    {
+        const string techCommand = "Get-WinEvent -FilterHashtable @{LogName='Application';Id=1000,1002;StartTime=(Get-Date).AddDays(-30)} | Where-Object { $_.Properties[0].Value -in 'explorer.exe','SystemSettings.exe','ShellExperienceHost.exe','StartMenuExperienceHost.exe' }";
+        try
+        {
+            var shellEvents = ReadCrashEvents(CrashRules.ShellWindowDays).Where(crash => CrashRules.IsWindowsShellProgram(crash.Program)).ToList();
+            return CrashRules.SummarizeWindowsShell(shellEvents) with
+            {
+                TechCommand = techCommand,
+                TechDetail = shellEvents.Count == 0 ? "No crash or hang entries for Windows' shell programs." : CrashRules.DescribeEvents(shellEvents),
+                Tables = CrashRules.BuildTables(shellEvents, CrashRules.ShellWindowDays),
+            };
+        }
+        catch (Exception exception) when (exception is EventLogException or UnauthorizedAccessException)
+        {
+            return new CheckResult(CheckStatus.Warn, "Couldn't read the Application event log.", techCommand, CheckText.DescribeException(exception));
+        }
+    }
+
     private const int MillisecondsPerDay = 86_400_000;
+
+    /// <summary>The XPath test for an entry newer than this many days, to put inside a query's [System[...]] part.</summary>
+    internal static string WithinDays(int days) => $"TimeCreated[timediff(@SystemTime) <= {days * (long)MillisecondsPerDay}]";
 
     /// <summary>Errors from the last 24 hours, with Microsoft's documented harmless DistributedCOM noise set aside and the biggest real source named.</summary>
     public static CheckResult CheckRecentSystemErrors()
@@ -196,7 +234,7 @@ public static class EventLogDiagnosticsService
                 .Select(logged => new LoggedError(logged.Provider, logged.Id))
                 .ToList();
 
-            return ErrorRules.SummarizeSystemErrors(errors) with { TechCommand = techCommand, TechDetail = ErrorRules.DescribeSources(errors) };
+            return ErrorRules.SummarizeSystemErrors(errors) with { TechCommand = techCommand, TechDetail = ErrorRules.DescribeSources(errors), Tables = ErrorRules.BuildTables(errors) };
         }
         catch (EventLogException exception)
         {

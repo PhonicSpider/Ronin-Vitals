@@ -39,6 +39,13 @@ public class IntegrityRulesTests
         Assert.Equal(expected, IntegrityRules.IsTemporaryProfileFolder(path));
 
     [Theory]
+    [InlineData(@"C:\Users\Sample", @"C:\Users\[your account name]")]
+    [InlineData(@"D:\Profiles\Sample\", @"D:\Profiles\[your account name]")]
+    [InlineData(@"C:\", "[your account folder]")]
+    public void HideAccountName_KeepsTheLocationButNotTheAccountsFolderName(string path, string expected) =>
+        Assert.Equal(expected, IntegrityRules.HideAccountName(path));
+
+    [Theory]
     [InlineData("S-1-5-21-1-2-3-1001.bak", true)]
     [InlineData("S-1-5-21-1-2-3-1001", false)]
     public void IsBrokenProfileKey_LooksForTheBakSuffix(string keyName, bool expected) =>

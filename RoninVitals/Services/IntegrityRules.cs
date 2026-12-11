@@ -1,8 +1,15 @@
+using System.Globalization;
 using System.IO;
 using System.Text.RegularExpressions;
 using RoninVitals.Models;
 
 namespace RoninVitals.Services;
+
+/// <summary>One User Profile Service event: a problem loading or saving someone's profile.</summary>
+public sealed record ProfileEvent(int EventId, DateTime Time);
+
+/// <summary>One value a policy has set under SOFTWARE\Policies\Microsoft, with where it sits.</summary>
+public sealed record PolicyValue(string Group, string Path, string Name, string Value);
 
 /// <summary>Reads the output of Windows' repair tools and judges user-profile signs. Pure, so it can be tested with sample output.</summary>
 public static partial class IntegrityRules
@@ -47,6 +54,13 @@ public static partial class IntegrityRules
         return folderName.Equals("TEMP", StringComparison.OrdinalIgnoreCase) || TempWithSuffixPattern().IsMatch(folderName);
     }
 
+    /// <summary>The profile folder with the account's own folder name hidden, so a shared report doesn't carry it.</summary>
+    public static string HideAccountName(string profilePath)
+    {
+        var parent = Path.GetDirectoryName(profilePath.TrimEnd('\\', '/'));
+        return string.IsNullOrEmpty(parent) ? "[your account folder]" : Path.Combine(parent, "[your account name]");
+    }
+
     /// <summary>A profile registry key ending in ".bak" is what Windows leaves behind when a profile fails to load.</summary>
     public static bool IsBrokenProfileKey(string profileListKeyName) =>
         profileListKeyName.EndsWith(".bak", StringComparison.OrdinalIgnoreCase);
@@ -76,6 +90,57 @@ public static partial class IntegrityRules
         var groups = CheckText.Examples(valuesByGroup.OrderByDescending(group => group.Value).Select(group => group.Key), 4);
         return new CheckResult(CheckStatus.Warn,
             $"{windowsSettings} Windows {CheckText.Plural(windowsSettings, "setting is", "settings are")} set by policy rather than in Settings ({groups}). A setting controlled this way can look like it won't stay changed.");
+    }
+
+    /// <summary>The User Profile Service events that mean a profile failed to load, was copied badly or was backed up after a failure.</summary>
+    public static readonly int[] ProfileErrorEventIds = [1500, 1502, 1504, 1508, 1509, 1511, 1515];
+
+    private const int TableRowLimit = 40;
+    private const int FoldedAfterRows = 12;
+
+    private static string DescribeProfileEvent(int eventId) => eventId switch
+    {
+        1508 => "Windows couldn't load your saved profile. A damaged profile or missing permissions can cause it.",
+        1509 => "Windows couldn't copy a file into your profile.",
+        1511 => "Windows couldn't find your profile and signed you in with a temporary one.",
+        1515 => "Windows backed up your profile after a failure and will try the backup next time.",
+        _ => "Windows logged a problem loading or saving your profile.",
+    };
+
+    /// <summary>Each profile error with how often it happened and when it last did.</summary>
+    public static IReadOnlyList<ReportTable> BuildProfileTables(IReadOnlyList<ProfileEvent> events)
+    {
+        if (events.Count == 0) return [];
+
+        var rows = events
+            .GroupBy(logged => logged.EventId)
+            .OrderByDescending(group => group.Count())
+            .Select(group => new ReportRow(
+                [$"Event {group.Key}", DescribeProfileEvent(group.Key), group.Count().ToString(CultureInfo.InvariantCulture), group.Max(logged => logged.Time).ToString("d MMM yyyy, HH:mm", CultureInfo.InvariantCulture)],
+                ReportRowEmphasis.Notable))
+            .ToList();
+        return [new ReportTable("Profile errors in the last 30 days", ["Event", "What it means", "Times", "Last happened"], rows)];
+    }
+
+    /// <summary>The Windows policy values that are set, which settings they belong to and what they are set to.</summary>
+    public static IReadOnlyList<ReportTable> BuildPolicyTables(IReadOnlyList<PolicyValue> values)
+    {
+        var windowsValues = values.Where(value => value.Group.StartsWith("Windows", StringComparison.OrdinalIgnoreCase)).ToList();
+        if (windowsValues.Count == 0) return [];
+
+        var rows = windowsValues
+            .OrderBy(value => value.Group, StringComparer.OrdinalIgnoreCase)
+            .ThenBy(value => value.Path, StringComparer.OrdinalIgnoreCase)
+            .ThenBy(value => value.Name, StringComparer.OrdinalIgnoreCase)
+            .Take(TableRowLimit)
+            .Select(value => new ReportRow([value.Group, value.Path.Length == 0 ? "(top level)" : value.Path, value.Name, value.Value]))
+            .ToList();
+        var note = windowsValues.Count > TableRowLimit
+            ? $"The first {TableRowLimit} of {windowsValues.Count} are shown. "
+            : string.Empty;
+        return [new ReportTable("Windows settings set by policy", ["Area", "Section", "Setting", "Value"], rows,
+            Note: note + "Policies come from Group Policy, a company, or a tweak or privacy tool. Search a setting's name to see what it does.",
+            StartsCollapsed: rows.Count > FoldedAfterRows)];
     }
 
     [GeneratedRegex(@"^TEMP\.", RegexOptions.IgnoreCase)]

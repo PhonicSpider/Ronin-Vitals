@@ -46,6 +46,19 @@ public class CheckItemViewModelTests
         Assert.Equal("Real result", viewModel.ResultText);
     }
 
+    [Fact]
+    public async Task CompleteAsync_ACheckThatThrowsBecomesAWarningInsteadOfStoppingTheRun()
+    {
+        var viewModel = new CheckItemViewModel(MakeDefinition(realCheck: () => throw new InvalidOperationException("sample failure")));
+
+        await viewModel.CompleteAsync();
+
+        Assert.Equal(CheckStatus.Warn, viewModel.Status);
+        Assert.Contains("couldn't finish this check", viewModel.ResultText);
+        Assert.Equal("InvalidOperationException: sample failure", viewModel.TechDetail);
+        Assert.True(viewModel.ShowResult);
+    }
+
     // ── ShowFixArea ──────────────────────────────────────────────────────────
 
     [Fact]

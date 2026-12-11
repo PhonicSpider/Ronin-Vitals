@@ -48,6 +48,83 @@ public class BootRulesTests
         Assert.Contains("0x0000009f", result.ResultText);
     }
 
+    [Fact]
+    public void JudgeShutdowns_ABlueScreenWithAKnownCodeIsNamedAndExplained()
+    {
+        var result = BootRules.JudgeShutdowns(0, ["0x0000009f"]);
+
+        Assert.Contains("0x0000009f (DRIVER_POWER_STATE_FAILURE)", result.ResultText);
+        Assert.Contains("sleep", result.ResultText);
+    }
+
+    [Fact]
+    public void JudgeShutdowns_AnUnknownCodeIsStillShownAsIs() =>
+        Assert.Contains("stop code 0x0000ffff).", BootRules.JudgeShutdowns(0, ["0x0000ffff"]).ResultText);
+
+    [Fact]
+    public void BuildShutdownTables_ListsEachUnexpectedShutdownNewestFirst()
+    {
+        var table = Assert.Single(BootRules.BuildShutdownTables([new DateTime(2026, 12, 1, 8, 0, 0), new DateTime(2026, 12, 5, 9, 30, 0)]));
+
+        Assert.Equal("5 Dec 2026, 09:30", table.Rows[0].Cells[0]);
+        Assert.Empty(BootRules.BuildShutdownTables([]));
+    }
+
+    [Fact]
+    public void BuildBootTimeTables_JudgesEachStartUp()
+    {
+        var table = Assert.Single(BootRules.BuildBootTimeTables([
+            new BootTimeReading(new DateTime(2026, 12, 1, 8, 0, 0), 30),
+            new BootTimeReading(new DateTime(2026, 12, 2, 8, 0, 0), 75),
+            new BootTimeReading(new DateTime(2026, 12, 3, 8, 0, 0), 130)]));
+
+        Assert.Equal(["Very slow", "Slow", "Healthy"], table.Rows.Select(row => row.Cells[2]));
+        Assert.Equal("130 seconds", table.Rows[0].Cells[1]);
+        Assert.Equal(ReportRowEmphasis.Normal, table.Rows[2].Emphasis);
+        Assert.Empty(BootRules.BuildBootTimeTables([]));
+    }
+
+    [Theory]
+    [InlineData(101, "Program")]
+    [InlineData(102, "Driver")]
+    [InlineData(103, "Service")]
+    [InlineData(100, null)]
+    public void ClassifySlowdown_NamesTheKindFromTheEventId(int eventId, string? expected) =>
+        Assert.Equal(expected, BootRules.ClassifySlowdown(eventId));
+
+    [Fact]
+    public void ToSlowdown_PrefersTheFriendlyNameAndConvertsMillisecondsToSeconds()
+    {
+        var data = new Dictionary<string, string> { ["Name"] = "chat.exe", ["FriendlyName"] = "Chat Launcher", ["DegradationTime"] = "12500" };
+
+        var slowdown = BootRules.ToSlowdown(101, data);
+
+        Assert.Equal(new StartupSlowdown("Program", "Chat Launcher", 12.5), slowdown);
+    }
+
+    [Fact]
+    public void ToSlowdown_FallsBackToTheNameAndIgnoresEntriesWithNoName()
+    {
+        Assert.Equal("chat.exe", BootRules.ToSlowdown(103, new Dictionary<string, string> { ["Name"] = "chat.exe" })?.Name);
+        Assert.Null(BootRules.ToSlowdown(103, new Dictionary<string, string>()));
+        Assert.Null(BootRules.ToSlowdown(100, new Dictionary<string, string> { ["Name"] = "x" }));
+    }
+
+    [Fact]
+    public void BuildSlowdownTables_AveragesRepeatsAndShowsTheWorstFirst()
+    {
+        var table = Assert.Single(BootRules.BuildSlowdownTables([
+            new StartupSlowdown("Program", "Chat", 10), new StartupSlowdown("Program", "Chat", 20),
+            new StartupSlowdown("Driver", "Audio", 2)]));
+
+        Assert.Equal("Chat", table.Rows[0].Cells[0]);
+        Assert.Equal("15 seconds", table.Rows[0].Cells[2]);
+        Assert.Equal("2", table.Rows[0].Cells[3]);
+        Assert.Equal(ReportRowEmphasis.Notable, table.Rows[0].Emphasis);
+        Assert.Equal(ReportRowEmphasis.Normal, table.Rows[1].Emphasis);
+        Assert.Empty(BootRules.BuildSlowdownTables([]));
+    }
+
     [Theory]
     [InlineData("0x0000009F (0xffffa80, 0x2, 0x3, 0x4)", "0x0000009f")]
     [InlineData("The bugcheck was: 0x00000133.", "0x00000133")]
@@ -82,4 +159,29 @@ public class BootRulesTests
         Assert.Equal(CheckStatus.Warn, BootRules.JudgeDirtyDrives([]).Status);
         Assert.Equal(CheckStatus.Pass, BootRules.JudgeDirtyDrives([("C:", DirtyState.Clean), ("D:", DirtyState.Unknown)]).Status);
     }
+
+    [Fact]
+    public void JudgeBootReadings_RecentReadingsAreJudgedLikeAnyOther()
+    {
+        var now = new DateTime(2026, 12, 10);
+        var result = BootRules.JudgeBootReadings([new BootTimeReading(now.AddDays(-2), 90), new BootTimeReading(now.AddDays(-5), 100)], now);
+
+        Assert.Equal(CheckStatus.Warn, result.Status);
+        Assert.Contains("95 seconds", result.ResultText);
+    }
+
+    [Fact]
+    public void JudgeBootReadings_OldReadingsAreHistoryNotACurrentJudgement()
+    {
+        var now = new DateTime(2026, 12, 10);
+        var result = BootRules.JudgeBootReadings([new BootTimeReading(new DateTime(2025, 7, 17), 150)], now);
+
+        Assert.Equal(CheckStatus.Pass, result.Status);
+        Assert.Contains("hasn't timed a start-up since 17 Jul 2025", result.ResultText);
+        Assert.Contains("took 150 seconds", result.ResultText);
+    }
+
+    [Fact]
+    public void JudgeBootReadings_NoReadingsSaysWindowsIsntRecording() =>
+        Assert.Contains("isn't recording", BootRules.JudgeBootReadings([], new DateTime(2026, 12, 10)).ResultText);
 }
