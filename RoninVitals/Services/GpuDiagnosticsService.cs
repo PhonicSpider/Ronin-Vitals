@@ -35,7 +35,7 @@ public static class GpuDiagnosticsService
 
         var readings = run.Succeeded ? GpuRules.ParseNvidiaSmi(run.Output) : [];
         if (readings.Count == 0)
-            return new CheckResult(CheckStatus.Warn, "Couldn't read the graphics card's temperature from its driver.", techCommand, run.TimedOut ? "Timed out." : string.IsNullOrEmpty(run.Error) ? run.Output : run.Error);
+            return new CheckResult(CheckStatus.NotChecked, "Couldn't read the graphics card's temperature from its driver.", techCommand, run.TimedOut ? "Timed out." : string.IsNullOrEmpty(run.Error) ? run.Output : run.Error);
 
         return GpuRules.Judge(readings) with { TechCommand = techCommand, TechDetail = run.Output, Tables = GpuRules.BuildTables(readings) };
     }

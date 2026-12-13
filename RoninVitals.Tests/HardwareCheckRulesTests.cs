@@ -186,7 +186,7 @@ public class HardwareCheckRulesTests
     {
         var result = MemoryRules.JudgeInstalled(Installed(0, usableBytes: SixteenGigabytes));
 
-        Assert.Equal(CheckStatus.Pass, result.Status);
+        Assert.Equal(CheckStatus.NotChecked, result.Status);
         Assert.Contains("doesn't list the individual memory sticks", result.ResultText);
     }
 
@@ -437,7 +437,7 @@ public class HardwareCheckRulesTests
     {
         var result = BatteryRules.Judge(Battery(50_000, 0));
 
-        Assert.Equal(CheckStatus.Pass, result.Status);
+        Assert.Equal(CheckStatus.NotChecked, result.Status);
         Assert.Contains("can't be checked", result.ResultText);
     }
 
@@ -464,7 +464,7 @@ public class HardwareCheckRulesTests
     {
         var result = BatteryRules.Judge(Battery(null, null));
 
-        Assert.Equal(CheckStatus.Pass, result.Status);
+        Assert.Equal(CheckStatus.NotChecked, result.Status);
         Assert.Contains("can't be checked", result.ResultText);
     }
 

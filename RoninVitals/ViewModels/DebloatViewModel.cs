@@ -23,10 +23,11 @@ public sealed partial class DebloatViewModel : ObservableObject, ICanLeave
     private readonly Func<string, Task<RestorePointResult>> _createRestorePoint;
     private readonly Action<ActionLogEntry> _record;
     private readonly Action<string> _open;
+    private readonly Func<Task<string?>> _describeRecentRestorePoint;
 
     public DebloatViewModel(Action navigateHome)
         : this(navigateHome, new DebloatService(new WindowsDebloatMachine()), DebloatCatalog.Items,
-            RestorePointService.CreateRestorePointAsync, ActionLogService.Record, Open)
+            RestorePointService.CreateRestorePointAsync, ActionLogService.Record, Open, RestorePointService.DescribeRecentPointAsync)
     {
     }
 
@@ -36,13 +37,15 @@ public sealed partial class DebloatViewModel : ObservableObject, ICanLeave
         IReadOnlyList<DebloatItem> items,
         Func<string, Task<RestorePointResult>> createRestorePoint,
         Action<ActionLogEntry> record,
-        Action<string> open)
+        Action<string> open,
+        Func<Task<string?>>? describeRecentRestorePoint = null)
     {
         _navigateHome = navigateHome;
         _service = service;
         _createRestorePoint = createRestorePoint;
         _record = record;
         _open = open;
+        _describeRecentRestorePoint = describeRecentRestorePoint ?? (() => Task.FromResult<string?>(null));
 
         Rows = items.Select(item => new DebloatRowViewModel(item)).ToList();
         foreach (var row in Rows) row.PropertyChanged += OnRowChanged;
@@ -62,7 +65,12 @@ public sealed partial class DebloatViewModel : ObservableObject, ICanLeave
     [ObservableProperty] private string? _resultMessage;
     [ObservableProperty] private bool _needsSystemRestore;
     [ObservableProperty] private string? _accountWarning;
+    [ObservableProperty] private string? _earlierRestorePointNotice;
     [ObservableProperty] private IReadOnlyList<DebloatRowViewModel> _reviewRows = [];
+
+    public bool HasEarlierRestorePointNotice => EarlierRestorePointNotice is not null;
+
+    partial void OnEarlierRestorePointNoticeChanged(string? value) => OnPropertyChanged(nameof(HasEarlierRestorePointNotice));
 
     public int SelectedCount => Rows.Count(row => row.IsSelected);
     public bool CanReview => SelectedCount > 0 && !IsWorking;
@@ -85,8 +93,8 @@ public sealed partial class DebloatViewModel : ObservableObject, ICanLeave
         var otherUser = await Task.Run(() => _service.OtherSignedInUser);
         if (otherUser is not null)
         {
-            AccountWarning = $"{otherUser} is signed in, but Ronin Vitals is running as a different administrator. " +
-                "Apps and personal settings are locked, because changes would land on the other account.";
+            AccountWarning = $"{otherUser} is signed in, but Ronin Vitals couldn't find their profile. " +
+                "Apps and personal settings are locked, because changes could land on the wrong account.";
             foreach (var row in Rows.Where(row => row.Item.IsPerUser)) row.Lock();
         }
 
@@ -98,24 +106,54 @@ public sealed partial class DebloatViewModel : ObservableObject, ICanLeave
     private void Back() => _navigateHome();
 
     [RelayCommand]
-    private void Review()
+    private async Task ReviewAsync()
     {
         if (!CanReview) return;
 
         ResultMessage = null;
         NeedsSystemRestore = false;
+        EarlierRestorePointNotice = null;
         ReviewRows = Rows.Where(row => row.IsSelected).ToList();
         IsReviewing = true;
+
+        // Approving waits for this, so the person always sees the note before they confirm.
+        IsLoadingNotice = true;
+        try
+        {
+            EarlierRestorePointNotice = await _describeRecentRestorePoint();
+        }
+        finally
+        {
+            IsLoadingNotice = false;
+        }
     }
+
+    [ObservableProperty]
+    [NotifyCanExecuteChangedFor(nameof(ApplyCommand))]
+    private bool _isLoadingNotice;
+
+    private bool CanApply => !IsLoadingNotice;
 
     [RelayCommand]
     private void CancelReview() => IsReviewing = false;
 
-    [RelayCommand]
+    [RelayCommand(CanExecute = nameof(CanApply))]
     private async Task ApplyAsync()
     {
         var chosen = Rows.Where(row => row.IsSelected).ToList();
         if (IsWorking || chosen.Count == 0) return;
+
+        // Whoever is signed in may have changed since the screen loaded; per-user changes would land on the wrong account.
+        if (await Task.Run(() => _service.OtherSignedInUser) is not null)
+        {
+            chosen = chosen.Where(row => !row.Item.IsPerUser).ToList();
+            if (chosen.Count == 0)
+            {
+                IsReviewing = false;
+                ResultMessage = "Nothing was changed. Your choices are personal settings, and Vitals couldn't find the signed-in person's profile to change them.";
+                return;
+            }
+        }
 
         IsWorking = true;
         IsReviewing = false;

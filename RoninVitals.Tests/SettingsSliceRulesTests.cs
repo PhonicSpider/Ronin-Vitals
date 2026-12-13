@@ -38,8 +38,8 @@ public class ActivationRulesTests
         Assert.Equal(CheckStatus.Bad, ActivationRules.Judge(State(status)).Status);
 
     [Fact]
-    public void Judge_NoLicenceRecordIsAWarning() =>
-        Assert.Equal(CheckStatus.Warn, ActivationRules.Judge(null).Status);
+    public void Judge_NoLicenceRecordIsNotChecked() =>
+        Assert.Equal(CheckStatus.NotChecked, ActivationRules.Judge(null).Status);
 
     [Fact]
     public void Judge_AnUnknownStatusIsAWarning() =>

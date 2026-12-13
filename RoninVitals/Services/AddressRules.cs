@@ -130,7 +130,7 @@ public static class AddressRules
             Ipv6Reachability.Connected => new CheckResult(CheckStatus.Pass, "IPv6 is set up and could reach the internet, so sites that use it will load."),
             Ipv6Reachability.Failed => new CheckResult(CheckStatus.Warn,
                 "This PC has an IPv6 address but couldn't connect to a site over it. Sites that prefer IPv6 stall for several seconds before falling back to IPv4, so some sites and games load slowly or not at all."),
-            _ => new CheckResult(CheckStatus.Pass, "This PC has an IPv6 address, but there was nothing to test it against right now."),
+            _ => new CheckResult(CheckStatus.NotChecked, "This PC has an IPv6 address, but there was nothing to test it against right now."),
         };
     }
 

@@ -16,13 +16,15 @@ public static class SystemIntegrityService
     public static CheckResult CheckSystemFiles()
     {
         const string techCommand = "sfc /verifyonly";
+        if (OutputLanguage.NotReadableHere(techCommand) is { } notReadable) return notReadable;
+
         if (!ElevationService.IsElevated)
-            return new CheckResult(CheckStatus.Warn, "Verifying system files needs administrator rights.", techCommand, "The app isn't running as administrator.");
+            return new CheckResult(CheckStatus.NotChecked, "Verifying system files needs administrator rights.", techCommand, "The app isn't running as administrator.");
 
         // sfc writes UTF-16 text, unlike most tools.
         var run = ProcessRunner.Run("sfc.exe", "/verifyonly", SystemFileScanTimeout, Encoding.Unicode);
         if (run.TimedOut)
-            return new CheckResult(CheckStatus.Warn, "The system file scan took longer than 20 minutes and was stopped.", techCommand, "Timed out.");
+            return new CheckResult(CheckStatus.NotChecked, "The system file scan took longer than 20 minutes and was stopped.", techCommand, "Timed out.");
 
         return IntegrityRules.InterpretSfcOutput(run.Output) with { TechCommand = techCommand, TechDetail = LastLines(run.Output, 3) };
     }
@@ -31,9 +33,11 @@ public static class SystemIntegrityService
     public static CheckResult CheckComponentStore()
     {
         const string techCommand = "DISM /Online /Cleanup-Image /CheckHealth";
+        if (OutputLanguage.NotReadableHere(techCommand) is { } notReadable) return notReadable;
+
         var run = ProcessRunner.Run("dism.exe", "/Online /Cleanup-Image /CheckHealth", ComponentStoreTimeout);
         if (run.TimedOut)
-            return new CheckResult(CheckStatus.Warn, "Checking Windows' component store took too long and was stopped.", techCommand, "Timed out.");
+            return new CheckResult(CheckStatus.NotChecked, "Checking Windows' component store took too long and was stopped.", techCommand, "Timed out.");
 
         return IntegrityRules.InterpretDismCheckHealth(run.Output, run.ExitCode) with { TechCommand = techCommand, TechDetail = LastLines(run.Output, 3) };
     }
@@ -41,9 +45,12 @@ public static class SystemIntegrityService
     public static CheckResult CheckUserProfile()
     {
         const string techCommand = "Get-ChildItem 'HKLM:\\SOFTWARE\\Microsoft\\Windows NT\\CurrentVersion\\ProfileList' | Where-Object PSChildName -like '*.bak'";
+        using var user = UserLocations.Resolve();
+        if (user is null) return UserLocations.Unavailable(techCommand);
+
         try
         {
-            var profilePath = Environment.GetFolderPath(Environment.SpecialFolder.UserProfile);
+            var profilePath = user.ProfileFolder;
             var temporary = IntegrityRules.IsTemporaryProfileFolder(profilePath);
             var brokenKeys = CountBrokenProfileKeys();
             var eventIds = string.Join(" or ", IntegrityRules.ProfileErrorEventIds.Select(eventId => $"EventID={eventId}"));
@@ -52,12 +59,12 @@ public static class SystemIntegrityService
                 .Select(logged => new ProfileEvent(logged.Id, logged.Time))
                 .ToList();
 
-            var detail = $"Profile folder: {IntegrityRules.HideAccountName(profilePath)}. Damaged profile records (.bak): {brokenKeys}. Profile errors ({string.Join("/", IntegrityRules.ProfileErrorEventIds)}) in 30 days: {profileEvents.Count}.";
+            var detail = $"Profile folder: {profilePath}. Damaged profile records (.bak): {brokenKeys}. Profile errors ({string.Join("/", IntegrityRules.ProfileErrorEventIds)}) in 30 days: {profileEvents.Count}.";
             return IntegrityRules.JudgeProfile(temporary, brokenKeys, profileEvents.Count) with { TechCommand = techCommand, TechDetail = detail, Tables = IntegrityRules.BuildProfileTables(profileEvents) };
         }
         catch (Exception exception) when (exception is EventLogException or UnauthorizedAccessException or System.Security.SecurityException)
         {
-            return new CheckResult(CheckStatus.Warn, "Couldn't check your user profile.", techCommand, CheckText.DescribeException(exception));
+            return new CheckResult(CheckStatus.NotChecked, "Couldn't check your user profile.", techCommand, CheckText.DescribeException(exception));
         }
     }
 
@@ -76,7 +83,10 @@ public static class SystemIntegrityService
             var valuesByGroup = new Dictionary<string, int>(StringComparer.OrdinalIgnoreCase);
             var values = new List<PolicyValue>();
             CountPolicyValues(NativeRegistry.LocalMachine, valuesByGroup, values);
-            CountPolicyValues(NativeRegistry.CurrentUser, valuesByGroup, values);
+            using var user = UserLocations.Resolve();
+            if (user is null) return UserLocations.Unavailable(techCommand);
+
+            CountPolicyValues(user.Hive, valuesByGroup, values);
 
             var detail = valuesByGroup.Count == 0
                 ? "No values under SOFTWARE\\Policies\\Microsoft."
@@ -85,7 +95,7 @@ public static class SystemIntegrityService
         }
         catch (System.Security.SecurityException exception)
         {
-            return new CheckResult(CheckStatus.Warn, "Couldn't read the policy settings.", techCommand, CheckText.DescribeException(exception));
+            return new CheckResult(CheckStatus.NotChecked, "Couldn't read the policy settings.", techCommand, CheckText.DescribeException(exception));
         }
     }
 

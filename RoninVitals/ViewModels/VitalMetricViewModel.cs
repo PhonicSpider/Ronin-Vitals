@@ -35,7 +35,12 @@ public partial class VitalMetricViewModel : ObservableObject
     public string Label { get; }
     public string BrushKey { get; }
 
-    [ObservableProperty] private string _valueText;
+    [ObservableProperty]
+    [NotifyPropertyChangedFor(nameof(AccessibleName))]
+    private string _valueText;
+
+    /// <summary>The tile read as one phrase, such as "CPU: 42%", for screen readers.</summary>
+    public string AccessibleName => $"{Label}: {ValueText}";
     [ObservableProperty] private PointCollection _points;
 
     public void Sample()

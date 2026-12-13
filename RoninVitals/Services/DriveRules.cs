@@ -182,7 +182,7 @@ public static class DriveRules
     {
         var reporting = disks.Where(disk => disk.TemperatureCelsius is not null).OrderByDescending(disk => disk.TemperatureCelsius).ToList();
         if (reporting.Count == 0)
-            return new CheckResult(CheckStatus.Pass, "Your drives don't report their temperature to Windows, so there's nothing to read.");
+            return new CheckResult(CheckStatus.NotChecked, "Your drives don't report their temperature to Windows, so there's nothing to read.");
 
         var hottest = reporting[0];
         var reading = $"{hottest.Name} is {hottest.TemperatureCelsius} °C";
@@ -270,7 +270,7 @@ public static class DriveRules
     {
         var withData = disks.Where(disk => disk.WearPercent is not null || disk.TemperatureCelsius is not null || disk.UncorrectedReadErrors is not null || disk.UncorrectedWriteErrors is not null).ToList();
         if (withData.Count == 0)
-            return new CheckResult(CheckStatus.Pass, "Your drives don't report wear or temperature to Windows, so there's nothing more to read from them.");
+            return new CheckResult(CheckStatus.NotChecked, "Your drives don't report wear or temperature to Windows, so there's nothing more to read from them.");
 
         var worn = withData.Where(disk => disk.WearPercent >= WornPercent).ToList();
         var hot = withData.Where(disk => disk.TemperatureCelsius >= WarmDriveCelsius).ToList();
@@ -303,7 +303,7 @@ public static class DriveRules
 
         return drives
             .Select(drive => (Drive: drive, Result: JudgeDrive(drive)))
-            .OrderByDescending(entry => entry.Result.Status)
+            .OrderByDescending(entry => CheckStatusSeverity.Of(entry.Result.Status))
             .ThenBy(entry => entry.Drive.FreeGigabytes)
             .First().Result;
     }

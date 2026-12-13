@@ -82,7 +82,7 @@ public class NetworkDriverRulesTests
 
     [Fact]
     public void Judge_AnUnreadableDateIsSaidPlainly() =>
-        Assert.Equal(CheckStatus.Warn, NetworkDriverRules.Judge([Driver(hasDate: false)], Today).Status);
+        Assert.Equal(CheckStatus.NotChecked, NetworkDriverRules.Judge([Driver(hasDate: false)], Today).Status);
 
     [Fact]
     public void BuildTables_LabelsEachDriverAndMarksTheOnesNeedingAttention()

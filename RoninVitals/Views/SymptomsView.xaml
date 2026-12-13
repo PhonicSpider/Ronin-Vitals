@@ -14,9 +14,11 @@
         <svc:CheckStatusToBrushConverter x:Key="StatusBrush"/>
         <svc:CheckStatusToDimBrushConverter x:Key="StatusDimBrush"/>
         <svc:CheckStatusToGlyphConverter x:Key="StatusGlyph"/>
+        <svc:CheckStatusToNameConverter x:Key="StatusName"/>
         <conv:TechConsoleWidthConverter x:Key="TechWidth"/>
 
         <Style x:Key="CardHeaderButton" TargetType="Button">
+            <Setter Property="FocusVisualStyle" Value="{StaticResource Vitals.FocusVisual}"/>
             <Setter Property="Background" Value="Transparent"/>
             <Setter Property="BorderThickness" Value="0"/>
             <Setter Property="Cursor" Value="Hand"/>
@@ -237,6 +239,7 @@
                                                         <Grid>
                                                         <TextBlock Text="{Binding Status, Converter={StaticResource StatusGlyph}}"
                                                                    FontFamily="{StaticResource Vitals.Font.Icons}" FontSize="10"
+                                                                   AutomationProperties.Name="{Binding Status, Converter={StaticResource StatusName}}"
                                                                    Foreground="{Binding Status, Converter={StaticResource StatusBrush}}"
                                                                    HorizontalAlignment="Center" VerticalAlignment="Center"/>
                                                         <Ellipse Width="13" Height="13" StrokeThickness="2" Stroke="{StaticResource Vitals.Blue.Brush}"
@@ -393,17 +396,23 @@
                                                 </Grid.ColumnDefinitions>
                                                 <TextBox Grid.Column="0" Text="{Binding Console.InputText, UpdateSourceTrigger=PropertyChanged}"
                                                          Background="{StaticResource Vitals.Surface3.Brush}" Foreground="{StaticResource Vitals.Text.Brush}"
-                                                         CaretBrush="{StaticResource Vitals.Text.Brush}"
+                                                         CaretBrush="{StaticResource Vitals.Text.Brush}" AutomationProperties.Name="Command to run"
                                                          FontFamily="{StaticResource Vitals.Font.Mono}" FontSize="12" BorderThickness="1"
                                                          BorderBrush="{StaticResource Vitals.Border.Brush}" Padding="8,6"
-                                                         IsEnabled="{Binding Console.IsBusy, Converter={StaticResource InvBool}}">
+                                                         IsReadOnly="{Binding Console.IsBusy}">
                                                     <TextBox.InputBindings>
                                                         <KeyBinding Key="Return" Command="{Binding Console.RunInputCommand}"/>
+                                                        <KeyBinding Key="Escape" Command="{Binding Console.StopCommand}"/>
                                                     </TextBox.InputBindings>
                                                 </TextBox>
                                                 <Button Grid.Column="1" Content="Run" Margin="8,0,0,0" Padding="12,0"
                                                         Command="{Binding Console.RunInputCommand}"
-                                                        IsEnabled="{Binding Console.IsBusy, Converter={StaticResource InvBool}}"
+                                                        Visibility="{Binding Console.IsBusy, Converter={StaticResource InvBoolToVis}}"
+                                                        Style="{StaticResource Vitals.FixButton}"/>
+                                                <Button Grid.Column="1" Content="Stop" Margin="8,0,0,0" Padding="12,0"
+                                                        Command="{Binding Console.StopCommand}"
+                                                        Visibility="{Binding Console.IsBusy, Converter={StaticResource BoolToVis}}"
+                                                        AutomationProperties.HelpText="Ends the command that is running and resets the shell. Press Escape in the command box to do the same."
                                                         Style="{StaticResource Vitals.FixButton}"/>
                                             </Grid>
 
@@ -415,7 +424,7 @@
                                                                        FontSize="11.5" TextWrapping="Wrap" Margin="0,0,0,3">
                                                                 <TextBlock.Style>
                                                                     <Style TargetType="TextBlock">
-                                                                        <Setter Property="Foreground" Value="{StaticResource Vitals.MutedDim.Brush}"/>
+                                                                        <Setter Property="Foreground" Value="{StaticResource Vitals.Muted.Brush}"/>
                                                                         <Style.Triggers>
                                                                             <DataTrigger Binding="{Binding Kind}" Value="Command">
                                                                                 <Setter Property="Foreground" Value="{StaticResource Vitals.TealLight.Brush}"/>
@@ -443,7 +452,8 @@
                 Orientation="Horizontal" HorizontalAlignment="Right" VerticalAlignment="Top"
                 Margin="0,92,32,0">
         <TextBlock Text="TECH MODE" Style="{StaticResource Vitals.Text.Eyebrow}" FontSize="11" Margin="0,0,8,0" VerticalAlignment="Center"/>
-        <ToggleButton Style="{StaticResource Vitals.ToggleSwitch}" IsChecked="{Binding IsTechMode, Mode=TwoWay}" VerticalAlignment="Center"/>
+        <ToggleButton Style="{StaticResource Vitals.ToggleSwitch}" IsChecked="{Binding IsTechMode, Mode=TwoWay}" VerticalAlignment="Center"
+                      AutomationProperties.Name="Tech Mode"/>
     </StackPanel>
     </Grid>
 </UserControl>

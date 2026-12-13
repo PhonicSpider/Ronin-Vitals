@@ -12,14 +12,6 @@ namespace RoninVitals.Tests;
 /// </summary>
 public class SymptomsViewModelTests
 {
-    static SymptomsViewModelTests()
-    {
-        // ExpandCommand now kicks off SymptomCardViewModel.GatherInformationAsync for real (it's
-        // production code, not a mock) - which pays a real ~10s pacing floor. These tests care
-        // about expand/collapse state transitions, not that delay, so zero it out for the suite.
-        SymptomCardViewModel.GatheringMinimumDuration = TimeSpan.Zero;
-    }
-
     private static SymptomsViewModel MakeViewModel() => new(SectionKey.Network, () => { });
 
     [Fact]

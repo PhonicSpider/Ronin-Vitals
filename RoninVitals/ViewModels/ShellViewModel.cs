@@ -20,9 +20,11 @@ public partial class ShellViewModel : ObservableObject
 
     public ShellViewModel(IReadOnlyList<IFeatureModule>? discovered = null)
     {
-        // Stays collapsed until the first fix is applied, then stays visible for the rest of
-        // the session (even past the undo window) so the user can always review what changed.
+        // Entries from earlier sessions start tucked away behind a Show bar; a new entry brings the log up,
+        // and it stays up (even past the undo window) until the person hides it.
         LogEntries = ActionLogService.Entries;
+        HasLogEntries = LogEntries.Count > 0;
+        IsLogHidden = HasLogEntries;
         LogEntries.CollectionChanged += (_, change) =>
         {
             HasLogEntries = LogEntries.Count > 0;
@@ -81,17 +83,25 @@ public partial class ShellViewModel : ObservableObject
     [ObservableProperty] private object _currentView;
     [ObservableProperty]
     [NotifyPropertyChangedFor(nameof(IsLogVisible))]
+    [NotifyPropertyChangedFor(nameof(IsLogShowBarVisible))]
     private bool _hasLogEntries;
 
     [ObservableProperty]
     [NotifyPropertyChangedFor(nameof(IsLogVisible))]
+    [NotifyPropertyChangedFor(nameof(IsLogShowBarVisible))]
     private bool _isLogHidden;
 
     /// <summary>The action log shows once something is logged, until the person hides it. Hiding keeps the entries and their undo.</summary>
     public bool IsLogVisible => HasLogEntries && !IsLogHidden;
 
+    /// <summary>A slim bar to bring the log back when there are entries but the log is tucked away.</summary>
+    public bool IsLogShowBarVisible => HasLogEntries && IsLogHidden;
+
     [RelayCommand]
     private void HideLog() => IsLogHidden = true;
+
+    [RelayCommand]
+    private void ShowLog() => IsLogHidden = false;
 
     /// <summary>The report window drawn over the whole app while a report is being looked at; null when none is open.</summary>
     [ObservableProperty]
@@ -117,7 +127,7 @@ public partial class ShellViewModel : ObservableObject
         CurrentView = CreateHome();
     }
 
-    private HomeViewModel CreateHome() => new(NavigateToSection, NavigateToDrivers, _moduleCards, OpenModuleCard, NavigateToDebloat);
+    private HomeViewModel CreateHome() => new(NavigateToSection, NavigateToDrivers, _moduleCards, OpenModuleCard, NavigateToDebloat, RestorePointService.DescribeRecentPointAsync);
 
     /// <summary>Initializes the discovered modules and gathers their cards in module order. Modules that fail are skipped.</summary>
     private IReadOnlyList<ModuleCard> InitializeModules(IReadOnlyList<IFeatureModule> discovered)

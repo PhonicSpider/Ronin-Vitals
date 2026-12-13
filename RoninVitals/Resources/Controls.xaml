@@ -12,8 +12,21 @@
         <Setter Property="VerticalAlignment" Value="Center"/>
     </Style>
 
+    <!-- ── Keyboard focus ring shared by the custom buttons (their templates drop the default one) ── -->
+    <Style x:Key="Vitals.FocusVisual">
+        <Setter Property="Control.Template">
+            <Setter.Value>
+                <ControlTemplate>
+                    <Rectangle Margin="-3" RadiusX="9" RadiusY="9" SnapsToDevicePixels="True"
+                               Stroke="{StaticResource Vitals.Text.Brush}" StrokeThickness="2"/>
+                </ControlTemplate>
+            </Setter.Value>
+        </Setter>
+    </Style>
+
     <!-- ── Plain link-style back button ── -->
     <Style x:Key="Vitals.BackButton" TargetType="Button">
+        <Setter Property="FocusVisualStyle" Value="{StaticResource Vitals.FocusVisual}"/>
         <Setter Property="Background" Value="Transparent"/>
         <Setter Property="BorderThickness" Value="0"/>
         <Setter Property="Foreground" Value="{StaticResource Vitals.Muted.Brush}"/>
@@ -54,11 +67,12 @@
 
     <!-- ── Primary teal gradient action button (Run diagnostic / Update Selected) ── -->
     <Style x:Key="Vitals.PrimaryButton" TargetType="Button">
+        <Setter Property="FocusVisualStyle" Value="{StaticResource Vitals.FocusVisual}"/>
         <Setter Property="Background">
             <Setter.Value>
                 <LinearGradientBrush StartPoint="0,0" EndPoint="1,1">
                     <GradientStop Color="{StaticResource Vitals.Teal.Color}" Offset="0"/>
-                    <GradientStop Color="{StaticResource Vitals.TealDeep.Color}" Offset="1"/>
+                    <GradientStop Color="{StaticResource Vitals.TealButtonEnd.Color}" Offset="1"/>
                 </LinearGradientBrush>
             </Setter.Value>
         </Setter>
@@ -73,7 +87,7 @@
             <Setter.Value>
                 <ControlTemplate TargetType="Button">
                     <Border Background="{TemplateBinding Background}" CornerRadius="10" Opacity="{TemplateBinding Tag}">
-                        <ContentPresenter HorizontalAlignment="Center" VerticalAlignment="Center"/>
+                        <ContentPresenter Margin="{TemplateBinding Padding}" HorizontalAlignment="Center" VerticalAlignment="Center"/>
                     </Border>
                 </ControlTemplate>
             </Setter.Value>
@@ -81,13 +95,14 @@
         <Setter Property="Tag" Value="1"/>
         <Style.Triggers>
             <Trigger Property="IsEnabled" Value="False">
-                <Setter Property="Tag" Value="0.5"/>
+                <Setter Property="Tag" Value="0.7"/>
             </Trigger>
         </Style.Triggers>
     </Style>
 
     <!-- ── Secondary "Fix this" chip button ── -->
     <Style x:Key="Vitals.FixButton" TargetType="Button">
+        <Setter Property="FocusVisualStyle" Value="{StaticResource Vitals.FocusVisual}"/>
         <Setter Property="Background" Value="{StaticResource Vitals.Surface3.Brush}"/>
         <Setter Property="Foreground" Value="{StaticResource Vitals.Teal.Brush}"/>
         <Setter Property="FontFamily" Value="{StaticResource Vitals.Font.Body.SemiBold}"/>
@@ -120,6 +135,7 @@
          plus its own 16px width plus the 3px margin on each side exactly fills the
          42px track. ── -->
     <Style x:Key="Vitals.ToggleSwitch" TargetType="ToggleButton">
+        <Setter Property="FocusVisualStyle" Value="{StaticResource Vitals.FocusVisual}"/>
         <Setter Property="Cursor" Value="Hand"/>
         <Setter Property="Template">
             <Setter.Value>

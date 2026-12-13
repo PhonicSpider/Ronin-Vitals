@@ -33,7 +33,7 @@ public static class BatteryRules
     public static CheckResult Judge(BatteryReading reading)
     {
         if (HealthPercent(reading) is not { } health)
-            return new CheckResult(CheckStatus.Pass, "This PC has a battery, but Windows doesn't say how much it can hold, so its wear can't be checked.");
+            return new CheckResult(CheckStatus.NotChecked, "This PC has a battery, but Windows doesn't say how much it can hold, so its wear can't be checked.");
 
         var held = $"{health:0}% of the charge it held when new ({DescribeWattHours(reading.FullChargeCapacityMilliwattHours)} of {DescribeWattHours(reading.DesignCapacityMilliwattHours)})";
         if (health < BadBelowPercent)

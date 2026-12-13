@@ -1,0 +1,36 @@
+<Window x:Class="RoninVitals.Views.WhatsNewWindow"
+        xmlns="http://schemas.microsoft.com/winfx/2006/xaml/presentation"
+        xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
+        Title="What's new in Ronin Vitals"
+        Icon="pack://application:,,,/RoninVitals;component/Assets/icon.ico"
+        Width="640" Height="620" MinWidth="420" MinHeight="360"
+        WindowStartupLocation="CenterOwner"
+        ShowInTaskbar="False"
+        Background="{StaticResource Vitals.Bg.Brush}"
+        Foreground="{StaticResource Vitals.Text.Brush}"
+        AutomationProperties.Name="What's new">
+
+    <DockPanel Margin="28,24,28,22">
+        <StackPanel DockPanel.Dock="Top" Margin="0,0,0,16">
+            <TextBlock Text="What's new" Style="{StaticResource Vitals.Text.Eyebrow}"/>
+            <TextBlock x:Name="HeadingText" Style="{StaticResource Vitals.Text.Headline}" TextWrapping="Wrap"
+                       AutomationProperties.HeadingLevel="Level1"/>
+        </StackPanel>
+
+        <DockPanel DockPanel.Dock="Bottom" Margin="0,18,0,0" LastChildFill="False">
+            <Button DockPanel.Dock="Right" Content="Continue" Click="OnContinue"
+                    Style="{StaticResource Vitals.PrimaryButton}" Padding="22,9" IsDefault="True" IsCancel="True"/>
+            <Button DockPanel.Dock="Left" Content="Open on GitHub" Click="OnOpenOnGitHub"
+                    Style="{StaticResource Vitals.FixButton}" Padding="14,9" FontSize="13"/>
+        </DockPanel>
+
+        <Border Background="{StaticResource Vitals.Surface.Brush}" BorderBrush="{StaticResource Vitals.Border.Brush}"
+                BorderThickness="1" CornerRadius="6">
+            <ScrollViewer x:Name="NotesScroller" VerticalScrollBarVisibility="Auto" Padding="22,18,22,18"
+                          Focusable="True" FocusVisualStyle="{StaticResource Vitals.FocusVisual}"
+                          AutomationProperties.Name="Release notes">
+                <StackPanel x:Name="NotesPanel"/>
+            </ScrollViewer>
+        </Border>
+    </DockPanel>
+</Window>

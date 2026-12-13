@@ -15,7 +15,7 @@ public static class SmartDiagnosticsService
     {
         const string techCommand = "Get-CimInstance -Namespace root\\wmi -ClassName MSStorageDriver_FailurePredictStatus, MSStorageDriver_ATAPISmartData";
         if (!ElevationService.IsElevated)
-            return new CheckResult(CheckStatus.Warn, "Asking the drives about their own failure warnings needs administrator rights.", techCommand, "The app isn't running as administrator.");
+            return new CheckResult(CheckStatus.NotChecked, "Asking the drives about their own failure warnings needs administrator rights.", techCommand, "The app isn't running as administrator.");
 
         try
         {
@@ -24,7 +24,7 @@ public static class SmartDiagnosticsService
         }
         catch (Exception exception) when (exception is ManagementException or UnauthorizedAccessException)
         {
-            return new CheckResult(CheckStatus.Warn, "Couldn't ask the drives about their own failure warnings.", techCommand, CheckText.DescribeException(exception));
+            return new CheckResult(CheckStatus.NotChecked, "Couldn't ask the drives about their own failure warnings.", techCommand, CheckText.DescribeException(exception));
         }
     }
 

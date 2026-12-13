@@ -74,7 +74,7 @@ public static class ConnectionDiagnosticsService
         }
         catch (NetworkInformationException exception)
         {
-            return new CheckResult(CheckStatus.Warn, "Couldn't list this PC's network adapters.", techCommand, DescribeException(exception));
+            return new CheckResult(CheckStatus.NotChecked, "Couldn't list this PC's network adapters.", techCommand, DescribeException(exception));
         }
     }
 
@@ -88,7 +88,7 @@ public static class ConnectionDiagnosticsService
         }
         catch (NetworkInformationException exception)
         {
-            return new CheckResult(CheckStatus.Warn, "Couldn't check for a VPN.", techCommand, DescribeException(exception));
+            return new CheckResult(CheckStatus.NotChecked, "Couldn't check for a VPN.", techCommand, DescribeException(exception));
         }
     }
 
@@ -109,7 +109,7 @@ public static class ConnectionDiagnosticsService
         }
         catch (Exception exception) when (exception is NetworkInformationException or PlatformNotSupportedException)
         {
-            return new CheckResult(CheckStatus.Warn, "Couldn't read the adapter's packet counters.", techCommand, DescribeException(exception));
+            return new CheckResult(CheckStatus.NotChecked, "Couldn't read the adapter's packet counters.", techCommand, DescribeException(exception));
         }
     }
 
@@ -145,7 +145,7 @@ public static class ConnectionDiagnosticsService
         }
         catch (Exception exception) when (exception is NetworkInformationException or SecurityException or UnauthorizedAccessException or IOException)
         {
-            return new CheckResult(CheckStatus.Warn, "Couldn't read how this PC's address is set up.", techCommand, DescribeException(exception));
+            return new CheckResult(CheckStatus.NotChecked, "Couldn't read how this PC's address is set up.", techCommand, DescribeException(exception));
         }
     }
 
@@ -185,7 +185,7 @@ public static class ConnectionDiagnosticsService
         }
         catch (NetworkInformationException exception)
         {
-            return new CheckResult(CheckStatus.Warn, "Couldn't check IPv6.", techCommand, DescribeException(exception));
+            return new CheckResult(CheckStatus.NotChecked, "Couldn't check IPv6.", techCommand, DescribeException(exception));
         }
     }
 
@@ -215,7 +215,7 @@ public static class ConnectionDiagnosticsService
 
         var query = PowerShellRunner.Run(script, ProfileQueryTimeout);
         if (!query.Succeeded || query.Output.Length == 0)
-            return new CheckResult(CheckStatus.Warn, "Couldn't ask Windows what it thinks of this connection.", techCommand,
+            return new CheckResult(CheckStatus.NotChecked, "Couldn't ask Windows what it thinks of this connection.", techCommand,
                 query.TimedOut ? "Timed out reading the connection profile." : $"Get-NetConnectionProfile failed: {query.Error.Split('\n', 2)[0].Trim()}");
 
         try
@@ -230,7 +230,7 @@ public static class ConnectionDiagnosticsService
         }
         catch (System.Text.Json.JsonException exception)
         {
-            return new CheckResult(CheckStatus.Warn, "Couldn't read what Windows says about this connection.", techCommand, DescribeException(exception));
+            return new CheckResult(CheckStatus.NotChecked, "Couldn't read what Windows says about this connection.", techCommand, DescribeException(exception));
         }
     }
 
@@ -283,7 +283,7 @@ public static class ConnectionDiagnosticsService
         }
         catch (ManagementException exception)
         {
-            return new CheckResult(CheckStatus.Warn, "Couldn't read the network drivers on this system.", techCommand, DescribeException(exception));
+            return new CheckResult(CheckStatus.NotChecked, "Couldn't read the network drivers on this system.", techCommand, DescribeException(exception));
         }
     }
 
@@ -302,7 +302,7 @@ public static class ConnectionDiagnosticsService
         }
         catch (Exception exception) when (exception is ManagementException or NetworkInformationException)
         {
-            return new CheckResult(CheckStatus.Warn, "Couldn't read the Wi-Fi driver's date on this system.", techCommand, DescribeException(exception));
+            return new CheckResult(CheckStatus.NotChecked, "Couldn't read the Wi-Fi driver's date on this system.", techCommand, DescribeException(exception));
         }
     }
 
@@ -330,7 +330,7 @@ public static class ConnectionDiagnosticsService
         }
         catch (Exception exception) when (exception is ManagementException or NetworkInformationException)
         {
-            return new CheckResult(CheckStatus.Warn, "Couldn't read the Wi-Fi adapter's power setting.", techCommand, DescribeException(exception));
+            return new CheckResult(CheckStatus.NotChecked, "Couldn't read the Wi-Fi adapter's power setting.", techCommand, DescribeException(exception));
         }
     }
 

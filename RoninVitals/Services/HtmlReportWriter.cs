@@ -79,12 +79,9 @@ public static class HtmlReportWriter
     private static void AppendSummary(StringBuilder page, IReadOnlyList<ReportEntry> entries, IReadOnlyDictionary<CheckStatus, int> counts)
     {
         var needLook = counts[CheckStatus.Warn] + counts[CheckStatus.Bad];
-        var verdict = entries.Count == 0
-            ? "No checks were run."
-            : needLook == 0
-                ? "Everything checked came back clear."
-                : $"{needLook} of {entries.Count} {(entries.Count == 1 ? "check needs" : "checks need")} a look. The highlighted items below say what was found and what to do.";
-        var tone = counts[CheckStatus.Bad] > 0 ? "bad" : counts[CheckStatus.Warn] > 0 ? "warn" : "pass";
+        var notChecked = counts[CheckStatus.NotChecked];
+        var verdict = ReportSummaryRules.Verdict(entries.Count, needLook, notChecked);
+        var tone = counts[CheckStatus.Bad] > 0 ? "bad" : counts[CheckStatus.Warn] > 0 || notChecked > 0 ? "warn" : "pass";
 
         page.AppendLine($"<section class=\"summary tone-{tone}\" aria-labelledby=\"summary-heading\">");
         page.AppendLine("<h2 id=\"summary-heading\">Summary</h2>");
@@ -93,6 +90,7 @@ public static class HtmlReportWriter
         page.AppendLine($"<li class=\"tally-pass\"><strong>{counts[CheckStatus.Pass]}</strong><span>Pass</span></li>");
         page.AppendLine($"<li class=\"tally-warn\"><strong>{counts[CheckStatus.Warn]}</strong><span>Worth a look</span></li>");
         page.AppendLine($"<li class=\"tally-bad\"><strong>{counts[CheckStatus.Bad]}</strong><span>Problem</span></li>");
+        page.AppendLine($"<li class=\"tally-unchecked\"><strong>{notChecked}</strong><span>Not checked</span></li>");
         page.AppendLine("</ul>");
         page.AppendLine("</section>");
     }
@@ -191,6 +189,7 @@ public static class HtmlReportWriter
             [CheckStatus.Pass] = entries.Count(entry => entry.Status == CheckStatus.Pass),
             [CheckStatus.Warn] = entries.Count(entry => entry.Status == CheckStatus.Warn),
             [CheckStatus.Bad] = entries.Count(entry => entry.Status == CheckStatus.Bad),
+            [CheckStatus.NotChecked] = entries.Count(entry => entry.Status == CheckStatus.NotChecked),
         };
 
     private static string StatusName(CheckStatus status) => status switch
@@ -198,6 +197,7 @@ public static class HtmlReportWriter
         CheckStatus.Pass => "pass",
         CheckStatus.Warn => "warn",
         CheckStatus.Bad => "bad",
+        CheckStatus.NotChecked => "unchecked",
         _ => "unknown",
     };
 
@@ -207,6 +207,7 @@ public static class HtmlReportWriter
         CheckStatus.Pass => "<span class=\"pill pill-pass\"><span aria-hidden=\"true\">&#10003;</span> Pass</span>",
         CheckStatus.Warn => "<span class=\"pill pill-warn\"><span aria-hidden=\"true\">!</span> Worth a look</span>",
         CheckStatus.Bad => "<span class=\"pill pill-bad\"><span aria-hidden=\"true\">&#10005;</span> Problem</span>",
+        CheckStatus.NotChecked => "<span class=\"pill pill-unknown\"><span aria-hidden=\"true\">?</span> Not checked</span>",
         _ => "<span class=\"pill pill-unknown\">Not run</span>",
     };
 
@@ -288,7 +289,7 @@ public static class HtmlReportWriter
         .tally li { background: var(--surface-3); border: 1px solid var(--border); border-radius: 10px; padding: .55rem 1rem; min-width: 7.5rem; display: flex; align-items: baseline; gap: .6rem; }
         .tally strong { font: 600 1.7rem var(--font-display); }
         .tally span { color: var(--muted); font-size: .85rem; }
-        .tally-pass strong { color: var(--pass); } .tally-warn strong { color: var(--warn); } .tally-bad strong { color: #ff6a4d; }
+        .tally-pass strong { color: var(--pass); } .tally-warn strong { color: var(--warn); } .tally-bad strong { color: #ff6a4d; } .tally-unchecked strong { color: var(--muted); }
 
         .pill { display: inline-flex; align-items: center; gap: .35rem; border-radius: 999px; padding: .12rem .7rem; font: 600 .78rem var(--font-body); white-space: nowrap; letter-spacing: .02em; }
         .pill-pass { background: var(--pass); color: #031203; }
@@ -297,7 +298,7 @@ public static class HtmlReportWriter
         .pill-unknown { background: var(--surface-3); color: var(--muted); border: 1px solid var(--border-strong); }
 
         .check { background: var(--surface); border: 1px solid var(--border); border-radius: 12px; padding: 1.1rem 1.25rem; }
-        .check.status-warn { border-left: 4px solid var(--warn); } .check.status-bad { border-left: 4px solid var(--bad); } .check.status-pass { border-left: 4px solid var(--pass); }
+        .check.status-warn { border-left: 4px solid var(--warn); } .check.status-bad { border-left: 4px solid var(--bad); } .check.status-pass { border-left: 4px solid var(--pass); } .check.status-unchecked { border-left: 4px solid var(--border-strong); }
         .number { display: inline-grid; place-items: center; width: 1.9rem; height: 1.9rem; border-radius: 50%; background: var(--surface-3); border: 1px solid var(--border-strong); color: var(--icon); font-size: .9rem; }
         .result { margin: .7rem 0 0; }
         .advice { margin-top: 1rem; background: var(--surface-2); border: 1px solid var(--border-strong); border-radius: 10px; padding: .2rem 1rem .9rem; }

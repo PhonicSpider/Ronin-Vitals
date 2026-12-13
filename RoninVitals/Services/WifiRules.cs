@@ -73,7 +73,7 @@ public static class WifiRules
     public static CheckResult JudgeSignal(WifiLink? link)
     {
         if (link is null || !link.IsConnected) return new CheckResult(CheckStatus.Warn, NotConnectedMessage);
-        if (link.SignalPercent is not { } signal) return new CheckResult(CheckStatus.Warn, "Couldn't read Wi-Fi signal strength.");
+        if (link.SignalPercent is not { } signal) return new CheckResult(CheckStatus.NotChecked, "Couldn't read Wi-Fi signal strength.");
 
         return signal switch
         {
@@ -160,7 +160,7 @@ public static class WifiRules
 
         var authentication = link.Authentication ?? string.Empty;
         var cipher = link.Cipher ?? string.Empty;
-        if (authentication.Length == 0) return new CheckResult(CheckStatus.Warn, "Couldn't read how this Wi-Fi network is secured.");
+        if (authentication.Length == 0) return new CheckResult(CheckStatus.NotChecked, "Couldn't read how this Wi-Fi network is secured.");
 
         if (authentication.Equals("Open", StringComparison.OrdinalIgnoreCase) && cipher.Equals("None", StringComparison.OrdinalIgnoreCase))
             return new CheckResult(CheckStatus.Warn,
@@ -204,9 +204,9 @@ public static class WifiRules
         if (link is null || !link.IsConnected)
             return new CheckResult(CheckStatus.Warn, "Not connected to Wi-Fi right now, so there's no channel to check for interference.");
         if (link.Channel is not { } ownChannel)
-            return new CheckResult(CheckStatus.Warn, "Couldn't determine which Wi-Fi channel you're on.");
+            return new CheckResult(CheckStatus.NotChecked, "Couldn't determine which Wi-Fi channel you're on.");
         if (nearby.Count == 0)
-            return new CheckResult(CheckStatus.Warn, "Windows didn't list any Wi-Fi networks in its scan, so crowding on your channel couldn't be judged.");
+            return new CheckResult(CheckStatus.NotChecked, "Windows didn't list any Wi-Fi networks in its scan, so crowding on your channel couldn't be judged.");
 
         var counts = CountCompetitors(link, nearby);
         var competitors = counts.SameChannel + counts.Overlapping;

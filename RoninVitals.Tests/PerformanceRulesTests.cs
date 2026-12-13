@@ -59,8 +59,8 @@ public class PerformanceRulesTests
     }
 
     [Fact]
-    public void Disk_NoReadings_ArePassedOnAsACouldntRead() =>
-        Assert.Equal(CheckStatus.Warn, PerformanceRules.JudgeDiskActivity([]).Status);
+    public void Disk_NoReadings_AreNotChecked() =>
+        Assert.Equal(CheckStatus.NotChecked, PerformanceRules.JudgeDiskActivity([]).Status);
 
     [Theory]
     [InlineData(10, CheckStatus.Pass)]
@@ -110,14 +110,14 @@ public class PerformanceRulesTests
     {
         var result = PerformanceRules.JudgeSystemDrive("C:", [new("Some NVMe", DriveMediaType.Unspecified, ["C:"])]);
 
-        Assert.Equal(CheckStatus.Pass, result.Status);
+        Assert.Equal(CheckStatus.NotChecked, result.Status);
         Assert.Contains("Some NVMe", result.ResultText);
     }
 
     [Fact]
     public void SystemDrive_NotFoundInTheInventory_SaysItCouldntTell()
     {
-        Assert.Equal(CheckStatus.Warn, PerformanceRules.JudgeSystemDrive("C:", [HardDrive]).Status);
-        Assert.Equal(CheckStatus.Warn, PerformanceRules.JudgeSystemDrive("C:", []).Status);
+        Assert.Equal(CheckStatus.NotChecked, PerformanceRules.JudgeSystemDrive("C:", [HardDrive]).Status);
+        Assert.Equal(CheckStatus.NotChecked, PerformanceRules.JudgeSystemDrive("C:", []).Status);
     }
 }

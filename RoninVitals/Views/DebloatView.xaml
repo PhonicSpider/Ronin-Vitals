@@ -10,6 +10,7 @@
         <conv:InverseBoolConverter x:Key="InvBool"/>
 
         <Style x:Key="TickBox" TargetType="CheckBox">
+            <Setter Property="FocusVisualStyle" Value="{StaticResource Vitals.FocusVisual}"/>
             <Setter Property="Cursor" Value="Hand"/>
             <Setter Property="VerticalAlignment" Value="Top"/>
             <Setter Property="Margin" Value="0,1,12,0"/>
@@ -44,6 +45,7 @@
         <Style x:Key="BarButton" TargetType="Button" BasedOn="{StaticResource Vitals.PrimaryButton}">
             <Setter Property="MinWidth" Value="190"/>
             <Setter Property="Height" Value="38"/>
+            <Setter Property="Padding" Value="16,0"/>
         </Style>
 
         <!-- A boxed message that disappears when it has nothing to say. -->
@@ -84,7 +86,7 @@
                             <TextBlock Text="{Binding Item.Name}" FontFamily="{StaticResource Vitals.Font.Body.SemiBold}" FontWeight="SemiBold"
                                        FontSize="13" Foreground="{StaticResource Vitals.Text.Brush}" VerticalAlignment="Center"/>
                             <Border CornerRadius="6" Padding="7,2" Margin="8,0,0,0" Background="{StaticResource Vitals.Surface3.Brush}" VerticalAlignment="Center">
-                                <TextBlock Text="{Binding RiskTag}" FontFamily="{StaticResource Vitals.Font.Body.SemiBold}" FontSize="9.5" FontWeight="SemiBold">
+                                <TextBlock Text="{Binding RiskTag}" FontFamily="{StaticResource Vitals.Font.Body.SemiBold}" FontSize="11" FontWeight="SemiBold">
                                     <TextBlock.Style>
                                         <Style TargetType="TextBlock">
                                             <Setter Property="Foreground" Value="{StaticResource Vitals.Muted.Brush}"/>
@@ -202,6 +204,12 @@
                             </DataTemplate>
                         </ItemsControl.ItemTemplate>
                     </ItemsControl>
+                    <Border Style="{StaticResource Vitals.Card}" CornerRadius="12" Padding="14,10" Margin="0,8,0,0" Effect="{x:Null}"
+                            BorderBrush="{StaticResource Vitals.Yellow.Brush}"
+                            Visibility="{Binding HasEarlierRestorePointNotice, Converter={StaticResource BoolToVis}}">
+                        <TextBlock Style="{StaticResource Vitals.Text.Body}" FontSize="12" TextWrapping="Wrap"
+                                   Text="{Binding EarlierRestorePointNotice}"/>
+                    </Border>
                     <TextBlock Style="{StaticResource Vitals.Text.Body}" Margin="0,8,0,0"
                                Text="A restore point is made first as a backstop. It won't bring removed apps back: use Get from Store for those. Settings can be switched back on from this screen."/>
                 </StackPanel>

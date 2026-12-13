@@ -18,14 +18,22 @@ public partial class HomeViewModel : ObservableObject
         Action navigateToDrivers,
         IReadOnlyList<ModuleCard>? moduleCards = null,
         Action<ModuleCard>? openModuleCard = null,
-        Action? navigateToDebloat = null)
+        Action? navigateToDebloat = null,
+        Func<Task<string?>>? describeRecentRestorePoint = null)
     {
         _navigateToSection = navigateToSection;
         _navigateToDrivers = navigateToDrivers;
         _openModuleCard = openModuleCard ?? (_ => { });
         _navigateToDebloat = navigateToDebloat ?? (() => { });
         ModuleCards = moduleCards ?? [];
+        _describeRecentRestorePoint = describeRecentRestorePoint;
+        _ = LoadEarlierRestorePointNoticeAsync();
     }
+
+    private readonly Func<Task<string?>>? _describeRecentRestorePoint;
+
+    private async Task LoadEarlierRestorePointNoticeAsync() =>
+        EarlierRestorePointNotice = _describeRecentRestorePoint is null ? null : await _describeRecentRestorePoint();
 
     /// <summary>Cards supplied by optional modules, shown after the built-in tiles. Empty when no module is installed.</summary>
     public IReadOnlyList<ModuleCard> ModuleCards { get; }
@@ -34,6 +42,12 @@ public partial class HomeViewModel : ObservableObject
 
     [ObservableProperty] private bool _restorePointInProgress;
     [ObservableProperty] private string _restorePointMessage = string.Empty;
+
+    [ObservableProperty] private string? _earlierRestorePointNotice;
+
+    public bool HasEarlierRestorePointNotice => EarlierRestorePointNotice is not null;
+
+    partial void OnEarlierRestorePointNoticeChanged(string? value) => OnPropertyChanged(nameof(HasEarlierRestorePointNotice));
 
     public bool HasRestorePointMessage => RestorePointMessage.Length > 0;
 
@@ -72,5 +86,7 @@ public partial class HomeViewModel : ObservableObject
         {
             RestorePointInProgress = false;
         }
+
+        await LoadEarlierRestorePointNoticeAsync(); // a point was probably just made, so the note changes
     }
 }

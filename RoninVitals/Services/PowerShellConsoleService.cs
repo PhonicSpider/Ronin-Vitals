@@ -1,6 +1,4 @@
-using System.ComponentModel;
 using System.Diagnostics;
-using System.IO;
 using System.Text;
 
 namespace RoninVitals.Services;
@@ -19,6 +17,9 @@ public sealed class PowerShellConsoleService : IDisposable
         _process = process;
     }
 
+    /// <summary>True once the shell has exited, for instance after the technician types exit.</summary>
+    internal bool HasEnded => _process.HasExited;
+
     /// <summary>The PowerShell process id. Internal so tests can check what survives Dispose.</summary>
     internal int ProcessId => _process.Id;
 
@@ -34,6 +35,9 @@ public sealed class PowerShellConsoleService : IDisposable
             RedirectStandardError = true,
             CreateNoWindow = true,
         };
+
+        // Only the system's own module folders: a module dropped in the user's Documents must not run as administrator.
+        startInfo.Environment["PSModulePath"] = PowerShellRunner.SystemModulePath();
 
         var process = Process.Start(startInfo) ?? throw new InvalidOperationException("Couldn't start PowerShell.");
 
@@ -86,18 +90,20 @@ public sealed class PowerShellConsoleService : IDisposable
                $"Write-Output '{endMarker}'";
     }
 
+    /// <summary>
+    /// Ends the shell and the programs it started that are still its children, which also ends a command that never returns (ping -t, Read-Host). The
+    /// pending <see cref="RunCommandAsync"/> then returns what it had read; the session's variables are lost with the shell.
+    /// </summary>
+    public void Stop()
+    {
+        ProcessRunner.KillTree(_process);
+    }
+
     public void Dispose()
     {
-        try
-        {
-            // No graceful "exit": the session holds nothing worth saving, and a polite exit would leave
-            // anything the shell started (ping, a stuck installer) running on its own.
-            if (!_process.HasExited) _process.Kill(entireProcessTree: true);
-        }
-        catch (Exception exception) when (exception is InvalidOperationException or IOException or Win32Exception or AggregateException)
-        {
-            // The process already exited or its pipe closed; nothing left to clean up.
-        }
+        // No graceful "exit": the session holds nothing worth saving, and a polite exit would leave
+        // anything the shell started (ping, a stuck installer) running on its own.
+        ProcessRunner.KillTree(_process);
         _process.Dispose();
     }
 }

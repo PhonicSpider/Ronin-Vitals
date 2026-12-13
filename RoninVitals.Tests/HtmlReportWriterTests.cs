@@ -126,6 +126,26 @@ public class HtmlReportWriterTests
     }
 
     [Fact]
+    public void Render_DoesNotCallARunWithUnreadableChecksAllClear()
+    {
+        var html = Render(Entry(), Entry(status: CheckStatus.NotChecked));
+
+        Assert.Contains("<strong>1</strong><span>Not checked</span>", html);
+        Assert.Contains("1 check could not be run", html);
+        Assert.DoesNotContain("Everything checked came back clear.", html);
+        Assert.Contains("tone-warn", html);
+    }
+
+    [Fact]
+    public void Render_LabelsAnUnreadableCheckInWords()
+    {
+        var html = Render(Entry(status: CheckStatus.NotChecked));
+
+        Assert.Contains("pill-unknown\"><span aria-hidden=\"true\">?</span> Not checked", html);
+        Assert.Contains("status-unchecked", html);
+    }
+
+    [Fact]
     public void Render_WarnsAboutAnEmptyReport() =>
         Assert.Contains("No checks were run.", Render());
 

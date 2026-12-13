@@ -7,11 +7,11 @@ namespace RoninVitals.Tests;
 public class BootRulesTests
 {
     [Fact]
-    public void JudgeBootTimes_NoDataIsAPassThatSaysNothingWasMeasured()
+    public void JudgeBootTimes_NoDataIsNotCheckedAndSaysNothingWasMeasured()
     {
         var result = BootRules.JudgeBootTimes([]);
 
-        Assert.Equal(CheckStatus.Pass, result.Status);
+        Assert.Equal(CheckStatus.NotChecked, result.Status);
         Assert.Contains("isn't recording", result.ResultText);
     }
 
@@ -135,8 +135,8 @@ public class BootRulesTests
     [Theory]
     [InlineData("<WinreLocation path=\"\\Recovery\\WindowsRE\" />\r\n  <InstallState state=\"1\"/>\r\n  <OsInstallAvailable state=\"0\"/>", CheckStatus.Pass)]
     [InlineData("<InstallState state=\"0\"/>", CheckStatus.Warn)]
-    [InlineData("<OsInstallAvailable state=\"1\"/>", CheckStatus.Warn)]
-    [InlineData("", CheckStatus.Warn)]
+    [InlineData("<OsInstallAvailable state=\"1\"/>", CheckStatus.NotChecked)]
+    [InlineData("", CheckStatus.NotChecked)]
     public void JudgeRecoveryEnvironment_ReadsInstallState(string xml, CheckStatus expected) =>
         Assert.Equal(expected, BootRules.JudgeRecoveryEnvironment(xml).Status);
 
@@ -149,14 +149,14 @@ public class BootRulesTests
         Assert.Equal(expected, BootRules.InterpretDirtyQuery(output));
 
     [Fact]
-    public void JudgeDirtyDrives_ADirtyDriveIsNamed_AllUnknownIsAWarning_CleanIsAPass()
+    public void JudgeDirtyDrives_ADirtyDriveIsNamed_AllUnknownIsNotChecked_CleanIsAPass()
     {
         var dirty = BootRules.JudgeDirtyDrives([("C:", DirtyState.Clean), ("D:", DirtyState.Dirty)]);
         Assert.Equal(CheckStatus.Bad, dirty.Status);
         Assert.Contains("D:", dirty.ResultText);
 
-        Assert.Equal(CheckStatus.Warn, BootRules.JudgeDirtyDrives([("C:", DirtyState.Unknown)]).Status);
-        Assert.Equal(CheckStatus.Warn, BootRules.JudgeDirtyDrives([]).Status);
+        Assert.Equal(CheckStatus.NotChecked, BootRules.JudgeDirtyDrives([("C:", DirtyState.Unknown)]).Status);
+        Assert.Equal(CheckStatus.NotChecked, BootRules.JudgeDirtyDrives([]).Status);
         Assert.Equal(CheckStatus.Pass, BootRules.JudgeDirtyDrives([("C:", DirtyState.Clean), ("D:", DirtyState.Unknown)]).Status);
     }
 

@@ -65,7 +65,7 @@ public static class SmartRules
     public static CheckResult Judge(IReadOnlyList<SmartDrive> drives)
     {
         if (drives.Count == 0)
-            return new CheckResult(CheckStatus.Pass, "Windows can't read your drives' own failure warnings (solid-state drives that plug into the motherboard, called NVMe, usually don't share them), so there's nothing more to check here.");
+            return new CheckResult(CheckStatus.NotChecked, "Windows can't read your drives' own failure warnings (solid-state drives that plug into the motherboard, called NVMe, usually don't share them), so there's nothing more to check here.");
 
         var findings = drives.Select(drive => (Drive: drive, Problem: FindProblem(drive))).Where(entry => entry.Problem is not null).ToList();
         if (findings.Count == 0)

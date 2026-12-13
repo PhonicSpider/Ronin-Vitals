@@ -40,12 +40,12 @@ public static class SystemDiagnosticsService
         var processesBefore = includeBusiestPrograms ? SnapshotProcessorTimes() : null;
         var processClock = Stopwatch.StartNew();
         if (!GetSystemTimes(out var idle1, out var kernel1, out var user1))
-            return new CheckResult(CheckStatus.Warn, "Couldn't read CPU usage on this system.");
+            return new CheckResult(CheckStatus.NotChecked, "Couldn't read CPU usage on this system.");
 
         Thread.Sleep(CpuSampleMilliseconds);
 
         if (!GetSystemTimes(out var idle2, out var kernel2, out var user2))
-            return new CheckResult(CheckStatus.Warn, "Couldn't read CPU usage on this system.");
+            return new CheckResult(CheckStatus.NotChecked, "Couldn't read CPU usage on this system.");
 
         var idleDelta = ToTicks(idle2) - ToTicks(idle1);
         var totalDelta = (ToTicks(kernel2) + ToTicks(user2)) - (ToTicks(kernel1) + ToTicks(user1));
@@ -129,7 +129,7 @@ public static class SystemDiagnosticsService
     {
         var status = new MEMORYSTATUSEX { dwLength = (uint)Marshal.SizeOf<MEMORYSTATUSEX>() };
         if (!GlobalMemoryStatusEx(ref status))
-            return new CheckResult(CheckStatus.Warn, "Couldn't read memory usage on this system.");
+            return new CheckResult(CheckStatus.NotChecked, "Couldn't read memory usage on this system.");
 
         const string techCommand = "Get-CimInstance Win32_OperatingSystem | Select TotalVisibleMemorySize,FreePhysicalMemory";
         const double bytesPerGigabyte = 1_073_741_824.0;
@@ -184,7 +184,7 @@ public static class SystemDiagnosticsService
         }
         catch (Exception exception) when (exception is InvalidOperationException or UnauthorizedAccessException or Win32Exception)
         {
-            return new CheckResult(CheckStatus.Warn, "Couldn't read disk activity on this system.", techCommand, CheckText.DescribeException(exception));
+            return new CheckResult(CheckStatus.NotChecked, "Couldn't read disk activity on this system.", techCommand, CheckText.DescribeException(exception));
         }
         finally
         {
@@ -233,7 +233,7 @@ public static class SystemDiagnosticsService
         }
         catch (Exception exception) when (exception is IOException or UnauthorizedAccessException)
         {
-            return new CheckResult(CheckStatus.Warn, "Couldn't check for leftover update files.", "Get-ChildItem C:\\Windows\\SoftwareDistribution\\Download", CheckText.DescribeException(exception));
+            return new CheckResult(CheckStatus.NotChecked, "Couldn't check for leftover update files.", "Get-ChildItem C:\\Windows\\SoftwareDistribution\\Download", CheckText.DescribeException(exception));
         }
     }
 
@@ -269,18 +269,21 @@ public static class SystemDiagnosticsService
     public static CheckResult CheckStartupPrograms()
     {
         const string techCommand = "Get-CimInstance Win32_StartupCommand | Select Name,Command,Location";
-        var entries = ReadStartupEntries();
+        using var user = UserLocations.Resolve();
+        if (user is null) return UserLocations.Unavailable(techCommand);
+
+        var entries = ReadStartupEntries(user);
         return StartupRules.Judge(entries) with { TechCommand = techCommand, TechDetail = StartupRules.Describe(entries), Tables = StartupRules.BuildTables(entries) };
     }
 
-    private static List<StartupEntry> ReadStartupEntries()
+    private static List<StartupEntry> ReadStartupEntries(UserLocations user)
     {
         List<StartupEntry> entries = [];
-        entries.AddRange(ReadRunKey(NativeRegistry.CurrentUser, CurrentVersionKey + @"\Run", "Run", StartupSource.CurrentUserRun));
+        entries.AddRange(ReadRunKey(user.Hive, CurrentVersionKey + @"\Run", "Run", StartupSource.CurrentUserRun));
         entries.AddRange(ReadRunKey(NativeRegistry.LocalMachine, CurrentVersionKey + @"\Run", "Run", StartupSource.AllUsersRun));
         entries.AddRange(ReadRunKey(NativeRegistry.LocalMachine, @"Software\WOW6432Node\Microsoft\Windows\CurrentVersion\Run", "Run32", StartupSource.AllUsersRun32Bit));
-        entries.AddRange(ReadStartupFolder(Environment.SpecialFolder.Startup, NativeRegistry.CurrentUser, StartupSource.CurrentUserFolder));
-        entries.AddRange(ReadStartupFolder(Environment.SpecialFolder.CommonStartup, NativeRegistry.LocalMachine, StartupSource.AllUsersFolder));
+        entries.AddRange(ReadStartupFolder(user.StartupFolder, user.Hive, StartupSource.CurrentUserFolder));
+        entries.AddRange(ReadStartupFolder(Environment.GetFolderPath(Environment.SpecialFolder.CommonStartup), NativeRegistry.LocalMachine, StartupSource.AllUsersFolder));
         return entries;
     }
 
@@ -301,11 +304,10 @@ public static class SystemDiagnosticsService
         }
     }
 
-    private static IEnumerable<StartupEntry> ReadStartupFolder(Environment.SpecialFolder folder, RegistryKey approvalRoot, StartupSource source)
+    private static IEnumerable<StartupEntry> ReadStartupFolder(string path, RegistryKey approvalRoot, StartupSource source)
     {
         try
         {
-            var path = Environment.GetFolderPath(folder);
             if (!Directory.Exists(path)) return [];
 
             using var approvals = approvalRoot.OpenSubKey(CurrentVersionKey + @"\Explorer\StartupApproved\StartupFolder");
@@ -350,34 +352,18 @@ public static class SystemDiagnosticsService
     private static bool IsSystemProcess(string name) => ProcessRules.IsKernelProcess(name);
 
     /// <summary>
-    /// SafeAutoFix - deletes files and folders under the OS-designated temp directory
-    /// (<see cref="Path.GetTempPath"/>). Individual locked/in-use items are skipped rather than
-    /// failing the whole operation - some in-use temp files is normal, not an error. Matches
-    /// the brief's "temp cleanup" whitelist entry; no undo needed, temp files are disposable
-    /// by definition.
+    /// SafeAutoFix: clears the signed-in person's temp folder. Anything changed in the last day is left, so a running installer keeps
+    /// its files, and links are never followed (<see cref="FolderCleaner"/>). Locked files are skipped, which is normal, not an error.
     /// </summary>
     public static Task<bool> CleanTempFilesAsync() => Task.Run(() =>
     {
-        var tempPath = Path.GetTempPath();
+        using var user = UserLocations.Resolve()
+            ?? throw new FixDeclinedException("Vitals couldn't find the signed-in person's profile, so it can't tell which temporary files to clear. Nothing was cleared.");
 
-        foreach (var file in SafeEnumerate(() => Directory.EnumerateFiles(tempPath)))
-        {
-            try { File.Delete(file); }
-            catch { /* in use or access denied - skip, not a failure */ }
-        }
-
-        foreach (var dir in SafeEnumerate(() => Directory.EnumerateDirectories(tempPath)))
-        {
-            try { Directory.Delete(dir, recursive: true); }
-            catch { /* not empty/in use - skip, not a failure */ }
-        }
-
+        FolderCleaner.ClearContents(user.Temp, TempFileMinimumAge);
         return true;
     });
 
-    private static List<string> SafeEnumerate(Func<IEnumerable<string>> enumerate)
-    {
-        try { return enumerate().ToList(); }
-        catch { return new List<string>(); }
-    }
+    private static readonly TimeSpan TempFileMinimumAge = TimeSpan.FromHours(24);
+
 }

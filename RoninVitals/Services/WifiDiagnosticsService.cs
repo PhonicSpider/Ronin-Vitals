@@ -57,12 +57,14 @@ public static class WifiDiagnosticsService
     /// </summary>
     private static CheckResult JudgeLink(string whatIsNeeded, string techCommand, Func<WifiLink, CheckResult> judge)
     {
+        if (OutputLanguage.NotReadableHere(techCommand) is { } notReadable) return notReadable;
+
         var reading = ReadLink();
         if (WifiRules.ExplainUnavailable(reading.Access, whatIsNeeded) is { } unavailable)
             return unavailable with { TechCommand = techCommand, TechDetail = $"netsh wlan show interfaces: {reading.Access}" };
 
         if (reading.Link is null)
-            return new CheckResult(CheckStatus.Warn, WlanOutput.DescribeUnreadable(CultureInfo.InstalledUICulture.TwoLetterISOLanguageName), techCommand, "netsh listed no Wi-Fi adapter Vitals could read.");
+            return new CheckResult(CheckStatus.NotChecked, WlanOutput.DescribeUnreadable(CultureInfo.InstalledUICulture.TwoLetterISOLanguageName), techCommand, "netsh listed no Wi-Fi adapter Vitals could read.");
 
         var result = judge(reading.Link);
         return result with { TechCommand = result.TechCommand ?? techCommand, TechDetail = result.TechDetail ?? DescribeLink(reading.Link) };
@@ -178,9 +180,11 @@ public static class WifiDiagnosticsService
     public static CheckResult CheckPowerSaving()
     {
         var techCommand = $"powercfg /query SCHEME_CURRENT {WirelessSubgroup} {WirelessPowerSetting}";
+        if (OutputLanguage.NotReadableHere(techCommand) is { } notReadable) return notReadable;
+
         var modes = ReadPowerSavingModes(out var rawOutput);
         if (string.IsNullOrWhiteSpace(rawOutput))
-            return new CheckResult(CheckStatus.Warn, "Couldn't read your Wi-Fi power-saving setting.", techCommand, "powercfg returned no output.");
+            return new CheckResult(CheckStatus.NotChecked, "Couldn't read your Wi-Fi power-saving setting.", techCommand, "powercfg returned no output.");
         if (modes is null)
             return new CheckResult(CheckStatus.Pass, "Your power plan has no Wi-Fi power-saving setting - nothing to change here.", techCommand, "No AC/DC power setting index in powercfg output.");
 

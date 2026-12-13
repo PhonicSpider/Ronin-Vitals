@@ -11,5 +11,8 @@ internal static class NativeRegistry
 {
     public static RegistryKey LocalMachine { get; } = RegistryKey.OpenBaseKey(RegistryHive.LocalMachine, RegistryView.Registry64);
 
+    /// <summary>Every signed-in user's settings, each under their account's SID. Used to read the signed-in person's settings when the app runs as a different administrator.</summary>
+    public static RegistryKey Users { get; } = RegistryKey.OpenBaseKey(RegistryHive.Users, RegistryView.Registry64);
+
     public static RegistryKey CurrentUser { get; } = RegistryKey.OpenBaseKey(RegistryHive.CurrentUser, RegistryView.Registry64);
 }

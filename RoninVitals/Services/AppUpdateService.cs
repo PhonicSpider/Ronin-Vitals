@@ -10,8 +10,11 @@ using System.Text.Json;
 
 namespace RoninVitals.Services;
 
-/// <summary>The outcome of asking GitHub for a newer version. Update is null when there is none; Problem says why the check couldn't finish.</summary>
-public sealed record UpdateCheckResult(AvailableUpdate? Update, string? Problem);
+/// <summary>
+/// The outcome of asking GitHub for a newer version. Update is null when there is none; Problem says why the check couldn't finish.
+/// RunningVersionNotes is the release text of the version that is running, when GitHub's answer happened to be that release.
+/// </summary>
+public sealed record UpdateCheckResult(AvailableUpdate? Update, string? Problem, string? RunningVersionNotes = null);
 
 /// <summary>An update step that failed. The message is written for the person using the app.</summary>
 public sealed class UpdateException(string message, Exception? innerException = null) : Exception(message, innerException);
@@ -30,12 +33,16 @@ public interface IAppUpdater
 
 /// <summary>
 /// Looks for a newer Ronin Vitals on this project's GitHub releases and installs it with the person's go-ahead. A package is used only
-/// when its SHA-256 matches the checksum published with the release, and only the program file is taken out of it.
+/// when its SHA-256 matches the checksum published with the release and only the program file is taken out of it. That file must also
+/// carry a signature Windows trusts from the same publisher as the running copy, checked before the swap and again once it is in place.
 /// </summary>
-public sealed class AppUpdateService(HttpClient http, Version currentVersion, string platform) : IAppUpdater
+public sealed class AppUpdateService(HttpClient http, Version currentVersion, string platform, Func<string, FileSignature>? readSignature = null) : IAppUpdater
 {
+    private readonly Func<string, FileSignature> _readSignature = readSignature ?? FileSignatures.Read;
+
     private const long MaxExecutableBytes = 500L * 1024 * 1024;
     private const long MaxChecksumBytes = 4096;
+    private const long MaxReleaseAnswerBytes = 1024 * 1024;
     private const int CopyBufferBytes = 81920;
     private const string BackupSuffix = ".old";
     private const string NewFileName = "RoninVitals.new.exe";
@@ -48,9 +55,7 @@ public sealed class AppUpdateService(HttpClient http, Version currentVersion, st
     /// Only the published single-file app can replace itself. A build run from Visual Studio or `dotnet run` is a loose set of files,
     /// where swapping in the single-file program would leave a mix of old and new.
     /// </summary>
-#pragma warning disable IL3000 // an empty Location is exactly how a single-file app is recognised
-    public static bool CanUpdateInPlace => string.IsNullOrEmpty(typeof(AppUpdateService).Assembly.Location) && Environment.ProcessPath is not null;
-#pragma warning restore IL3000
+    public static bool CanUpdateInPlace => ReleaseBuild.IsSingleFile && Environment.ProcessPath is not null;
 
     public async Task<UpdateCheckResult> CheckAsync(CancellationToken cancellationToken)
     {
@@ -64,8 +69,9 @@ public sealed class AppUpdateService(HttpClient http, Version currentVersion, st
 
             response.EnsureSuccessStatusCode();
             var release = ParseRelease(await response.Content.ReadAsStringAsync(timeout.Token));
-            if (release is null || AppUpdateRules.ParseVersion(release.Tag) is not { } latest || !AppUpdateRules.IsNewer(latest, currentVersion))
-                return new UpdateCheckResult(null, null);
+            if (release is null || AppUpdateRules.ParseVersion(release.Tag) is not { } latest) return new UpdateCheckResult(null, null);
+            if (!AppUpdateRules.IsNewer(latest, currentVersion))
+                return new UpdateCheckResult(null, null, AppUpdateRules.NotesForRunningVersion(release, currentVersion));
 
             var checksumText = await ReadChecksumAsync(release, latest, timeout.Token);
             return new UpdateCheckResult(AppUpdateRules.FindUpdate(release, currentVersion, checksumText, platform), null);
@@ -78,6 +84,25 @@ public sealed class AppUpdateService(HttpClient http, Version currentVersion, st
         {
             return new UpdateCheckResult(null, exception.Message);
         }
+    }
+
+    /// <summary>
+    /// The notes GitHub shows for one release, or null when GitHub says that release isn't there (or isn't published). Throws on a
+    /// network failure or any other error answer, so a rate limit or an outage is not mistaken for "no notes".
+    /// </summary>
+    public async Task<string?> FetchReleaseNotesAsync(Version version, CancellationToken cancellationToken)
+    {
+        using var timeout = CancellationTokenSource.CreateLinkedTokenSource(cancellationToken);
+        timeout.CancelAfter(CheckTimeout);
+
+        using var response = await SendAsync(AppUpdateRules.ReleaseByTagUrl(version), HttpCompletionOption.ResponseContentRead, timeout.Token);
+        if (response.StatusCode == HttpStatusCode.NotFound) return null;
+
+        response.EnsureSuccessStatusCode();
+        if (response.Content.Headers.ContentLength > MaxReleaseAnswerBytes) return null;
+
+        var release = ParseRelease(await response.Content.ReadAsStringAsync(timeout.Token));
+        return release is { IsDraft: false } && AppUpdateRules.ParseVersion(release.Tag) == AppUpdateRules.Normalize(version) ? release.Notes : null;
     }
 
     /// <summary>Reads the fields of GitHub's "latest release" answer the updater uses, or null when the answer isn't a release.</summary>
@@ -110,6 +135,10 @@ public sealed class AppUpdateService(HttpClient http, Version currentVersion, st
         if (!AppUpdateRules.IsTrustedDownloadUrl(update.PackageUrl))
             throw new UpdateException("The update isn't from Ronin Vitals' own releases, so it was not downloaded.");
 
+        // A copy that can't vouch for the publisher would refuse the update at the end, so say so before downloading it.
+        var running = _readSignature(Environment.ProcessPath!);
+        RequireSignedRunningCopy(running);
+
         var folder = Path.Combine(Path.GetTempPath(), "RoninVitals-update", Guid.NewGuid().ToString("N"));
         Directory.CreateDirectory(folder);
         try
@@ -119,6 +148,7 @@ public sealed class AppUpdateService(HttpClient http, Version currentVersion, st
 
             var executablePath = ExtractVerifiedExecutable(packagePath, update.Sha256, folder);
             EnsureVersionMatches(executablePath, update.Version);
+            RequireSamePublisher(running, _readSignature(executablePath));
             File.Delete(packagePath);
             return executablePath;
         }
@@ -156,16 +186,58 @@ public sealed class AppUpdateService(HttpClient http, Version currentVersion, st
     public void InstallAndStartNewVersion(string newExecutablePath)
     {
         var currentPath = Environment.ProcessPath ?? throw new UpdateException("Ronin Vitals couldn't find where it is installed.");
-        var backupPath = ReplaceExecutable(currentPath, newExecutablePath);
+        var installed = ReplaceAndVerifyExecutable(currentPath, newExecutablePath);
         try
         {
+            // The verified file stays held until the new version is running, so it can't be swapped in between.
             Process.Start(new ProcessStartInfo(currentPath) { UseShellExecute = true, WorkingDirectory = Path.GetDirectoryName(currentPath)! })?.Dispose();
+            installed.Dispose();
         }
         catch (Exception exception) when (exception is Win32Exception or InvalidOperationException)
         {
-            RestoreExecutable(currentPath, backupPath);
+            installed.Dispose();
+            RestoreExecutable(currentPath, installed.BackupPath);
             throw new UpdateException("The new version couldn't be started, so the current version was kept.", exception);
         }
+    }
+
+    /// <summary>
+    /// Swaps the new program in, then checks the file now sitting at the installed location while holding it. The copy in the temp
+    /// folder could have been changed by another program after its first check, but this one is in the app's own folder. If anything
+    /// goes wrong, the old version is put back.
+    /// </summary>
+    internal InstalledUpdate ReplaceAndVerifyExecutable(string currentPath, string newPath)
+    {
+        var known = _readSignature(currentPath);
+        RequireSignedRunningCopy(known);
+        var backupPath = ReplaceExecutable(currentPath, newPath);
+        FileStream? held = null;
+        try
+        {
+            held = FileGuard.TryHold(currentPath) ?? throw new UpdateException("The new version couldn't be checked after it was put in place, so the current version was kept.");
+            RequireSamePublisher(known, _readSignature(currentPath));
+            return new InstalledUpdate(backupPath, held);
+        }
+        catch
+        {
+            held?.Dispose();
+            RestoreExecutable(currentPath, backupPath);
+            throw;
+        }
+    }
+
+    /// <summary>Refuses a program that isn't signed by the same publisher as the running copy, so a tampered release can't install itself.</summary>
+    private static void RequireSamePublisher(FileSignature running, FileSignature candidate)
+    {
+        RequireSignedRunningCopy(running);
+        if (!PublisherRules.IsSamePublisher(running, candidate))
+            throw new UpdateException("The update isn't signed by the same publisher as this copy of Ronin Vitals, so it was not installed.");
+    }
+
+    private static void RequireSignedRunningCopy(FileSignature running)
+    {
+        if (!running.IsValid)
+            throw new UpdateException("This copy of Ronin Vitals isn't signed, so it can't confirm who made the update. Download the new version from GitHub instead.");
     }
 
     /// <summary>
@@ -308,4 +380,13 @@ public sealed class AppUpdateService(HttpClient http, Version currentVersion, st
         try { if (Directory.Exists(path)) Directory.Delete(path, recursive: true); }
         catch (Exception exception) when (exception is IOException or UnauthorizedAccessException) { Trace.TraceInformation($"Couldn't remove {path}: {exception.Message}"); }
     }
+}
+
+/// <summary>The new program in its place, with the file held open until it has been started. Dispose to let go of it.</summary>
+internal sealed class InstalledUpdate(string backupPath, FileStream held) : IDisposable
+{
+    /// <summary>Where the previous version was moved, to put back if starting the new one fails.</summary>
+    public string BackupPath { get; } = backupPath;
+
+    public void Dispose() => held.Dispose();
 }

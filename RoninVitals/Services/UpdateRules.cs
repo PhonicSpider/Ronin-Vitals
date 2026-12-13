@@ -205,7 +205,7 @@ public static class UpdateRules
     internal static CheckResult JudgeServers(IReadOnlyList<SiteResult> results)
     {
         if (results.Count == 0)
-            return new CheckResult(CheckStatus.Warn, "Couldn't test whether Microsoft's update servers answer.");
+            return new CheckResult(CheckStatus.NotChecked, "Couldn't test whether Microsoft's update servers answer.");
 
         var troubled = results.Where(result => result.Troubled).ToList();
         if (troubled.Count == 0)

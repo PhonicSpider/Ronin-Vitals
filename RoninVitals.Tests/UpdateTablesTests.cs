@@ -123,8 +123,8 @@ public class UpdateTablesTests
     }
 
     [Fact]
-    public void JudgeServers_NothingTestedIsAWarning() =>
-        Assert.Equal(CheckStatus.Warn, UpdateRules.JudgeServers([]).Status);
+    public void JudgeServers_NothingTestedIsNotChecked() =>
+        Assert.Equal(CheckStatus.NotChecked, UpdateRules.JudgeServers([]).Status);
 
     [Fact]
     public void BuildServerTables_ShowsThePurposeAndTheTimeOrTheReason()

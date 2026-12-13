@@ -37,32 +37,4 @@ public sealed class BrowserCachesTests : IDisposable
     [Fact]
     public void SizeInBytes_IsZeroForAMissingFolder() =>
         Assert.Equal(0, BrowserCaches.SizeInBytes(Path.Combine(_cacheFolder, "missing")));
-
-    [Fact]
-    public void ClearContents_RemovesFilesAndSubfoldersButKeepsTheFolder()
-    {
-        WriteFile("a.bin", 10);
-        WriteFile(Path.Combine("nested", "deeper", "c.bin"), 10);
-
-        BrowserCaches.ClearContents(_cacheFolder);
-
-        Assert.True(Directory.Exists(_cacheFolder));
-        Assert.Empty(Directory.EnumerateFileSystemEntries(_cacheFolder));
-    }
-
-    [Fact]
-    public void ClearContents_LeavesALockedFileInPlaceInsteadOfFailing()
-    {
-        WriteFile("free.bin", 10);
-        var lockedPath = Path.Combine(_cacheFolder, "locked.bin");
-        File.WriteAllBytes(lockedPath, new byte[10]);
-
-        using (new FileStream(lockedPath, FileMode.Open, FileAccess.Read, FileShare.None))
-        {
-            BrowserCaches.ClearContents(_cacheFolder);
-        }
-
-        Assert.False(File.Exists(Path.Combine(_cacheFolder, "free.bin")));
-        Assert.True(File.Exists(lockedPath));
-    }
 }

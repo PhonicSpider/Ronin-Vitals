@@ -33,7 +33,7 @@ public class HeatReportTests
     {
         var result = DriveRules.JudgeTemperatures([Drive("Old HDD", null)]);
 
-        Assert.Equal(CheckStatus.Pass, result.Status);
+        Assert.Equal(CheckStatus.NotChecked, result.Status);
         Assert.Contains("don't report", result.ResultText);
     }
 

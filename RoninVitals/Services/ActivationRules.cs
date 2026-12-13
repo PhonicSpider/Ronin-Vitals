@@ -24,7 +24,7 @@ public static class ActivationRules
     public static CheckResult Judge(ActivationState? state)
     {
         if (state is null)
-            return new CheckResult(CheckStatus.Warn, "Couldn't find Windows' licence information, so activation couldn't be checked.");
+            return new CheckResult(CheckStatus.NotChecked, "Couldn't find Windows' licence information, so activation couldn't be checked.");
 
         return state.LicenseStatus switch
         {

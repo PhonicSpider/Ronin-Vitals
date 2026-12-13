@@ -44,6 +44,8 @@ public static class NetworkDiagnosticsService
     public static CheckResult CheckAdapterStatus()
     {
         const string techCommand = "netsh interface show interface";
+        if (OutputLanguage.NotReadableHere(techCommand) is { } notReadable) return notReadable;
+
         var activeAdapter = ActiveAdapter.Find();
         var interfaces = ReadInterfaceStates();
         var techDetail = interfaces.Count == 0
@@ -208,9 +210,13 @@ public static class NetworkDiagnosticsService
     public static CheckResult CheckProxyConfiguration()
     {
         const string techCommand = @"Get-ItemProperty 'HKCU:\Software\Microsoft\Windows\CurrentVersion\Internet Settings'; netsh winhttp show proxy";
+        if (OutputLanguage.NotReadableHere(techCommand) is { } notReadable) return notReadable;
+        using var user = UserLocations.Resolve();
+        if (user is null) return UserLocations.Unavailable(techCommand);
+
         try
         {
-            using var internetSettings = NativeRegistry.CurrentUser.OpenSubKey(@"Software\Microsoft\Windows\CurrentVersion\Internet Settings");
+            using var internetSettings = user.Hive.OpenSubKey(@"Software\Microsoft\Windows\CurrentVersion\Internet Settings");
             var settings = new ProxySettings(
                 ProxyEnabled: internetSettings?.GetValue("ProxyEnable") is int proxyEnableValue && proxyEnableValue != 0,
                 ProxyServer: internetSettings?.GetValue("ProxyServer") as string,
@@ -226,7 +232,7 @@ public static class NetworkDiagnosticsService
         }
         catch (Exception exception) when (exception is System.Security.SecurityException or UnauthorizedAccessException or IOException)
         {
-            return new CheckResult(CheckStatus.Warn, "Couldn't check your proxy configuration.", techCommand, $"{exception.GetType().Name}: {exception.Message}");
+            return new CheckResult(CheckStatus.NotChecked, "Couldn't check your proxy configuration.", techCommand, $"{exception.GetType().Name}: {exception.Message}");
         }
     }
 
@@ -239,7 +245,7 @@ public static class NetworkDiagnosticsService
         const int sampleCount = 4;
         var idleAverage = PingProbe.AverageMilliseconds(PingProbe.Sample(ProbeHost, sampleCount, timeoutMilliseconds: 1500));
         if (idleAverage is null)
-            return new CheckResult(CheckStatus.Warn, "Couldn't measure baseline latency to test this.");
+            return new CheckResult(CheckStatus.NotChecked, "Couldn't measure baseline latency to test this.");
 
         using var stopLoad = new CancellationTokenSource();
         var loadTask = Task.Run(() => GenerateBriefLoad(stopLoad.Token));
@@ -250,7 +256,7 @@ public static class NetworkDiagnosticsService
         loadTask.Wait(TimeSpan.FromSeconds(2)); // best effort; GenerateBriefLoad never throws
 
         if (loadedAverage is null)
-            return new CheckResult(CheckStatus.Warn, "Couldn't measure latency under load to test this.");
+            return new CheckResult(CheckStatus.NotChecked, "Couldn't measure latency under load to test this.");
 
         var increase = loadedAverage.Value - idleAverage.Value;
         var techCommand = $"Test-Connection {ProbeHost} -Count {sampleCount} (idle, then again during a background download)";
@@ -274,7 +280,7 @@ public static class NetworkDiagnosticsService
 
         var gateway = ActiveAdapter.FindIPv4Gateway(ActiveAdapter.Find());
         if (gateway is null)
-            return new CheckResult(CheckStatus.Warn, "Couldn't find your router to test how steady the connection to it is.",
+            return new CheckResult(CheckStatus.NotChecked, "Couldn't find your router to test how steady the connection to it is.",
                 "Get-NetRoute -DestinationPrefix '0.0.0.0/0'", "No gateway address found on the active adapter.");
 
         var routerRoundTrips = PingProbe.Sample(gateway.ToString(), sampleCount, timeoutMilliseconds: 800, pauseMilliseconds: 100);

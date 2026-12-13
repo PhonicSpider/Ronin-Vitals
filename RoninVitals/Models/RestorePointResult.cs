@@ -11,5 +11,9 @@ public enum RestorePointOutcome
 
 public sealed record RestorePointResult(RestorePointOutcome Outcome, string Message)
 {
-    public bool Succeeded => Outcome == RestorePointOutcome.Created;
+    /// <summary>
+    /// A restore point covers the change: one made just now, or, when Windows skipped making a new one because it
+    /// made one recently, that recent one.
+    /// </summary>
+    public bool Succeeded => Outcome is RestorePointOutcome.Created or RestorePointOutcome.Throttled;
 }

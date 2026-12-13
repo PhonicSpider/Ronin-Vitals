@@ -331,8 +331,8 @@ public class ScheduledTaskRulesTests
     }
 
     [Fact]
-    public void Judge_WarnsWhenNoTaskCouldBeRead() =>
-        Assert.Equal(CheckStatus.Warn, ScheduledTaskRules.Judge([], unreadableCount: 5).Status);
+    public void Judge_IsNotCheckedWhenNoTaskCouldBeRead() =>
+        Assert.Equal(CheckStatus.NotChecked, ScheduledTaskRules.Judge([], unreadableCount: 5).Status);
 
     // ── Tables ──────────────────────────────────────────────────────────────
 
@@ -368,6 +368,16 @@ public class ScheduledTaskRulesTests
         Assert.Equal("2026-11-02 09:00", cells[4]);
         Assert.Equal("2026-11-01 09:00\nsucceeded", cells[5]);
         Assert.Equal("1 hour", cells[7]);
+    }
+
+    [Fact]
+    public void BuildTables_ShowsWhatATaskRunsInFullForTheTechnician()
+    {
+        var task = Task(command: @"C:\Users\Sam\AppData\sync.exe", arguments: "--password=hunter2 --folder D:\\Sync");
+
+        var action = ScheduledTaskRules.BuildTables([task])[0].Rows[0].Cells[2];
+
+        Assert.Equal(@"C:\Users\Sam\AppData\sync.exe --password=hunter2 --folder D:\Sync", action);
     }
 
     [Fact]

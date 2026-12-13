@@ -30,7 +30,7 @@ public static class AntivirusDiagnosticsService
         catch (Exception exception) when (exception is ManagementException or UnauthorizedAccessException)
         {
             // Windows Server has no Security Center list, so this is expected there rather than a fault.
-            return new CheckResult(CheckStatus.Warn,
+            return new CheckResult(CheckStatus.NotChecked,
                 "Couldn't read the list of antivirus programs from Windows. Windows Server doesn't keep one; on other editions, open Windows Security to see what is protecting this PC.",
                 TechCommand, DescribeException(exception));
         }
@@ -46,7 +46,7 @@ public static class AntivirusDiagnosticsService
         }
         catch (Exception exception) when (exception is ManagementException or UnauthorizedAccessException)
         {
-            return new CheckResult(CheckStatus.Warn, "Couldn't read the list of antivirus programs from Windows, so this couldn't be checked.",
+            return new CheckResult(CheckStatus.NotChecked, "Couldn't read the list of antivirus programs from Windows, so this couldn't be checked.",
                 TechCommand, DescribeException(exception));
         }
     }

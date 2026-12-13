@@ -55,13 +55,6 @@ public partial class SymptomCardViewModel : ObservableObject
     /// - re-verified drive/partition data for this machine, for future checks to draw on.</summary>
     public IReadOnlyList<DriveInventoryEntry> DriveInventory { get; private set; } = Array.Empty<DriveInventoryEntry>();
 
-    /// <summary>The pacing floor for GatherInformationAsync - a mutable static (not a hardcoded
-    /// constant) so tests can zero it out. Without this, RoninVitals.Tests' SymptomsViewModelTests/
-    /// SymptomCardViewModelTests (which call ExpandCommand) each pay a real 10s wait, since the
-    /// gathering task is real production code, not a mock - that alone took the suite from ~1s to
-    /// ~40s the first time this was wired in.</summary>
-    public static TimeSpan GatheringMinimumDuration { get; set; } = TimeSpan.FromSeconds(10);
-
     /// <summary>
     /// Whether a card's report opens by itself when its checks finish. A settable static so a future setting, and the tests,
     /// can turn it off; the "Show report" button still works either way.
@@ -70,6 +63,9 @@ public partial class SymptomCardViewModel : ObservableObject
 
     /// <summary>Counts how many times the card has been reset, so a run the user backed out of can tell it is no longer wanted.</summary>
     private int _runGeneration;
+
+    /// <summary>Called off when the card is reset, which stops a scan still running for a run nobody is watching.</summary>
+    private CancellationTokenSource _runCancellation = new();
 
     public string RunButtonLabel => IsRunning ? "Checking…" : HasRunOnce ? "Run again" : "Run diagnostic";
 
@@ -106,6 +102,8 @@ public partial class SymptomCardViewModel : ObservableObject
     public void ResetRun()
     {
         _runGeneration++;
+        _runCancellation.Cancel();
+        _runCancellation = new CancellationTokenSource();
         IsRunning = false;
         HasRunOnce = false;
         ShowSummary = false;
@@ -124,22 +122,15 @@ public partial class SymptomCardViewModel : ObservableObject
     }
 
     /// <summary>
-    /// Real background work for the "Checking Your Vitals..." pre-flight step shown once per
-    /// card expand, paced to a ~10s minimum so it reads as substantive rather than instant (the
-    /// underlying WMI queries usually finish in well under a second on their own). The caller
-    /// (SymptomsViewModel.ExpandCard) sets IsGatheringInfo=true before flipping IsExpanded, so
-    /// the initial expand animation measures the small loading view instead of the full
-    /// checklist; this flips IsGatheringInfo back off once both the real work and the floor are
-    /// done, revealing the checklist underneath.
+    /// Real background work for the "Checking Your Vitals..." pre-flight step shown once per card expand. The checklist is
+    /// revealed as soon as the work is done. The caller (SymptomsViewModel.ExpandCard) sets IsGatheringInfo=true before
+    /// flipping IsExpanded, so the initial expand animation measures the small loading view instead of the full checklist.
     /// </summary>
     public async Task GatherInformationAsync()
     {
         try
         {
-            var minimumWait = Task.Delay(GatheringMinimumDuration);
-            var inventoryTask = EnvironmentInfoService.GatherDriveInventoryAsync();
-            await Task.WhenAll(minimumWait, inventoryTask);
-            DriveInventory = inventoryTask.Result;
+            DriveInventory = await EnvironmentInfoService.GatherDriveInventoryAsync();
         }
         finally
         {
@@ -160,32 +151,28 @@ public partial class SymptomCardViewModel : ObservableObject
             Console ??= new TechConsoleViewModel();
             OnPropertyChanged(nameof(Console));
             Console.Clear();
-            _ = RevealTechConsoleAsync();
+            _ = RevealTechConsoleAsync(_runGeneration);
         }
 
         var generation = _runGeneration;
+        var cancellation = _runCancellation.Token;
         var issues = 0;
+        var notChecked = 0;
         foreach (var check in Checks)
         {
             check.Status = CheckStatus.Running;
-            await Task.Delay(550);
-            if (generation != _runGeneration) return; // the user left the card; the reset already cleared everything
-            await check.CompleteAsync();
-            if (generation != _runGeneration)
-            {
-                check.Reset(); // this result arrived after the reset and belongs to a run nobody is watching
-                return;
-            }
-            if (check.Status != CheckStatus.Pass) issues++;
+            await check.CompleteAsync(cancellation, () => generation == _runGeneration);
+            if (generation != _runGeneration) return; // the user left the card; the reset already cleared everything and a newer run may own this row
+            if (check.Status is CheckStatus.Warn or CheckStatus.Bad) issues++;
+            else if (check.Status == CheckStatus.NotChecked) notChecked++;
             Console?.AppendSystemLine(check.TechCommand ?? check.Label, check.TechDetail ?? check.ResultText);
         }
 
         HasRunOnce = true;
         IsRunning = false;
-        SummaryHasIssues = issues > 0;
-        SummaryText = issues == 0
-            ? "Everything checks out — no issues found here."
-            : $"Found {issues} thing{(issues > 1 ? "s" : "")} worth fixing above.";
+        var summary = ReportSummaryRules.CardVerdict(issues, notChecked);
+        SummaryHasIssues = summary.HasIssues;
+        SummaryText = summary.Text;
         ShowSummary = true;
 
         if (ShowReportAutomatically && ShowReportButton) await ViewReportAsync();
@@ -213,9 +200,9 @@ public partial class SymptomCardViewModel : ObservableObject
 
     /// <summary>Fire-and-forget from RunDiagnosticAsync - deliberately not awaited inline, so the
     /// checklist's own pacing/completion is never blocked by this purely cosmetic delay.</summary>
-    private async Task RevealTechConsoleAsync()
+    private async Task RevealTechConsoleAsync(int generation)
     {
         await Task.Delay(TechConsoleRevealDelay);
-        IsTechConsoleVisible = true;
+        if (generation == _runGeneration) IsTechConsoleVisible = true; // not if the card was reset in the meantime
     }
 }

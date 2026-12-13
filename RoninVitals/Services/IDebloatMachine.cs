@@ -7,7 +7,7 @@ public interface IDebloatMachine
 {
     int WindowsBuild { get; }
 
-    /// <summary>The signed-in person's name when the app runs under a different account, otherwise null.</summary>
+    /// <summary>Set only when the signed-in person's profile can't be found (so their settings and apps can't be changed safely); null otherwise.</summary>
     string? OtherSignedInUser { get; }
 
     object? ReadValue(RegistryRoot root, string keyPath, string valueName);

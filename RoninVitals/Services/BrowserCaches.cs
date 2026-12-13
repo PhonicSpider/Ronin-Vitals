@@ -8,9 +8,8 @@ internal sealed record BrowserCacheFolder(string Browser, string ProcessName, st
 /// <summary>Finds, measures and empties the cache folders of the common browsers. Only caches: never passwords, cookies, history or logins.</summary>
 internal static class BrowserCaches
 {
-    public static List<BrowserCacheFolder> Find()
+    public static List<BrowserCacheFolder> Find(string localAppData)
     {
-        var localAppData = Environment.GetFolderPath(Environment.SpecialFolder.LocalApplicationData);
         var caches = new List<BrowserCacheFolder>();
 
         // Chromium browsers keep one Cache folder per profile under "User Data".
@@ -56,21 +55,6 @@ internal static class BrowserCaches
         }
         catch (Exception exception) when (exception is UnauthorizedAccessException or IOException) { /* a partial total is fine */ }
         return totalBytes;
-    }
-
-    /// <summary>Deletes what is inside the folder, keeping the folder. Anything locked or protected is skipped.</summary>
-    public static void ClearContents(string folder)
-    {
-        foreach (var file in Directory.EnumerateFiles(folder))
-        {
-            try { File.Delete(file); }
-            catch (Exception exception) when (exception is IOException or UnauthorizedAccessException) { /* locked or protected */ }
-        }
-        foreach (var subfolder in SafeSubfolders(folder))
-        {
-            try { Directory.Delete(subfolder, recursive: true); }
-            catch (Exception exception) when (exception is IOException or UnauthorizedAccessException) { /* in use */ }
-        }
     }
 
     public static string FormatSize(long bytes) =>

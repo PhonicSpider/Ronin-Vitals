@@ -29,7 +29,7 @@ public static class HardwareDiagnosticsService
         }
         catch (Exception exception) when (exception is ManagementException or UnauthorizedAccessException)
         {
-            return new CheckResult(CheckStatus.Warn, "Couldn't read what this PC is made of.", techCommand, CheckText.DescribeException(exception));
+            return new CheckResult(CheckStatus.NotChecked, "Couldn't read what this PC is made of.", techCommand, CheckText.DescribeException(exception));
         }
     }
 
@@ -48,7 +48,7 @@ public static class HardwareDiagnosticsService
         }
         catch (Exception exception) when (exception is ManagementException or UnauthorizedAccessException)
         {
-            return new CheckResult(CheckStatus.Warn, "Couldn't read the memory sticks.", techCommand, CheckText.DescribeException(exception));
+            return new CheckResult(CheckStatus.NotChecked, "Couldn't read the memory sticks.", techCommand, CheckText.DescribeException(exception));
         }
     }
 
@@ -71,7 +71,7 @@ public static class HardwareDiagnosticsService
         }
         catch (Exception exception) when (exception is ManagementException or UnauthorizedAccessException)
         {
-            return new CheckResult(CheckStatus.Warn, "Couldn't read the list of devices.", techCommand, CheckText.DescribeException(exception));
+            return new CheckResult(CheckStatus.NotChecked, "Couldn't read the list of devices.", techCommand, CheckText.DescribeException(exception));
         }
     }
 
@@ -90,7 +90,7 @@ public static class HardwareDiagnosticsService
         }
         catch (Exception exception) when (exception is ManagementException or UnauthorizedAccessException)
         {
-            return new CheckResult(CheckStatus.Warn, "Couldn't read the battery's wear.", techCommand, CheckText.DescribeException(exception));
+            return new CheckResult(CheckStatus.NotChecked, "Couldn't read the battery's wear.", techCommand, CheckText.DescribeException(exception));
         }
     }
 

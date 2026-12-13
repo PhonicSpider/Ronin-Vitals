@@ -10,6 +10,7 @@
         <conv:InverseBoolConverter x:Key="InvBool"/>
 
         <Style x:Key="SectionTile" TargetType="Button">
+            <Setter Property="FocusVisualStyle" Value="{StaticResource Vitals.FocusVisual}"/>
             <Setter Property="Background" Value="{StaticResource Vitals.Surface.Brush}"/>
             <Setter Property="BorderBrush" Value="{StaticResource Vitals.Border.Brush}"/>
             <Setter Property="Cursor" Value="Hand"/>
@@ -121,32 +122,6 @@
         </UniformGrid>
 
         <Button Style="{StaticResource SectionTile}" Margin="0,12,0,0" HorizontalContentAlignment="Stretch"
-                Command="{Binding OpenDriversCommand}">
-            <Grid>
-                <Grid.ColumnDefinitions>
-                    <ColumnDefinition Width="Auto"/>
-                    <ColumnDefinition Width="*"/>
-                </Grid.ColumnDefinitions>
-                <Border Style="{StaticResource IconWrap}" Width="34" Height="34" Background="{StaticResource Vitals.BlueDim.Brush}" Margin="0,0,14,0">
-                    <Viewbox Width="17" Height="17">
-                        <Canvas Width="24" Height="24">
-                            <Ellipse Canvas.Left="4" Canvas.Top="4" Width="16" Height="16"
-                                     Stroke="{StaticResource Vitals.Blue.Brush}" StrokeThickness="2"/>
-                            <Path Data="M12,8 L12,12 L15,14" Stroke="{StaticResource Vitals.Blue.Brush}" StrokeThickness="2"
-                                  StrokeStartLineCap="Round" StrokeLineJoin="Round"/>
-                        </Canvas>
-                    </Viewbox>
-                </Border>
-                <StackPanel Grid.Column="1" VerticalAlignment="Center">
-                    <TextBlock Text="Check for driver updates" FontFamily="{StaticResource Vitals.Font.Display}"
-                               FontSize="13.5" FontWeight="SemiBold" Foreground="{StaticResource Vitals.Text.Brush}"/>
-                    <TextBlock Text="Scan every driver on your system and update what's safe to update"
-                               Style="{StaticResource Vitals.Text.Body}" FontSize="11.5" Margin="0,2,0,0"/>
-                </StackPanel>
-            </Grid>
-        </Button>
-
-        <Button Style="{StaticResource SectionTile}" Margin="0,12,0,0" HorizontalContentAlignment="Stretch"
                 Command="{Binding CreateRestorePointCommand}" IsEnabled="{Binding RestorePointInProgress, Converter={StaticResource InvBool}}">
             <Grid>
                 <Grid.ColumnDefinitions>
@@ -176,11 +151,14 @@
                             </Style>
                         </TextBlock.Style>
                     </TextBlock>
-                    <TextBlock Text="Makes a System Restore point you can roll back to - Windows will ask for admin approval"
+                    <TextBlock Text="Makes a System Restore point you can roll back to"
                                Style="{StaticResource Vitals.Text.Body}" FontSize="11.5" Margin="0,2,0,0"
                                Visibility="{Binding HasRestorePointMessage, Converter={StaticResource InvBoolToVis}}"/>
                     <TextBlock Text="{Binding RestorePointMessage}" Style="{StaticResource Vitals.Text.Body}" FontSize="11.5" Margin="0,2,0,0"
                                TextWrapping="Wrap" Visibility="{Binding HasRestorePointMessage, Converter={StaticResource BoolToVis}}"/>
+                    <TextBlock Text="{Binding EarlierRestorePointNotice}" Style="{StaticResource Vitals.Text.Body}" FontSize="11.5" Margin="0,4,0,0"
+                               Foreground="{StaticResource Vitals.YellowLight.Brush}" TextWrapping="Wrap"
+                               Visibility="{Binding HasEarlierRestorePointNotice, Converter={StaticResource BoolToVis}}"/>
                 </StackPanel>
             </Grid>
         </Button>

@@ -22,7 +22,7 @@ public static class DriveDiagnosticsService
             DriveHealthLevel.Healthy => new CheckResult(CheckStatus.Pass, HealthyDriveMessage(health.TotalDisks, partitionCount)),
             DriveHealthLevel.Warning => new CheckResult(CheckStatus.Warn, $"{string.Join(", ", health.ConcerningDisks)} showing early warning signs."),
             DriveHealthLevel.Unhealthy => new CheckResult(CheckStatus.Bad, $"{string.Join(", ", health.ConcerningDisks)} reporting a failure warning - back up now."),
-            _ => new CheckResult(CheckStatus.Warn, "Couldn't read drive health status on this system."),
+            _ => new CheckResult(CheckStatus.NotChecked, "Couldn't read drive health status on this system."),
         };
         return result with { TechCommand = techCommand, TechDetail = detail, Tables = DriveRules.BuildHealthTables(health.Disks ?? []) };
     }
@@ -49,11 +49,11 @@ public static class DriveDiagnosticsService
             "ConvertTo-Json -InputObject $disks -Compress";
 
         if (!ElevationService.IsElevated)
-            return new ReliabilityReading(null, new CheckResult(CheckStatus.Warn, "Reading drive wear and temperature needs administrator rights.", ReliabilityCommand, "The app isn't running as administrator."));
+            return new ReliabilityReading(null, new CheckResult(CheckStatus.NotChecked, "Reading drive wear and temperature needs administrator rights.", ReliabilityCommand, "The app isn't running as administrator."));
 
         var run = PowerShellRunner.Run(script, ReliabilityTimeout);
         if (!run.Succeeded)
-            return new ReliabilityReading(null, new CheckResult(CheckStatus.Warn, "Couldn't read wear and temperature from your drives.", ReliabilityCommand, run.TimedOut ? "Timed out." : run.Error));
+            return new ReliabilityReading(null, new CheckResult(CheckStatus.NotChecked, "Couldn't read wear and temperature from your drives.", ReliabilityCommand, run.TimedOut ? "Timed out." : run.Error));
 
         try
         {
@@ -61,7 +61,7 @@ public static class DriveDiagnosticsService
         }
         catch (JsonException exception)
         {
-            return new ReliabilityReading(null, new CheckResult(CheckStatus.Warn, "Couldn't understand what the drives reported.", ReliabilityCommand, CheckText.DescribeException(exception)));
+            return new ReliabilityReading(null, new CheckResult(CheckStatus.NotChecked, "Couldn't understand what the drives reported.", ReliabilityCommand, CheckText.DescribeException(exception)));
         }
     }
 

@@ -45,6 +45,53 @@ public class ActionLogEntryTests
         Assert.True(entry.CanUndo);
     }
 
+    // ── Window expiry ────────────────────────────────────────────────────────
+
+    [Fact]
+    public async Task HideUndoWhenWindowEnds_RaisesCanUndoChangedOnceTheWindowIsOver()
+    {
+        var entry = MakeEntry(undoAction: () => Task.FromResult(true), undoWindow: TimeSpan.FromMilliseconds(150));
+        var windowEnded = new TaskCompletionSource();
+        entry.PropertyChanged += (_, args) =>
+        {
+            if (args.PropertyName == nameof(ActionLogEntry.CanUndo)) windowEnded.TrySetResult();
+        };
+
+        Assert.True(entry.CanUndo);
+        entry.HideUndoWhenWindowEnds();
+
+        await windowEnded.Task.WaitAsync(TimeSpan.FromSeconds(10));
+
+        // The timer can fire a few milliseconds before the wall clock has moved past the window.
+        Assert.True(SpinWait.SpinUntil(() => !entry.CanUndo, TimeSpan.FromSeconds(2)));
+    }
+
+    [Fact]
+    public void HideUndoWhenWindowEnds_RaisesAtOnceWhenTheWindowIsAlreadyOver()
+    {
+        var entry = MakeEntry(
+            undoAction: () => Task.FromResult(true),
+            timestamp: DateTime.Now - TimeSpan.FromMinutes(20));
+        var raised = false;
+        entry.PropertyChanged += (_, args) => raised |= args.PropertyName == nameof(ActionLogEntry.CanUndo);
+
+        entry.HideUndoWhenWindowEnds();
+
+        Assert.True(raised);
+    }
+
+    [Fact]
+    public void HideUndoWhenWindowEnds_DoesNothingForAnEntryThatCannotBeUndone()
+    {
+        var entry = MakeEntry(undoAction: null);
+        var raised = false;
+        entry.PropertyChanged += (_, _) => raised = true;
+
+        entry.HideUndoWhenWindowEnds();
+
+        Assert.False(raised);
+    }
+
     // ── UndoAsync ────────────────────────────────────────────────────────────
 
     [Fact]
@@ -94,5 +141,23 @@ public class ActionLogEntryTests
         Assert.False(result);
         Assert.False(entry.UndoFailed);
         Assert.False(entry.IsUndone);
+    }
+
+    // ── TimestampText ────────────────────────────────────────────────────────
+
+    [Fact]
+    public void TimestampText_IsJustTheTimeForToday()
+    {
+        var entry = MakeEntry(timestamp: DateTime.Now);
+
+        Assert.Equal(DateTime.Now.ToString("h:mm tt"), entry.TimestampText);
+    }
+
+    [Fact]
+    public void TimestampText_IncludesTheDateForAnEarlierDay()
+    {
+        var earlier = DateTime.Now.Date.AddDays(-3).AddHours(15).AddMinutes(41);
+
+        Assert.Equal(earlier.ToString("MMM d, h:mm tt"), MakeEntry(timestamp: earlier).TimestampText);
     }
 }

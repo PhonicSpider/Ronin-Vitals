@@ -47,4 +47,49 @@ public sealed class ActionLogPanelTests : IDisposable
 
         Assert.True(_shell.IsLogVisible);
     }
+
+    [Fact]
+    public void EntriesFromEarlierSessionsStartTuckedAwayBehindAShowBar()
+    {
+        Log("From last week");
+        var shell = new ShellViewModel(discovered: []);
+
+        Assert.True(shell.HasLogEntries);
+        Assert.False(shell.IsLogVisible);
+        Assert.True(shell.IsLogShowBarVisible);
+    }
+
+    [Fact]
+    public void ShowingTheLogHidesTheShowBarAndHidingBringsItBack()
+    {
+        Log("From last week");
+        var shell = new ShellViewModel(discovered: []);
+
+        shell.ShowLogCommand.Execute(null);
+        Assert.True(shell.IsLogVisible);
+        Assert.False(shell.IsLogShowBarVisible);
+
+        shell.HideLogCommand.Execute(null);
+        Assert.False(shell.IsLogVisible);
+        Assert.True(shell.IsLogShowBarVisible);
+    }
+
+    [Fact]
+    public void WithNoEntriesAtAllThereIsNoShowBar()
+    {
+        Assert.False(_shell.IsLogShowBarVisible);
+        Assert.False(_shell.IsLogVisible);
+    }
+
+    [Fact]
+    public void ANewEntryBringsTheLogUpAndTheShowBarGoesAway()
+    {
+        Log("From last week");
+        var shell = new ShellViewModel(discovered: []);
+
+        Log("Just now");
+
+        Assert.True(shell.IsLogVisible);
+        Assert.False(shell.IsLogShowBarVisible);
+    }
 }

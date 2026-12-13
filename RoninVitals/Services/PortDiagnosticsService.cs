@@ -31,7 +31,7 @@ public static class PortDiagnosticsService
         if (!query.Succeeded)
         {
             var reason = query.TimedOut ? "Timed out reading the open ports." : FirstLine(query.Error);
-            return new CheckResult(CheckStatus.Warn, "Couldn't read the list of open ports from Windows.", TechCommand, reason);
+            return new CheckResult(CheckStatus.NotChecked, "Couldn't read the list of open ports from Windows.", TechCommand, reason);
         }
 
         try
@@ -50,7 +50,7 @@ public static class PortDiagnosticsService
         }
         catch (Exception exception) when (exception is JsonException or ManagementException or UnauthorizedAccessException)
         {
-            return new CheckResult(CheckStatus.Warn, "Couldn't finish checking the open ports.", TechCommand, DescribeException(exception));
+            return new CheckResult(CheckStatus.NotChecked, "Couldn't finish checking the open ports.", TechCommand, DescribeException(exception));
         }
     }
 

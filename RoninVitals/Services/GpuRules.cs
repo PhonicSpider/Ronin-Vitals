@@ -54,7 +54,7 @@ public static class GpuRules
     public static CheckResult Judge(IReadOnlyList<GpuReading> gpus)
     {
         var judged = gpus.Select(JudgeOne).ToList();
-        var worst = judged.OrderByDescending(result => result.Status).First();
+        var worst = judged.OrderByDescending(result => CheckStatusSeverity.Of(result.Status)).First();
         if (worst.Status != CheckStatus.Pass || judged.Count == 1) return worst;
 
         return new CheckResult(CheckStatus.Pass, string.Join(" ", judged.Select(result => result.ResultText)));
@@ -64,7 +64,7 @@ public static class GpuRules
     {
         var name = gpu.Name;
         if (gpu.TemperatureCelsius is not { } temperature)
-            return new CheckResult(CheckStatus.Pass, $"{name} doesn't report a temperature to Windows.");
+            return new CheckResult(CheckStatus.NotChecked, $"{name} doesn't report a temperature to Windows.");
 
         var load = gpu.LoadPercent;
         var isResting = load is < RestingLoadPercent;

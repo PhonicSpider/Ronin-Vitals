@@ -52,11 +52,11 @@ public static class BootDiagnosticsService
         }
         catch (UnauthorizedAccessException exception)
         {
-            return new CheckResult(CheckStatus.Warn, "Reading Windows' start-up timing log needs administrator rights.", techCommand, CheckText.DescribeException(exception));
+            return new CheckResult(CheckStatus.NotChecked, "Reading Windows' start-up timing log needs administrator rights.", techCommand, CheckText.DescribeException(exception));
         }
         catch (EventLogException exception)
         {
-            return new CheckResult(CheckStatus.Warn, "Couldn't read Windows' start-up timing log.", techCommand, CheckText.DescribeException(exception));
+            return new CheckResult(CheckStatus.NotChecked, "Couldn't read Windows' start-up timing log.", techCommand, CheckText.DescribeException(exception));
         }
     }
 
@@ -100,7 +100,7 @@ public static class BootDiagnosticsService
         }
         catch (Exception exception) when (exception is EventLogException or UnauthorizedAccessException)
         {
-            return new CheckResult(CheckStatus.Warn, "Couldn't read the shutdown history.", techCommand, CheckText.DescribeException(exception));
+            return new CheckResult(CheckStatus.NotChecked, "Couldn't read the shutdown history.", techCommand, CheckText.DescribeException(exception));
         }
     }
 
@@ -115,7 +115,7 @@ public static class BootDiagnosticsService
         }
         catch (Exception exception) when (exception is EventLogException or UnauthorizedAccessException)
         {
-            return new CheckResult(CheckStatus.Warn, "Couldn't read how often Windows has started.", techCommand, CheckText.DescribeException(exception));
+            return new CheckResult(CheckStatus.NotChecked, "Couldn't read how often Windows has started.", techCommand, CheckText.DescribeException(exception));
         }
     }
 
@@ -132,7 +132,7 @@ public static class BootDiagnosticsService
         }
         catch (Exception exception) when (exception is EventLogException or UnauthorizedAccessException)
         {
-            return new CheckResult(CheckStatus.Warn, "Couldn't read the list of services that failed.", techCommand, CheckText.DescribeException(exception));
+            return new CheckResult(CheckStatus.NotChecked, "Couldn't read the list of services that failed.", techCommand, CheckText.DescribeException(exception));
         }
     }
 
@@ -152,7 +152,7 @@ public static class BootDiagnosticsService
         }
         catch (Exception exception) when (exception is IOException or UnauthorizedAccessException or System.Security.SecurityException)
         {
-            return new CheckResult(CheckStatus.Warn, "Couldn't read how this PC is set to start.", techCommand, CheckText.DescribeException(exception));
+            return new CheckResult(CheckStatus.NotChecked, "Couldn't read how this PC is set to start.", techCommand, CheckText.DescribeException(exception));
         }
     }
 
@@ -193,6 +193,8 @@ public static class BootDiagnosticsService
             if (!File.Exists(logPath))
                 return StartConfigurationRules.JudgeStartupRepair(null) with { TechCommand = techCommand, TechDetail = $"{logPath} does not exist." };
 
+            if (OutputLanguage.NotReadableHere(techCommand) is { } notReadable) return notReadable;
+
             var log = StartConfigurationRules.ParseStartupRepairLog(File.ReadAllText(logPath), File.GetLastWriteTime(logPath));
             return StartConfigurationRules.JudgeStartupRepair(log) with
             {
@@ -203,7 +205,7 @@ public static class BootDiagnosticsService
         }
         catch (Exception exception) when (exception is IOException or UnauthorizedAccessException)
         {
-            return new CheckResult(CheckStatus.Warn, "Couldn't read Windows' Startup Repair log.", techCommand, CheckText.DescribeException(exception));
+            return new CheckResult(CheckStatus.NotChecked, "Couldn't read Windows' Startup Repair log.", techCommand, CheckText.DescribeException(exception));
         }
     }
 
@@ -217,7 +219,7 @@ public static class BootDiagnosticsService
         }
         catch (Exception exception) when (exception is IOException or UnauthorizedAccessException)
         {
-            return new CheckResult(CheckStatus.Warn, "Couldn't read Windows' recovery settings.", techCommand, CheckText.DescribeException(exception));
+            return new CheckResult(CheckStatus.NotChecked, "Couldn't read Windows' recovery settings.", techCommand, CheckText.DescribeException(exception));
         }
     }
 
@@ -225,8 +227,10 @@ public static class BootDiagnosticsService
     public static CheckResult CheckDiskFlags()
     {
         const string techCommand = "fsutil dirty query C:";
+        if (OutputLanguage.NotReadableHere(techCommand) is { } notReadable) return notReadable;
+
         if (!ElevationService.IsElevated)
-            return new CheckResult(CheckStatus.Warn, "Reading the disk-check flag needs administrator rights.", techCommand, "The app isn't running as administrator.");
+            return new CheckResult(CheckStatus.NotChecked, "Reading the disk-check flag needs administrator rights.", techCommand, "The app isn't running as administrator.");
 
         var drives = DriveInfo.GetDrives()
             .Where(drive => drive.DriveType == DriveType.Fixed && drive.IsReady)

@@ -1,13 +1,19 @@
+using System.Diagnostics;
 using System.IO;
 using System.Reflection;
 using System.Runtime.Loader;
+using RoninVitals.Services;
 
 namespace RoninVitals.Modules;
 
 /// <summary>The modules that loaded, and a plain-language line for each one that did not.</summary>
 public sealed record ModuleLoadResult(IReadOnlyList<IFeatureModule> Modules, IReadOnlyList<string> Problems);
 
-/// <summary>Finds the optional module file next to the app and creates its modules. Nothing here throws out to the caller.</summary>
+/// <summary>
+/// Finds the optional module file next to the app and creates its modules. In a published release the module, and anything it needs from
+/// that folder, must be signed by the app's own publisher, because the app runs as administrator and the folder is often one the user can write to.
+/// Nothing here throws out to the caller.
+/// </summary>
 public static class ModuleLoader
 {
     public const string ModuleFileName = "RoninVitals.Pro.dll";
@@ -15,9 +21,12 @@ public static class ModuleLoader
     private static readonly object ResolveLock = new();
     private static readonly HashSet<string> ResolveFolders = new(StringComparer.OrdinalIgnoreCase);
     private static bool _resolverRegistered;
+    private static Func<string, bool> _isTrusted = ModuleTrust.IsTrusted;
 
     /// <summary>Loads every module found in the module file inside <paramref name="folder"/>. An absent file is not a problem.</summary>
-    public static ModuleLoadResult LoadFromFolder(string folder)
+    public static ModuleLoadResult LoadFromFolder(string folder) => LoadFromFolder(folder, ModuleTrust.IsTrusted);
+
+    internal static ModuleLoadResult LoadFromFolder(string folder, Func<string, bool> isTrusted)
     {
         try
         {
@@ -27,8 +36,16 @@ public static class ModuleLoader
                 return Empty();
             }
 
+            // Held from the check until the file is loaded, so it can't be swapped in between.
+            using var held = FileGuard.TryHold(path);
+            if (held is null || !isTrusted(path))
+            {
+                return new ModuleLoadResult([], ["The optional module file couldn't be confirmed as signed by the same publisher as this app, so it was not loaded."]);
+            }
+
+            _isTrusted = isTrusted;
             AddResolveFolder(Path.GetDirectoryName(Path.GetFullPath(path))!);
-            var assembly = Assembly.LoadFrom(path);
+            var assembly = AssemblyLoadContext.Default.LoadFromAssemblyPath(Path.GetFullPath(path)); // not Assembly.LoadFrom, which also loads unchecked neighbours
             var factories = assembly.GetExportedTypes()
                 .Where(type => type is { IsClass: true, IsAbstract: false }
                                && typeof(IFeatureModule).IsAssignableFrom(type)
@@ -136,7 +153,7 @@ public static class ModuleLoader
         }
     }
 
-    /// <summary>Lets the module file's own dependencies load from the folder it sits in (managed dlls only).</summary>
+    /// <summary>Lets the module file's own dependencies load from the folder it sits in (managed dlls only, and only ones the trust rule accepts).</summary>
     private static Assembly? ResolveFromModuleFolder(AssemblyLoadContext context, AssemblyName name)
     {
         string[] folders;
@@ -145,21 +162,36 @@ public static class ModuleLoader
             folders = ResolveFolders.ToArray();
         }
 
+        return ResolveFrom(folders, context, name, _isTrusted);
+    }
+
+    internal static Assembly? ResolveFrom(IEnumerable<string> folders, AssemblyLoadContext context, AssemblyName name, Func<string, bool> isTrusted)
+    {
         foreach (var folder in folders)
         {
             var candidate = Path.Combine(folder, name.Name + ".dll");
-            if (File.Exists(candidate))
+            if (!File.Exists(candidate))
             {
-                try
-                {
-                    return context.LoadFromAssemblyPath(candidate);
-                }
-                catch (Exception)
-                {
-                    // Not a loadable managed assembly; let the next folder or the default failure handle it.
-                }
+                continue;
+            }
+
+            using var held = FileGuard.TryHold(candidate);
+            if (held is null || !isTrusted(candidate))
+            {
+                Trace.TraceWarning($"{name.Name}.dll beside the app was not loaded because it isn't signed by the same publisher as the app.");
+                continue;
+            }
+
+            try
+            {
+                return context.LoadFromAssemblyPath(candidate);
+            }
+            catch (Exception)
+            {
+                // Not a loadable managed assembly; let the next folder or the default failure handle it.
             }
         }
+
         return null;
     }
 }

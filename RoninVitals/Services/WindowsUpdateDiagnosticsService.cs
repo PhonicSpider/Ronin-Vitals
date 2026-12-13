@@ -25,7 +25,7 @@ public static class WindowsUpdateDiagnosticsService
         }
         catch (Exception exception) when (exception is InvalidOperationException or System.ComponentModel.Win32Exception)
         {
-            return new CheckResult(CheckStatus.Warn, "Couldn't read the Windows Update services.", techCommand, CheckText.DescribeException(exception));
+            return new CheckResult(CheckStatus.NotChecked, "Couldn't read the Windows Update services.", techCommand, CheckText.DescribeException(exception));
         }
     }
 
@@ -72,7 +72,7 @@ public static class WindowsUpdateDiagnosticsService
         if (!run.Succeeded)
         {
             var why = run.TimedOut ? "the search took too long" : "Windows Update couldn't be reached";
-            return new CheckResult(CheckStatus.Warn, $"Couldn't check for waiting updates ({why}). Check your internet connection and try again.", techCommand, run.Error);
+            return new CheckResult(CheckStatus.NotChecked, $"Couldn't check for waiting updates ({why}). Check your internet connection and try again.", techCommand, run.Error);
         }
 
         var titles = run.Output.Split('\n', StringSplitOptions.RemoveEmptyEntries | StringSplitOptions.TrimEntries);
@@ -103,11 +103,11 @@ public static class WindowsUpdateDiagnosticsService
         }
         catch (EventLogNotFoundException)
         {
-            return new CheckResult(CheckStatus.Pass, "Windows hasn't recorded any update history on this PC.", techCommand, $"Log '{log}' not found.");
+            return new CheckResult(CheckStatus.NotChecked, "Windows hasn't recorded any update history on this PC, so there was nothing to check.", techCommand, $"Log '{log}' not found.");
         }
         catch (Exception exception) when (exception is EventLogException or UnauthorizedAccessException)
         {
-            return new CheckResult(CheckStatus.Warn, "Couldn't read the Windows Update history.", techCommand, CheckText.DescribeException(exception));
+            return new CheckResult(CheckStatus.NotChecked, "Couldn't read the Windows Update history.", techCommand, CheckText.DescribeException(exception));
         }
     }
 
@@ -149,7 +149,7 @@ public static class WindowsUpdateDiagnosticsService
         }
         catch (Exception exception) when (exception is System.Security.SecurityException or UnauthorizedAccessException or IOException)
         {
-            return new CheckResult(CheckStatus.Warn, "Couldn't read the Windows Update settings.", techCommand, CheckText.DescribeException(exception));
+            return new CheckResult(CheckStatus.NotChecked, "Couldn't read the Windows Update settings.", techCommand, CheckText.DescribeException(exception));
         }
     }
 
@@ -178,7 +178,7 @@ public static class WindowsUpdateDiagnosticsService
         }
         catch (Exception exception)
         {
-            return new CheckResult(CheckStatus.Warn, "Couldn't test whether Microsoft's update servers answer.", techCommand, CheckText.DescribeException(exception));
+            return new CheckResult(CheckStatus.NotChecked, "Couldn't test whether Microsoft's update servers answer.", techCommand, CheckText.DescribeException(exception));
         }
     }
 
@@ -194,7 +194,7 @@ public static class WindowsUpdateDiagnosticsService
         var run = PowerShellRunner.Run(script, TimeSpan.FromSeconds(30));
         var lines = run.Output.Split('\n', StringSplitOptions.RemoveEmptyEntries | StringSplitOptions.TrimEntries);
         if (!run.Succeeded || lines.Length < 2)
-            return new CheckResult(CheckStatus.Warn, "Couldn't read when Windows last checked for and installed updates.", techCommand, run.Error);
+            return new CheckResult(CheckStatus.NotChecked, "Couldn't read when Windows last checked for and installed updates.", techCommand, run.Error);
 
         var recency = new UpdateRecency(UpdateRecencyRules.ParseUtcDate(lines[0])?.ToLocalTime(), UpdateRecencyRules.ParseUtcDate(lines[1])?.ToLocalTime());
         var now = DateTime.Now;
@@ -209,7 +209,7 @@ public static class WindowsUpdateDiagnosticsService
         {
             using var key = NativeRegistry.LocalMachine.OpenSubKey(WindowsVersionKey);
             if (key is null || !int.TryParse(key.GetValue("CurrentBuildNumber") as string, out var build))
-                return new CheckResult(CheckStatus.Warn, "Couldn't read which version of Windows this is.", techCommand, "The build number isn't in the registry.");
+                return new CheckResult(CheckStatus.NotChecked, "Couldn't read which version of Windows this is.", techCommand, "The build number isn't in the registry.");
 
             var version = new WindowsVersion(build, key.GetValue("DisplayVersion") as string ?? string.Empty, key.GetValue("EditionID") as string ?? string.Empty, key.GetValue("UBR") is int patch ? patch : 0);
             var today = DateTime.Today;
@@ -217,7 +217,7 @@ public static class WindowsUpdateDiagnosticsService
         }
         catch (Exception exception) when (exception is System.Security.SecurityException or UnauthorizedAccessException or IOException)
         {
-            return new CheckResult(CheckStatus.Warn, "Couldn't read which version of Windows this is.", techCommand, CheckText.DescribeException(exception));
+            return new CheckResult(CheckStatus.NotChecked, "Couldn't read which version of Windows this is.", techCommand, CheckText.DescribeException(exception));
         }
     }
 
@@ -241,7 +241,7 @@ public static class WindowsUpdateDiagnosticsService
         }
         catch (Exception exception) when (exception is IOException or UnauthorizedAccessException)
         {
-            return new CheckResult(CheckStatus.Warn, "Couldn't read free space on the Windows drive.", techCommand, CheckText.DescribeException(exception));
+            return new CheckResult(CheckStatus.NotChecked, "Couldn't read free space on the Windows drive.", techCommand, CheckText.DescribeException(exception));
         }
     }
 }

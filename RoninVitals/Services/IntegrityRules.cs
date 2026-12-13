@@ -26,14 +26,14 @@ public static partial class IntegrityRules
         if (output.Contains("repair pending", StringComparison.OrdinalIgnoreCase))
             return new CheckResult(CheckStatus.Warn, "A system repair is waiting for a restart. Restart Windows, then run this check again.");
 
-        return new CheckResult(CheckStatus.Warn, "The system file scan finished but Windows didn't give a clear answer.");
+        return new CheckResult(CheckStatus.NotChecked, "The system file scan finished but Windows didn't give a clear answer.");
     }
 
     /// <summary>DISM's quick component-store check (reads flags Windows already keeps; it does not scan every file).</summary>
     public static CheckResult InterpretDismCheckHealth(string output, int exitCode)
     {
         if (exitCode == 740 || output.Contains("Elevated permissions are required", StringComparison.OrdinalIgnoreCase))
-            return new CheckResult(CheckStatus.Warn, "Checking Windows' component store needs administrator rights.");
+            return new CheckResult(CheckStatus.NotChecked, "Checking Windows' component store needs administrator rights.");
 
         if (output.Contains("No component store corruption detected", StringComparison.OrdinalIgnoreCase))
             return new CheckResult(CheckStatus.Pass, "Windows' component store, where it keeps its own repair files, has no damage recorded.");
@@ -44,7 +44,7 @@ public static partial class IntegrityRules
         if (output.Contains("not repairable", StringComparison.OrdinalIgnoreCase))
             return new CheckResult(CheckStatus.Bad, "Windows' component store is damaged and can't repair itself. A repair install of Windows is likely needed.");
 
-        return new CheckResult(CheckStatus.Warn, "Windows didn't give a clear answer about its component store.");
+        return new CheckResult(CheckStatus.NotChecked, "Windows didn't give a clear answer about its component store.");
     }
 
     /// <summary>When Windows can't load a profile it signs you in to a temporary one in a folder called TEMP, which discards changes at sign-out.</summary>
@@ -52,13 +52,6 @@ public static partial class IntegrityRules
     {
         var folderName = Path.GetFileName(profilePath.TrimEnd('\\', '/'));
         return folderName.Equals("TEMP", StringComparison.OrdinalIgnoreCase) || TempWithSuffixPattern().IsMatch(folderName);
-    }
-
-    /// <summary>The profile folder with the account's own folder name hidden, so a shared report doesn't carry it.</summary>
-    public static string HideAccountName(string profilePath)
-    {
-        var parent = Path.GetDirectoryName(profilePath.TrimEnd('\\', '/'));
-        return string.IsNullOrEmpty(parent) ? "[your account folder]" : Path.Combine(parent, "[your account name]");
     }
 
     /// <summary>A profile registry key ending in ".bak" is what Windows leaves behind when a profile fails to load.</summary>

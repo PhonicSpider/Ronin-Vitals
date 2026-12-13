@@ -62,8 +62,8 @@ public class ProcessTablesTests
     }
 
     [Fact]
-    public void JudgeHandles_NothingReadableIsAWarning() =>
-        Assert.Equal(CheckStatus.Warn, ProcessRules.JudgeHandles([]).Status);
+    public void JudgeHandles_NothingReadableIsNotChecked() =>
+        Assert.Equal(CheckStatus.NotChecked, ProcessRules.JudgeHandles([]).Status);
 
     [Fact]
     public void BuildHandleTables_ListsTheBusiestProcessesFirstAndMarksALeak()

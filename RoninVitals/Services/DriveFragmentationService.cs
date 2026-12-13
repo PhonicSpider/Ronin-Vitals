@@ -40,8 +40,8 @@ public static partial class DriveFragmentationService
 
         return launch.Outcome switch
         {
-            ElevatedLaunchOutcome.Declined => new CheckResult(CheckStatus.Warn, $"You declined the administrator prompt, so fragmentation couldn't be checked on drive {driveLetter}."),
-            ElevatedLaunchOutcome.Failed => new CheckResult(CheckStatus.Warn, $"Couldn't check fragmentation: {launch.ErrorMessage}"),
+            ElevatedLaunchOutcome.Declined => new CheckResult(CheckStatus.NotChecked, $"You declined the administrator prompt, so fragmentation couldn't be checked on drive {driveLetter}."),
+            ElevatedLaunchOutcome.Failed => new CheckResult(CheckStatus.NotChecked, $"Couldn't check fragmentation: {launch.ErrorMessage}"),
             _ => MapExitCode(launch.ExitCode, driveLetter),
         };
     }
@@ -50,7 +50,7 @@ public static partial class DriveFragmentationService
     {
         ExitNotFragmented => new CheckResult(CheckStatus.Pass, $"Drive {driveLetter} isn't significantly fragmented."),
         ExitFragmented => new CheckResult(CheckStatus.Warn, $"Drive {driveLetter} is fragmented enough that defragmenting could help performance."),
-        _ => new CheckResult(CheckStatus.Warn, $"Couldn't determine fragmentation on drive {driveLetter}."),
+        _ => new CheckResult(CheckStatus.NotChecked, $"Couldn't determine fragmentation on drive {driveLetter}."),
     };
 
     /// <summary>Analyzes one drive ("C:") and returns an exit code (see MapExitCode). Also run by the elevated helper from App.xaml.cs.</summary>

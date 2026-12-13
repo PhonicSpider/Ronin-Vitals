@@ -133,7 +133,7 @@ public class GpuRulesTests
 
     [Fact]
     public void Judge_ACardThatReportsNoTemperatureIsNotBlamed() =>
-        Assert.Equal(CheckStatus.Pass, GpuRules.Judge([Reading(temperature: null, fan: null, load: 3)]).Status);
+        Assert.Equal(CheckStatus.NotChecked, GpuRules.Judge([Reading(temperature: null, fan: null, load: 3)]).Status);
 
     // ── Report table ────────────────────────────────────────────────────────
 

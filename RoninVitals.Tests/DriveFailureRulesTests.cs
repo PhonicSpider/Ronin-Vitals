@@ -195,11 +195,11 @@ public class DriveFailureRulesTests
         Assert.Equal(expected, SmartRules.ToDevicePath(instanceName));
 
     [Fact]
-    public void Judge_NoDrivesAnsweringIsAnExplainedPassNotAWarning()
+    public void Judge_NoDrivesAnswering_IsExplainedAsNotChecked()
     {
         var result = SmartRules.Judge([]);
 
-        Assert.Equal(CheckStatus.Pass, result.Status);
+        Assert.Equal(CheckStatus.NotChecked, result.Status);
         Assert.Contains("NVMe", result.ResultText);
     }
 

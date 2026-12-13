@@ -127,6 +127,23 @@ public sealed class AppUpdateServiceTests : IDisposable
     }
 
     [Fact]
+    public async Task CheckAsync_WhenUpToDateItKeepsTheRunningVersionsNotes()
+    {
+        var service = ServiceAnswering(_ => Text(LatestJson), new Version(0, 4, 0));
+
+        Assert.Equal("Notes", (await service.CheckAsync(CancellationToken.None)).RunningVersionNotes);
+    }
+
+    [Fact]
+    public async Task CheckAsync_WhenANewerReleaseExistsTheNotesAreNotTheRunningVersions()
+    {
+        var latestJson = LatestJson.Replace("sha256:AAAA", "sha256:" + Hash);
+        var service = ServiceAnswering(request => request.RequestUri!.AbsolutePath.EndsWith("latest") ? Text(latestJson) : Text(Hash + "  RoninVitals-0.4.0-win-x64.zip"));
+
+        Assert.Null((await service.CheckAsync(CancellationToken.None)).RunningVersionNotes);
+    }
+
+    [Fact]
     public async Task CheckAsync_NoReleasePublishedYetIsNotAProblem()
     {
         var result = await ServiceAnswering(_ => Text("{}", HttpStatusCode.NotFound)).CheckAsync(CancellationToken.None);
@@ -226,6 +243,105 @@ public sealed class AppUpdateServiceTests : IDisposable
         var failure = await Assert.ThrowsAsync<UpdateException>(() => service.DownloadAsync(update, new Progress<double>(reported.Add), CancellationToken.None));
 
         Assert.Contains("checksum", failure.Message);
+    }
+
+    // A stand-in for the signature check: a file's text says who signed it, "unsigned" meaning nobody Windows trusts.
+    private static FileSignature SignatureNamedInside(string path)
+    {
+        var text = File.ReadAllText(path);
+        return text.StartsWith("signed-by-", StringComparison.Ordinal) ? new FileSignature(true, text) : FileSignature.Untrusted;
+    }
+
+    private static AppUpdateService ServiceReadingFakeSignatures() =>
+        new(new HttpClient(new StubHandler(_ => throw new InvalidOperationException("no request should be made"))), new Version(0, 3, 0), "win-x64", SignatureNamedInside);
+
+    private (string Current, string Replacement) InstalledAndDownloaded(string installedText, string downloadedText)
+    {
+        var current = Path.Combine(_folder, "RoninVitals.exe");
+        var replacement = Path.Combine(_folder, "RoninVitals.new.exe");
+        File.WriteAllText(current, installedText);
+        File.WriteAllText(replacement, downloadedText);
+        return (current, replacement);
+    }
+
+    [Fact]
+    public void ReplaceAndVerifyExecutable_KeepsTheNewFileWhenTheSamePublisherSignedIt()
+    {
+        var (current, replacement) = InstalledAndDownloaded("signed-by-acme", "signed-by-acme");
+
+        using var installed = ServiceReadingFakeSignatures().ReplaceAndVerifyExecutable(current, replacement);
+
+        Assert.Equal("signed-by-acme", File.ReadAllText(current));
+        Assert.True(File.Exists(installed.BackupPath));
+    }
+
+    [Fact]
+    public void ReplaceAndVerifyExecutable_HoldsTheNewFileUntilTheCallerLetsGo()
+    {
+        var (current, replacement) = InstalledAndDownloaded("signed-by-acme", "signed-by-acme");
+        var installed = ServiceReadingFakeSignatures().ReplaceAndVerifyExecutable(current, replacement);
+
+        Assert.ThrowsAny<IOException>(() => File.WriteAllText(current, "swapped"));
+        Assert.ThrowsAny<IOException>(() => File.Move(current, current + ".moved"));
+        Assert.Equal("signed-by-acme", File.ReadAllText(current));
+
+        installed.Dispose();
+        File.WriteAllText(current, "free again");
+    }
+
+    [Theory]
+    [InlineData("signed-by-someone-else")]
+    [InlineData("unsigned program")]
+    public void ReplaceAndVerifyExecutable_PutsTheOldVersionBackWhenTheFileInPlaceIsNotFromTheSamePublisher(string downloadedText)
+    {
+        var (current, replacement) = InstalledAndDownloaded("signed-by-acme", downloadedText);
+
+        var failure = Assert.Throws<UpdateException>(() => ServiceReadingFakeSignatures().ReplaceAndVerifyExecutable(current, replacement));
+
+        Assert.Contains("same publisher", failure.Message);
+        Assert.Equal("signed-by-acme", File.ReadAllText(current));
+        Assert.False(File.Exists(current + ".old"));
+    }
+
+    [Fact]
+    public void ReplaceAndVerifyExecutable_AnythingThatGoesWrongWhileCheckingPutsTheOldVersionBack()
+    {
+        var (current, replacement) = InstalledAndDownloaded("signed-by-acme", "signed-by-acme");
+        var reads = 0;
+        var service = new AppUpdateService(
+            new HttpClient(new StubHandler(_ => throw new InvalidOperationException("no request should be made"))),
+            new Version(0, 3, 0),
+            "win-x64",
+            path => ++reads == 1 ? SignatureNamedInside(path) : throw new NotSupportedException("the check itself broke"));
+
+        Assert.Throws<NotSupportedException>(() => service.ReplaceAndVerifyExecutable(current, replacement));
+
+        Assert.Equal("signed-by-acme", File.ReadAllText(current));
+        Assert.False(File.Exists(current + ".old"));
+    }
+
+    [Fact]
+    public void ReplaceAndVerifyExecutable_ACopyThatIsNotSignedItselfChangesNothing()
+    {
+        var (current, replacement) = InstalledAndDownloaded("unsigned program", "signed-by-acme");
+
+        var failure = Assert.Throws<UpdateException>(() => ServiceReadingFakeSignatures().ReplaceAndVerifyExecutable(current, replacement));
+
+        Assert.Contains("isn't signed", failure.Message);
+        Assert.Equal("unsigned program", File.ReadAllText(current));
+        Assert.Equal("signed-by-acme", File.ReadAllText(replacement));
+        Assert.False(File.Exists(current + ".old"));
+    }
+
+    [Fact]
+    public async Task DownloadAsync_ACopyThatIsNotSignedRefusesBeforeDownloadingAnything()
+    {
+        var update = new AvailableUpdate(new Version(0, 4, 0), "https://github.com/PhonicSpider/Ronin-Vitals/releases/latest", "", DownloadBase + "RoninVitals-0.4.0-win-x64.zip", 100, Hash);
+        var service = ServiceReadingFakeSignatures(); // the running program here is not "signed-by-..." text, so it counts as unsigned
+
+        var failure = await Assert.ThrowsAsync<UpdateException>(() => service.DownloadAsync(update, new Progress<double>(), CancellationToken.None));
+
+        Assert.Contains("isn't signed", failure.Message);
     }
 
     [Fact]

@@ -28,11 +28,6 @@ public static class SuspiciousFileService
     private sealed record UnsignedProgram(string Path, uint TrustResult);
     private sealed record StartupFinding(string Location, string Name, string Command);
 
-    private static string DownloadsFolder => Path.Combine(Environment.GetFolderPath(Environment.SpecialFolder.UserProfile), "Downloads");
-    private static string DesktopFolder => Environment.GetFolderPath(Environment.SpecialFolder.DesktopDirectory);
-    private static string DocumentsFolder => Environment.GetFolderPath(Environment.SpecialFolder.MyDocuments);
-    private static string TempFolder => Path.GetTempPath().TrimEnd('\\');
-
     /// <summary>The right-to-left override character is the trick being reported, so show it as a marker instead of letting it garble the text.</summary>
     private static string MakeOverrideVisible(string text) => text.Replace(RightToLeftOverride, "<RLO>");
 
@@ -44,10 +39,13 @@ public static class SuspiciousFileService
     {
         const string techCommand =
             @"Get-ChildItem $env:USERPROFILE\Downloads, [Environment]::GetFolderPath('Desktop'), [Environment]::GetFolderPath('MyDocuments'), $env:TEMP -Recurse -Depth 3 -File | Where-Object { $_.Name -match '\.(pdf|docx?|xlsx?|pptx?|txt|jpe?g|png|gif|zip)\s*\.(exe|scr|bat|cmd|js|vbs|ps1)$' -or $_.Name -match '‮' }";
+        using var user = UserLocations.Resolve();
+        if (user is null) return UserLocations.Unavailable(techCommand);
+
         try
         {
             var budget = new ScanBudget(maxFiles: 60_000, WalkTimeLimit);
-            string[] searchFolders = [DownloadsFolder, DesktopFolder, DocumentsFolder, TempFolder];
+            string[] searchFolders = [user.Downloads, user.Desktop, user.Documents, user.Temp];
             var disguisedFiles = BoundedFileWalker.EnumerateFiles(searchFolders, DisguisedFileSearchDepth, budget)
                 .Where(SuspiciousFileRules.IsDisguisedExecutable)
                 .ToList();
@@ -67,7 +65,7 @@ public static class SuspiciousFileService
         }
         catch (Exception exception)
         {
-            return new CheckResult(CheckStatus.Warn, "Couldn't finish looking for disguised files.", techCommand, DescribeException(exception));
+            return new CheckResult(CheckStatus.NotChecked, "Couldn't finish looking for disguised files.", techCommand, DescribeException(exception));
         }
     }
 
@@ -77,11 +75,14 @@ public static class SuspiciousFileService
     {
         const string techCommand =
             @"Get-ChildItem $env:USERPROFILE\Downloads, [Environment]::GetFolderPath('Desktop'), $env:TEMP -Recurse -Depth 2 -Include *.exe,*.scr,*.msi -File | Where-Object LastWriteTime -gt (Get-Date).AddDays(-30) | Get-AuthenticodeSignature | Where-Object Status -ne 'Valid'";
+        using var user = UserLocations.Resolve();
+        if (user is null) return UserLocations.Unavailable(techCommand);
+
         try
         {
             var recentSince = DateTime.Now.AddDays(-RecentProgramDays);
             var budget = new ScanBudget(maxFiles: 40_000, WalkTimeLimit);
-            string[] searchFolders = [DownloadsFolder, DesktopFolder, TempFolder];
+            string[] searchFolders = [user.Downloads, user.Desktop, user.Temp];
             var recentPrograms = BoundedFileWalker.EnumerateFiles(searchFolders, UnsignedProgramSearchDepth, budget)
                 .Where(file => ProgramExtensions.Contains(Path.GetExtension(file)))
                 .Select(file => (Path: file, LastWritten: GetLastWriteTimeOrMinimum(file)))
@@ -117,7 +118,7 @@ public static class SuspiciousFileService
         }
         catch (Exception exception)
         {
-            return new CheckResult(CheckStatus.Warn, "Couldn't finish checking program signatures.", techCommand, DescribeException(exception));
+            return new CheckResult(CheckStatus.NotChecked, "Couldn't finish checking program signatures.", techCommand, DescribeException(exception));
         }
     }
 
@@ -155,6 +156,9 @@ public static class SuspiciousFileService
     {
         const string techCommand =
             @"Get-ItemProperty 'HKCU:\Software\Microsoft\Windows\CurrentVersion\Run','HKLM:\Software\Microsoft\Windows\CurrentVersion\Run','HKLM:\Software\WOW6432Node\Microsoft\Windows\CurrentVersion\Run'; Get-ChildItem ""$env:APPDATA\Microsoft\Windows\Start Menu\Programs\Startup"", ""$env:ProgramData\Microsoft\Windows\Start Menu\Programs\StartUp""";
+        using var user = UserLocations.Resolve();
+        if (user is null) return UserLocations.Unavailable(techCommand);
+
         try
         {
             var findings = new List<StartupFinding>();
@@ -162,7 +166,7 @@ public static class SuspiciousFileService
 
             (RegistryKey Hive, string Label, string SubKey)[] runKeys =
             [
-                (NativeRegistry.CurrentUser, "HKCU", @"Software\Microsoft\Windows\CurrentVersion\Run"),
+                (user.Hive, "HKCU", @"Software\Microsoft\Windows\CurrentVersion\Run"),
                 (NativeRegistry.LocalMachine, "HKLM", @"Software\Microsoft\Windows\CurrentVersion\Run"),
                 (NativeRegistry.LocalMachine, "HKLM (32-bit)", @"Software\WOW6432Node\Microsoft\Windows\CurrentVersion\Run"),
             ];
@@ -179,7 +183,7 @@ public static class SuspiciousFileService
                 }
             }
 
-            string[] startupFolders = [Environment.GetFolderPath(Environment.SpecialFolder.Startup), Environment.GetFolderPath(Environment.SpecialFolder.CommonStartup)];
+            string[] startupFolders = [user.StartupFolder, Environment.GetFolderPath(Environment.SpecialFolder.CommonStartup)];
             foreach (var startupFolder in startupFolders.Where(Directory.Exists))
             {
                 foreach (var file in Directory.GetFiles(startupFolder))
@@ -206,7 +210,7 @@ public static class SuspiciousFileService
         }
         catch (Exception exception)
         {
-            return new CheckResult(CheckStatus.Warn, "Couldn't finish checking your startup entries.", techCommand, DescribeException(exception));
+            return new CheckResult(CheckStatus.NotChecked, "Couldn't finish checking your startup entries.", techCommand, DescribeException(exception));
         }
     }
 }

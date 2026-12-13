@@ -123,6 +123,27 @@ public class StartupUpdateFlowTests
     }
 
     [Fact]
+    public async Task TheRunningVersionsNotesFromTheCheckAreKeptForTheWhatsNewScreen()
+    {
+        var updater = new FakeUpdater { CheckResult = new UpdateCheckResult(null, null, "Notes of this version") };
+        var (flow, _, _) = Build(updater, showAfter: TimeSpan.FromSeconds(5));
+
+        await flow.RunAsync();
+
+        Assert.Equal("Notes of this version", flow.RunningVersionNotes);
+    }
+
+    [Fact]
+    public async Task NoNotesAreKeptWhenTheCheckDidNotFinish()
+    {
+        var (flow, _, _) = Build(new FakeUpdater { CheckResult = new UpdateCheckResult(null, "offline") }, showAfter: TimeSpan.FromSeconds(5));
+
+        await flow.RunAsync();
+
+        Assert.Null(flow.RunningVersionNotes);
+    }
+
+    [Fact]
     public async Task CancelDuringTheDownloadStartsTheAppWithoutInstalling()
     {
         var updater = new FakeUpdater

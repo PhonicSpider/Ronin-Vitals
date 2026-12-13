@@ -28,7 +28,7 @@ public static class WindowsSettingsDiagnosticsService
         }
         catch (Exception exception) when (exception is ManagementException or UnauthorizedAccessException or System.Runtime.InteropServices.COMException)
         {
-            return new CheckResult(CheckStatus.Warn, "Couldn't read Windows' activation status.", techCommand, CheckText.DescribeException(exception));
+            return new CheckResult(CheckStatus.NotChecked, "Couldn't read Windows' activation status.", techCommand, CheckText.DescribeException(exception));
         }
     }
 
@@ -57,16 +57,19 @@ public static class WindowsSettingsDiagnosticsService
         const string techCommand = "(Get-CimInstance Win32_ComputerSystem).PartOfDomain; dsregcmd /status | Select-String 'AzureAdJoined|WorkplaceJoined|DomainJoined'; Get-ChildItem 'HKLM:\\SOFTWARE\\Microsoft\\Enrollments'";
         try
         {
-            var state = ReadManagement();
+            using var user = UserLocations.Resolve();
+            if (user is null) return UserLocations.Unavailable(techCommand);
+
+            var state = ReadManagement(user);
             return ManagementRules.Judge(state) with { TechCommand = techCommand, TechDetail = ManagementRules.Describe(state), Tables = ManagementRules.BuildTables(state) };
         }
         catch (Exception exception) when (exception is ManagementException or UnauthorizedAccessException or System.Security.SecurityException)
         {
-            return new CheckResult(CheckStatus.Warn, "Couldn't tell whether a company or school manages this PC.", techCommand, CheckText.DescribeException(exception));
+            return new CheckResult(CheckStatus.NotChecked, "Couldn't tell whether a company or school manages this PC.", techCommand, CheckText.DescribeException(exception));
         }
     }
 
-    private static ManagementState ReadManagement()
+    private static ManagementState ReadManagement(UserLocations user)
     {
         var domainName = string.Empty;
         var domainJoined = false;
@@ -83,7 +86,7 @@ public static class WindowsSettingsDiagnosticsService
         }
 
         using var cloudJoin = NativeRegistry.LocalMachine.OpenSubKey(CloudDomainJoinKey);
-        using var registeredAccounts = NativeRegistry.CurrentUser.OpenSubKey(RegisteredWorkAccountsKey);
+        using var registeredAccounts = user.Hive.OpenSubKey(RegisteredWorkAccountsKey);
         return new ManagementState(domainJoined, domainName, cloudJoin?.GetSubKeyNames().Length > 0, HasDeviceManagementEnrolment(), registeredAccounts?.GetSubKeyNames().Length ?? 0);
     }
 
@@ -115,7 +118,7 @@ public static class WindowsSettingsDiagnosticsService
         }
         catch (Exception exception) when (exception is System.Security.SecurityException or UnauthorizedAccessException)
         {
-            return new CheckResult(CheckStatus.Warn, "Couldn't list the installed programs.", techCommand, CheckText.DescribeException(exception));
+            return new CheckResult(CheckStatus.NotChecked, "Couldn't list the installed programs.", techCommand, CheckText.DescribeException(exception));
         }
     }
 
@@ -130,7 +133,7 @@ public static class WindowsSettingsDiagnosticsService
 
         var run = PowerShellRunner.Run(script, PackageListTimeout);
         if (!run.Succeeded)
-            return new CheckResult(CheckStatus.Warn, "Couldn't list the built-in apps behind Settings and Start.", techCommand, run.Error);
+            return new CheckResult(CheckStatus.NotChecked, "Couldn't list the built-in apps behind Settings and Start.", techCommand, run.Error);
 
         var installed = run.Output.Split('\n', StringSplitOptions.RemoveEmptyEntries | StringSplitOptions.TrimEntries)
             .Select(ShellAppRules.ParsePackageLine)

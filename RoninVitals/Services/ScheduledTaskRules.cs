@@ -297,7 +297,7 @@ public static partial class ScheduledTaskRules
     public static CheckResult Judge(IReadOnlyList<ScheduledTask> tasks, int unreadableCount)
     {
         if (tasks.Count == 0)
-            return new CheckResult(CheckStatus.Warn, "Couldn't read any scheduled tasks. Windows may have blocked the Task Scheduler, or Vitals needs administrator rights.");
+            return new CheckResult(CheckStatus.NotChecked, "Couldn't read any scheduled tasks. Windows may have blocked the Task Scheduler, or Vitals needs administrator rights.");
 
         var scheduled = tasks.Where(task => task.IsScheduled).ToList();
         var fromWindows = scheduled.Count(task => task.IsFromWindows);
@@ -373,6 +373,7 @@ public static partial class ScheduledTaskRules
             concerns.Count > 0 ? ReportRowEmphasis.Notable : task.IsFromWindows ? ReportRowEmphasis.Muted : ReportRowEmphasis.Normal);
     }
 
+    /// <summary>What a task runs, in full, so a technician can see exactly what it does.</summary>
     private static string DescribeAction(TaskAction action) =>
         string.IsNullOrWhiteSpace(action.Arguments) ? action.Command : $"{action.Command} {action.Arguments}";
 

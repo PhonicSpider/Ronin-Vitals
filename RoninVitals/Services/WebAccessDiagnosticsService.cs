@@ -82,7 +82,7 @@ public static class WebAccessDiagnosticsService
         }
         catch (Exception exception)
         {
-            return new CheckResult(CheckStatus.Warn, "Couldn't finish comparing DNS servers.", techCommand, DescribeException(exception));
+            return new CheckResult(CheckStatus.NotChecked, "Couldn't finish comparing DNS servers.", techCommand, DescribeException(exception));
         }
     }
 
@@ -128,7 +128,7 @@ public static class WebAccessDiagnosticsService
         }
         catch (Exception exception) when (exception is IOException or UnauthorizedAccessException)
         {
-            return new CheckResult(CheckStatus.Warn, "Couldn't read your hosts file.", techCommand, DescribeException(exception));
+            return new CheckResult(CheckStatus.NotChecked, "Couldn't read your hosts file.", techCommand, DescribeException(exception));
         }
     }
 
@@ -146,7 +146,7 @@ public static class WebAccessDiagnosticsService
 
         var query = PowerShellRunner.Run(script, FirewallQueryTimeout);
         if (!query.Succeeded || query.Output.Length == 0)
-            return new CheckResult(CheckStatus.Warn, "Couldn't read the Windows Firewall rules.", techCommand,
+            return new CheckResult(CheckStatus.NotChecked, "Couldn't read the Windows Firewall rules.", techCommand,
                 query.TimedOut ? "Timed out reading firewall rules." : $"Get-NetFirewallRule failed: {query.Error.Split('\n', 2)[0].Trim()}");
 
         List<string> enabledProfiles, blockRules;
@@ -158,7 +158,7 @@ public static class WebAccessDiagnosticsService
         }
         catch (JsonException exception)
         {
-            return new CheckResult(CheckStatus.Warn, "Couldn't read the Windows Firewall rules.", techCommand, DescribeException(exception));
+            return new CheckResult(CheckStatus.NotChecked, "Couldn't read the Windows Firewall rules.", techCommand, DescribeException(exception));
         }
 
         var otherFirewalls = FindOtherFirewalls();
@@ -238,7 +238,7 @@ public static class WebAccessDiagnosticsService
         }
         catch (Exception exception)
         {
-            return new CheckResult(CheckStatus.Warn, "Couldn't finish testing popular sites.", techCommand, DescribeException(exception));
+            return new CheckResult(CheckStatus.NotChecked, "Couldn't finish testing popular sites.", techCommand, DescribeException(exception));
         }
     }
 
@@ -258,7 +258,7 @@ public static class WebAccessDiagnosticsService
         }
         catch (Exception exception)
         {
-            return new CheckResult(CheckStatus.Warn, "Couldn't check whether this network wants a sign-in.", techCommand, DescribeException(exception));
+            return new CheckResult(CheckStatus.NotChecked, "Couldn't check whether this network wants a sign-in.", techCommand, DescribeException(exception));
         }
     }
 
@@ -302,7 +302,7 @@ public static class WebAccessDiagnosticsService
                 failures.Add($"{url}: {exception.GetType().Name}");
             }
         }
-        return new CheckResult(CheckStatus.Warn, "Couldn't check your clock against an internet time source.", techCommand, string.Join(" | ", failures));
+        return new CheckResult(CheckStatus.NotChecked, "Couldn't check your clock against an internet time source.", techCommand, string.Join(" | ", failures));
     }
 
     /// <summary>SafeAutoFix: asks Windows to re-sync with its time server (<c>w32tm /resync</c>). It only corrects the clock.</summary>
@@ -314,9 +314,12 @@ public static class WebAccessDiagnosticsService
     public static CheckResult CheckBrowserCache()
     {
         const string techCommand = @"Get-ChildItem '$env:LOCALAPPDATA\Microsoft\Edge\User Data\*\Cache', '$env:LOCALAPPDATA\Google\Chrome\User Data\*\Cache', '$env:LOCALAPPDATA\Mozilla\Firefox\Profiles\*\cache2' -Recurse -File | Measure-Object Length -Sum";
+        using var user = UserLocations.Resolve();
+        if (user is null) return UserLocations.Unavailable(techCommand);
+
         try
         {
-            var cacheFolders = BrowserCaches.Find();
+            var cacheFolders = BrowserCaches.Find(user.LocalAppData);
             if (cacheFolders.Count == 0)
                 return new CheckResult(CheckStatus.Pass, "No browser cache folders were found for Edge, Chrome, Firefox, Brave or Opera.", techCommand, "None of the usual cache folders exist.");
 
@@ -343,7 +346,7 @@ public static class WebAccessDiagnosticsService
         }
         catch (Exception exception)
         {
-            return new CheckResult(CheckStatus.Warn, "Couldn't check your browsers' cache sizes.", techCommand, DescribeException(exception));
+            return new CheckResult(CheckStatus.NotChecked, "Couldn't check your browsers' cache sizes.", techCommand, DescribeException(exception));
         }
     }
 
@@ -353,12 +356,15 @@ public static class WebAccessDiagnosticsService
     /// </summary>
     public static Task<bool> ClearBrowserCachesAsync() => Task.Run(() =>
     {
-        var cacheFolders = BrowserCaches.Find();
+        using var user = UserLocations.Resolve()
+            ?? throw new FixDeclinedException("Vitals couldn't find the signed-in person's profile, so it can't tell which browser caches to clear. Nothing was cleared.");
+
+        var cacheFolders = BrowserCaches.Find(user.LocalAppData);
         var openBrowsers = BrowserCaches.FindRunningBrowsers(cacheFolders);
         if (openBrowsers.Count > 0)
             throw new FixDeclinedException($"Close {string.Join(" and ", openBrowsers)} first, then press this again. Clearing a browser's cache while it's open can corrupt it.");
 
-        foreach (var cacheFolder in cacheFolders) BrowserCaches.ClearContents(cacheFolder.Path);
+        foreach (var cacheFolder in cacheFolders) FolderCleaner.ClearContents(cacheFolder.Path);
         return true;
     });
 }

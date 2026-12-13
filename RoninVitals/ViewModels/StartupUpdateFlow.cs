@@ -20,6 +20,9 @@ public interface IStartupScreen
 /// </summary>
 public sealed class StartupUpdateFlow(IAppUpdater updater, Func<StartupViewModel, IStartupScreen> createScreen, TimeSpan showScreenAfter)
 {
+    /// <summary>The running version's release notes, when the update check received them. Set once RunAsync has looked.</summary>
+    public string? RunningVersionNotes { get; private set; }
+
     public async Task<StartupOutcome> RunAsync(CancellationToken cancellationToken = default)
     {
         var viewModel = new StartupViewModel();
@@ -31,6 +34,7 @@ public sealed class StartupUpdateFlow(IAppUpdater updater, Func<StartupViewModel
         if (await Task.WhenAny(check, Task.Delay(showScreenAfter, cancellationToken)) != check) OpenScreen();
 
         var result = await check;
+        RunningVersionNotes = result.RunningVersionNotes;
         if (result.Problem is not null) Trace.TraceInformation($"Update check didn't finish: {result.Problem}");
         if (result.Update is not { } update)
         {

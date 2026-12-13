@@ -67,6 +67,138 @@ public class ModuleLoaderTests
     }
 
     [Fact]
+    public void LoadFromFolder_AModuleFileThatIsNotTrustedIsNeverLoaded()
+    {
+        var folder = Directory.CreateTempSubdirectory().FullName;
+        try
+        {
+            File.WriteAllText(Path.Combine(folder, ModuleLoader.ModuleFileName), "not a dll");
+
+            var result = ModuleLoader.LoadFromFolder(folder, _ => false);
+
+            Assert.Empty(result.Modules);
+            Assert.Contains("signed by the same publisher", Assert.Single(result.Problems));
+        }
+        finally
+        {
+            Directory.Delete(folder, true);
+        }
+    }
+
+    [Fact]
+    public void LoadFromFolder_ChecksTheTrustRuleAgainstTheModuleFile()
+    {
+        var folder = Directory.CreateTempSubdirectory().FullName;
+        try
+        {
+            var modulePath = Path.Combine(folder, ModuleLoader.ModuleFileName);
+            File.WriteAllText(modulePath, "not a dll");
+            var asked = new List<string>();
+
+            ModuleLoader.LoadFromFolder(folder, path => { asked.Add(path); return false; });
+
+            Assert.Equal([modulePath], asked);
+        }
+        finally
+        {
+            Directory.Delete(folder, true);
+        }
+    }
+
+    [Fact]
+    public void LoadFromFolder_HoldsTheModuleFileWhileItIsChecked()
+    {
+        var folder = Directory.CreateTempSubdirectory().FullName;
+        try
+        {
+            var modulePath = Path.Combine(folder, ModuleLoader.ModuleFileName);
+            File.WriteAllText(modulePath, "not a dll");
+            var couldBeChangedDuringCheck = true;
+
+            ModuleLoader.LoadFromFolder(folder, path =>
+            {
+                try { File.AppendAllText(path, "swapped"); }
+                catch (IOException) { couldBeChangedDuringCheck = false; }
+                return false;
+            });
+
+            Assert.False(couldBeChangedDuringCheck);
+        }
+        finally
+        {
+            Directory.Delete(folder, true);
+        }
+    }
+
+    // Any managed library will do as a stand-in for a module's dependency.
+    private static string CopyOfSomeManagedLibraryInto(string folder, string newName)
+    {
+        var target = Path.Combine(folder, newName + ".dll");
+        File.Copy(typeof(CommunityToolkit.Mvvm.ComponentModel.ObservableObject).Assembly.Location, target);
+        return target;
+    }
+
+    [Fact]
+    public void ResolveFrom_AnUntrustedDependencyIsNotLoaded()
+    {
+        var folder = Directory.CreateTempSubdirectory().FullName;
+        var context = new System.Runtime.Loader.AssemblyLoadContext("untrusted-dependency", isCollectible: true);
+        try
+        {
+            CopyOfSomeManagedLibraryInto(folder, "SomeDependency");
+
+            var loaded = ModuleLoader.ResolveFrom([folder], context, new System.Reflection.AssemblyName("SomeDependency"), _ => false);
+
+            Assert.Null(loaded);
+        }
+        finally
+        {
+            context.Unload();
+            Directory.Delete(folder, true);
+        }
+    }
+
+    [Fact]
+    public void ResolveFrom_ATrustedDependencyIsLoadedFromTheFolder()
+    {
+        var folder = Directory.CreateTempSubdirectory().FullName;
+        var context = new System.Runtime.Loader.AssemblyLoadContext("trusted-dependency", isCollectible: true);
+        try
+        {
+            var path = CopyOfSomeManagedLibraryInto(folder, "SomeDependency");
+            var asked = new List<string>();
+
+            var loaded = ModuleLoader.ResolveFrom([folder], context, new System.Reflection.AssemblyName("SomeDependency"), candidate => { asked.Add(candidate); return true; });
+
+            Assert.NotNull(loaded);
+            Assert.Equal([path], asked);
+        }
+        finally
+        {
+            context.Unload();
+            try { Directory.Delete(folder, true); } catch (Exception failure) when (failure is IOException or UnauthorizedAccessException) { /* a loaded library stays locked until the context is collected */ }
+        }
+    }
+
+    [Fact]
+    public void ResolveFrom_AFolderWithoutTheFileLoadsNothingAndAsksNoOne()
+    {
+        var folder = Directory.CreateTempSubdirectory().FullName;
+        var context = new System.Runtime.Loader.AssemblyLoadContext("empty-folder", isCollectible: true);
+        try
+        {
+            var loaded = ModuleLoader.ResolveFrom([folder], context, new System.Reflection.AssemblyName("Missing"), _ => throw new InvalidOperationException("nothing to check"));
+
+            Assert.Null(loaded);
+        }
+        finally
+        {
+            context.Unload();
+            Directory.Delete(folder, true);
+        }
+    }
+
+    [Fact]
     public void Create_KeepsFactoryOrder()
     {
         var first = new FakeModule();

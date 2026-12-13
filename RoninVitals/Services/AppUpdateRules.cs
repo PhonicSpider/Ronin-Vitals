@@ -20,6 +20,7 @@ public static partial class AppUpdateRules
 {
     public const string Repository = "PhonicSpider/Ronin-Vitals";
     public const string LatestReleaseUrl = "https://api.github.com/repos/" + Repository + "/releases/latest";
+    private const string ReleaseByTagUrlPrefix = "https://api.github.com/repos/" + Repository + "/releases/tags/";
     public const string ExecutableName = "RoninVitals.exe";
 
     /// <summary>The self-contained app is about 70 MB packed; anything far beyond this is not a Ronin Vitals release.</summary>
@@ -45,6 +46,14 @@ public static partial class AppUpdateRules
     public static Version Normalize(Version version) => new(version.Major, version.Minor, Math.Max(version.Build, 0));
 
     public static bool IsNewer(Version candidate, Version current) => Normalize(candidate) > Normalize(current);
+
+    public static string TagFor(Version version) => $"v{version.Major}.{version.Minor}.{Math.Max(version.Build, 0)}";
+
+    /// <summary>GitHub's answer for one release, by its tag.</summary>
+    public static string ReleaseByTagUrl(Version version) => ReleaseByTagUrlPrefix + TagFor(version);
+
+    /// <summary>The release's page on GitHub, which shows the same notes.</summary>
+    public static string ReleasePageFor(Version version) => ReleasePagePrefix + "tag/" + TagFor(version);
 
     public const string SkipUpdateCheckArgument = "--skip-update-check";
     public const string SkipUpdateCheckVariable = "RONINVITALS_SKIP_UPDATE_CHECK";
@@ -121,6 +130,12 @@ public static partial class AppUpdateRules
         var pageUrl = IsTrustedPageUrl(release.PageUrl) ? release.PageUrl : ReleasePagePrefix + "latest";
         return new AvailableUpdate(version, pageUrl, release.Notes, package.DownloadUrl, package.SizeBytes, checksum);
     }
+
+    /// <summary>The notes of a published release, when it is the version that is running; otherwise null.</summary>
+    public static string? NotesForRunningVersion(ReleaseInfo release, Version current) =>
+        !release.IsDraft && !release.IsPrerelease && ParseVersion(release.Tag) is { } version && Normalize(version) == Normalize(current)
+            ? release.Notes
+            : null;
 
     /// <summary>The first lines of the release notes, cut to a length that fits the loading screen.</summary>
     public static string SummarizeNotes(string? notes, int maxLength = 400)

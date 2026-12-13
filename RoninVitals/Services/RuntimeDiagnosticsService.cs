@@ -25,7 +25,7 @@ public static class RuntimeDiagnosticsService
         }
         catch (Exception exception) when (exception is IOException or UnauthorizedAccessException or System.Security.SecurityException)
         {
-            return new CheckResult(CheckStatus.Warn, "Couldn't read which runtime libraries are installed.", techCommand, CheckText.DescribeException(exception));
+            return new CheckResult(CheckStatus.NotChecked, "Couldn't read which runtime libraries are installed.", techCommand, CheckText.DescribeException(exception));
         }
     }
 

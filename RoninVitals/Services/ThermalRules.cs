@@ -114,7 +114,7 @@ public static class ThermalRules
     public static CheckResult JudgePlanForSpeed(PowerPlan plan) => plan switch
     {
         PowerPlan.PowerSaver => new CheckResult(CheckStatus.Warn, "Your power plan is Power saver, which deliberately slows the PC down to save energy."),
-        PowerPlan.Other => new CheckResult(CheckStatus.Pass, "You're using a custom power plan; Vitals can't tell how it treats performance."),
+        PowerPlan.Other => new CheckResult(CheckStatus.NotChecked, "You're using a custom power plan; Vitals can't tell how it treats performance."),
         _ => new CheckResult(CheckStatus.Pass, $"Your power plan ({DescribePlan(plan)}) doesn't hold back performance."),
     };
 
@@ -122,7 +122,7 @@ public static class ThermalRules
     public static CheckResult JudgePlanForHeat(PowerPlan plan) => plan switch
     {
         PowerPlan.HighPerformance or PowerPlan.Ultimate => new CheckResult(CheckStatus.Warn, $"Your power plan is {DescribePlan(plan)}, which keeps the CPU running fast and warm even when you're not busy."),
-        PowerPlan.Other => new CheckResult(CheckStatus.Pass, "You're using a custom power plan; Vitals can't tell how it treats heat."),
+        PowerPlan.Other => new CheckResult(CheckStatus.NotChecked, "You're using a custom power plan; Vitals can't tell how it treats heat."),
         _ => new CheckResult(CheckStatus.Pass, $"Your power plan ({DescribePlan(plan)}) lets the CPU cool down when it's idle."),
     };
 

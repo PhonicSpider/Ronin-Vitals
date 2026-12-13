@@ -64,6 +64,7 @@ public class StartConfigurationRulesTests
         Assert.Equal(expected, table.Rows.Single(row => row.Cells[0] == "Time since a full restart").Cells[1]);
     }
 
+    [Theory]
     [InlineData("Windows Boot Loader\n---\nidentifier   {current}\nsafeboot                Minimal\n", true)]
     [InlineData("Windows Boot Loader\n---\nidentifier   {current}\ndevice  partition=C:\n", false)]
     [InlineData("", false)]

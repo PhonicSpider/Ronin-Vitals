@@ -17,7 +17,7 @@ public partial class CheckItemViewModel : ObservableObject
     public string Label => _definition.Label;
     public bool HasFix => _definition.FixLabel is not null;
     public string FixLabel => _definition.FixLabel ?? string.Empty;
-    public bool ShowFixArea => HasFix && ShowResult && Status != CheckStatus.Pass;
+    public bool ShowFixArea => HasFix && ShowResult && Status is CheckStatus.Warn or CheckStatus.Bad;
 
     /// <summary>Whether this entry actually changes something (ApplyFix set) vs. just shows
     /// static advice (FixInfoText only, e.g. a router setting Vitals can't touch). Drives the
@@ -63,11 +63,17 @@ public partial class CheckItemViewModel : ObservableObject
         Tables = [];
     }
 
-    public async Task CompleteAsync()
+    /// <summary>
+    /// Runs the check. The token lets the card call off a slow one (such as a system file scan) when the user leaves, and
+    /// <paramref name="isStillWanted"/> keeps a result that arrives after the card was reset from overwriting the next run's row.
+    /// </summary>
+    public async Task CompleteAsync(CancellationToken cancellation = default, Func<bool>? isStillWanted = null)
     {
         if (_definition.RealCheck is not null)
         {
-            var result = await RunGuardedAsync(_definition.RealCheck);
+            var result = await RunGuardedAsync(_definition.RealCheck, cancellation);
+            if (isStillWanted is not null && !isStillWanted()) return;
+
             Status = result.Status;
             ResultText = result.ResultText;
             TechCommand = result.TechCommand;
@@ -86,15 +92,15 @@ public partial class CheckItemViewModel : ObservableObject
     }
 
     /// <summary>One check failing in an unexpected way must not stop the rest of the run, so it becomes a warning that says what went wrong.</summary>
-    private async Task<CheckResult> RunGuardedAsync(Func<CheckResult> check)
+    private static async Task<CheckResult> RunGuardedAsync(Func<CheckResult> check, CancellationToken cancellation)
     {
         try
         {
-            return await Task.Run(check);
+            return await CheckCancellation.RunAsync(check, cancellation);
         }
         catch (Exception exception)
         {
-            return new CheckResult(CheckStatus.Warn, "Vitals couldn't finish this check. The rest of the checks carry on.",
+            return new CheckResult(CheckStatus.NotChecked, "Vitals couldn't finish this check. The rest of the checks carry on.",
                 TechDetail: CheckText.DescribeException(exception));
         }
     }

@@ -31,11 +31,11 @@ public static class EventLogDiagnosticsService
         }
         catch (EventLogNotFoundException)
         {
-            return new CheckResult(CheckStatus.Pass, "No Wi-Fi connection history is recorded on this PC - nothing to check here.", techCommand, $"Log '{WifiRules.LogName}' not found.");
+            return new CheckResult(CheckStatus.NotChecked, "No Wi-Fi connection history is recorded on this PC, so there was nothing to check.", techCommand, $"Log '{WifiRules.LogName}' not found.");
         }
         catch (Exception exception) when (exception is EventLogException or UnauthorizedAccessException)
         {
-            return new CheckResult(CheckStatus.Warn, "Couldn't read your Wi-Fi connection history.", techCommand, CheckText.DescribeException(exception));
+            return new CheckResult(CheckStatus.NotChecked, "Couldn't read your Wi-Fi connection history.", techCommand, CheckText.DescribeException(exception));
         }
     }
 
@@ -64,7 +64,7 @@ public static class EventLogDiagnosticsService
         }
         catch (Exception exception) when (exception is EventLogException or UnauthorizedAccessException)
         {
-            return new CheckResult(CheckStatus.Warn, "Couldn't read the network address history.", techCommand, CheckText.DescribeException(exception));
+            return new CheckResult(CheckStatus.NotChecked, "Couldn't read the network address history.", techCommand, CheckText.DescribeException(exception));
         }
     }
 
@@ -81,7 +81,7 @@ public static class EventLogDiagnosticsService
         }
         catch (Exception exception) when (exception is EventLogException or UnauthorizedAccessException)
         {
-            return new CheckResult(CheckStatus.Warn, "Couldn't check the PC's shutdown history.", KernelPowerCommand, CheckText.DescribeException(exception));
+            return new CheckResult(CheckStatus.NotChecked, "Couldn't check the PC's shutdown history.", KernelPowerCommand, CheckText.DescribeException(exception));
         }
     }
 
@@ -95,7 +95,7 @@ public static class EventLogDiagnosticsService
         }
         catch (Exception exception) when (exception is EventLogException or UnauthorizedAccessException)
         {
-            return new CheckResult(CheckStatus.Warn, "Couldn't check the PC's crash history.", KernelPowerCommand, CheckText.DescribeException(exception));
+            return new CheckResult(CheckStatus.NotChecked, "Couldn't check the PC's crash history.", KernelPowerCommand, CheckText.DescribeException(exception));
         }
     }
 
@@ -175,11 +175,11 @@ public static class EventLogDiagnosticsService
         }
         catch (EventLogException exception)
         {
-            return new CheckResult(CheckStatus.Warn, "Couldn't read the Application event log.", techCommand, CheckText.DescribeException(exception));
+            return new CheckResult(CheckStatus.NotChecked, "Couldn't read the Application event log.", techCommand, CheckText.DescribeException(exception));
         }
         catch (UnauthorizedAccessException exception)
         {
-            return new CheckResult(CheckStatus.Warn, "Couldn't read the Application event log (access denied).", techCommand, CheckText.DescribeException(exception));
+            return new CheckResult(CheckStatus.NotChecked, "Couldn't read the Application event log (access denied).", techCommand, CheckText.DescribeException(exception));
         }
     }
 
@@ -215,7 +215,7 @@ public static class EventLogDiagnosticsService
         }
         catch (Exception exception) when (exception is EventLogException or UnauthorizedAccessException)
         {
-            return new CheckResult(CheckStatus.Warn, "Couldn't read the Application event log.", techCommand, CheckText.DescribeException(exception));
+            return new CheckResult(CheckStatus.NotChecked, "Couldn't read the Application event log.", techCommand, CheckText.DescribeException(exception));
         }
     }
 
@@ -238,11 +238,11 @@ public static class EventLogDiagnosticsService
         }
         catch (EventLogException exception)
         {
-            return new CheckResult(CheckStatus.Warn, "Couldn't read the System event log.", techCommand, CheckText.DescribeException(exception));
+            return new CheckResult(CheckStatus.NotChecked, "Couldn't read the System event log.", techCommand, CheckText.DescribeException(exception));
         }
         catch (UnauthorizedAccessException exception)
         {
-            return new CheckResult(CheckStatus.Warn, "Couldn't read the System event log (access denied).", techCommand, CheckText.DescribeException(exception));
+            return new CheckResult(CheckStatus.NotChecked, "Couldn't read the System event log (access denied).", techCommand, CheckText.DescribeException(exception));
         }
     }
 
@@ -259,7 +259,7 @@ public static class EventLogDiagnosticsService
         }
         catch (Exception exception) when (exception is EventLogException or UnauthorizedAccessException)
         {
-            return new CheckResult(CheckStatus.Warn, "Couldn't read the hardware error log.", techCommand, CheckText.DescribeException(exception));
+            return new CheckResult(CheckStatus.NotChecked, "Couldn't read the hardware error log.", techCommand, CheckText.DescribeException(exception));
         }
     }
 
@@ -278,7 +278,7 @@ public static class EventLogDiagnosticsService
         }
         catch (Exception exception) when (exception is EventLogException or UnauthorizedAccessException)
         {
-            return new CheckResult(CheckStatus.Warn, "Couldn't read the memory test history.", techCommand, CheckText.DescribeException(exception));
+            return new CheckResult(CheckStatus.NotChecked, "Couldn't read the memory test history.", techCommand, CheckText.DescribeException(exception));
         }
     }
 
@@ -295,7 +295,7 @@ public static class EventLogDiagnosticsService
         }
         catch (Exception exception) when (exception is EventLogException or UnauthorizedAccessException)
         {
-            return new CheckResult(CheckStatus.Warn, "Couldn't read the graphics driver history.", techCommand, CheckText.DescribeException(exception));
+            return new CheckResult(CheckStatus.NotChecked, "Couldn't read the graphics driver history.", techCommand, CheckText.DescribeException(exception));
         }
     }
 
@@ -324,7 +324,7 @@ public static class EventLogDiagnosticsService
         }
         catch (Exception exception) when (exception is EventLogException or UnauthorizedAccessException)
         {
-            return new CheckResult(CheckStatus.Warn, "Couldn't read the System event log for drive errors.", techCommand, CheckText.DescribeException(exception));
+            return new CheckResult(CheckStatus.NotChecked, "Couldn't read the System event log for drive errors.", techCommand, CheckText.DescribeException(exception));
         }
     }
 }

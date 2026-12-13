@@ -28,7 +28,7 @@ public static class ProcessRules
     public static CheckResult JudgeMemoryUse(IReadOnlyList<ProcessGroup> ranked, long totalPhysicalBytes)
     {
         if (ranked.Count == 0 || totalPhysicalBytes <= 0)
-            return new CheckResult(CheckStatus.Warn, "Couldn't see which programs are using memory.");
+            return new CheckResult(CheckStatus.NotChecked, "Couldn't see which programs are using memory.");
 
         var top = ranked[0];
         var share = (double)top.WorkingSetBytes / totalPhysicalBytes;
@@ -84,7 +84,7 @@ public static class ProcessRules
     {
         var worst = processes.OrderByDescending(process => process.Handles).FirstOrDefault();
         if (worst is null)
-            return new CheckResult(CheckStatus.Warn, "Couldn't see how many resources programs are holding.");
+            return new CheckResult(CheckStatus.NotChecked, "Couldn't see how many resources programs are holding.");
 
         var text = $"\"{worst.Name}\" is holding {worst.Handles:N0} handles (files, windows and other resources it has open).";
         if (worst.Handles >= BadHandleCount) return new CheckResult(CheckStatus.Bad, $"{text} That is far more than normal and usually means the program is leaking them. Restarting it frees them.");

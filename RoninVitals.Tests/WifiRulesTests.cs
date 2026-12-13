@@ -204,7 +204,7 @@ public class WifiRulesTests
     {
         var result = WifiRules.JudgeInterference(Link(), []);
 
-        Assert.Equal(CheckStatus.Warn, result.Status);
+        Assert.Equal(CheckStatus.NotChecked, result.Status);
         Assert.Contains("didn't list any", result.ResultText);
     }
 

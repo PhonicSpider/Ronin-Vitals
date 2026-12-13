@@ -51,7 +51,7 @@
                                Visibility="{Binding HasStatusMessage, Converter={StaticResource BoolToVis}}"/>
 
                     <StackPanel Grid.Column="1" Orientation="Horizontal">
-                        <!-- The primary button style has no inner padding, so its size comes from MinWidth and MinHeight. -->
+                        <!-- The primary button style pads its label, and MinWidth and MinHeight keep it the same size as Go back. -->
                         <Button x:Name="GoBackButton" Content="Go back" Style="{StaticResource Vitals.FixButton}" Padding="22,11" FontSize="13"
                                 Command="{Binding CloseCommand}" Margin="0,0,10,0"/>
                         <Button Content="{Binding SaveButtonLabel}" Style="{StaticResource Vitals.PrimaryButton}" FontSize="13"

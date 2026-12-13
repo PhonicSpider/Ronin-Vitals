@@ -122,7 +122,7 @@ public static class SecurityScanService
     {
         var (status, detail) = ReadStatus();
         if (status is null || status.SignatureAgeDays < 0)
-            return new CheckResult(CheckStatus.Warn, "Couldn't tell how recent Defender's virus definitions are.", StatusTechCommand, detail);
+            return new CheckResult(CheckStatus.NotChecked, "Couldn't tell how recent Defender's virus definitions are.", StatusTechCommand, detail);
 
         if (!status.IsRunning)
         {

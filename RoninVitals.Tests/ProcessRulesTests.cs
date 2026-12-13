@@ -36,8 +36,8 @@ public class ProcessRulesTests
         Assert.Contains("across 20 processes", ProcessRules.JudgeMemoryUse([new ProcessGroup("chrome", 6 * Gigabyte, 20)], 16 * Gigabyte).ResultText);
 
     [Fact]
-    public void JudgeMemoryUse_NoDataIsAWarningNotACrash() =>
-        Assert.Equal(CheckStatus.Warn, ProcessRules.JudgeMemoryUse([], 16 * Gigabyte).Status);
+    public void JudgeMemoryUse_NoDataIsNotCheckedNotACrash() =>
+        Assert.Equal(CheckStatus.NotChecked, ProcessRules.JudgeMemoryUse([], 16 * Gigabyte).Status);
 
     [Fact]
     public void JudgeNotResponding_NoneIsAPass_SomeIsAWarningThatNamesThem()

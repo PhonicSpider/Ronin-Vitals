@@ -43,7 +43,7 @@ public static partial class BootRules
     public static CheckResult JudgeBootTimes(IReadOnlyList<double> bootSeconds)
     {
         if (bootSeconds.Count == 0)
-            return new CheckResult(CheckStatus.Pass, "Windows isn't recording start-up times on this PC, so there's no number to judge. Programs that launch at start-up are the usual cause of a slow start.");
+            return new CheckResult(CheckStatus.NotChecked, "Windows isn't recording start-up times on this PC, so there's no number to judge. Programs that launch at start-up are the usual cause of a slow start.");
 
         var average = bootSeconds.Average();
         var text = $"Windows took {average:0} seconds to start on average over your last {bootSeconds.Count} {CheckText.Plural(bootSeconds.Count, "start-up", "start-ups")}.";
@@ -159,7 +159,7 @@ public static partial class BootRules
     {
         var match = RecoveryStatePattern().Match(reagentXml);
         if (!match.Success)
-            return new CheckResult(CheckStatus.Warn, "Couldn't tell whether Windows' recovery tools are set up.");
+            return new CheckResult(CheckStatus.NotChecked, "Couldn't tell whether Windows' recovery tools are set up.");
 
         return match.Groups[1].Value == "1"
             ? new CheckResult(CheckStatus.Pass, "Windows' recovery tools (Startup Repair) are set up and ready if boot ever fails.")
@@ -180,7 +180,7 @@ public static partial class BootRules
             return new CheckResult(CheckStatus.Bad, $"Windows has flagged {CheckText.Examples(dirty)} as needing a disk check, which means it wasn't shut down cleanly or the drive has errors.");
 
         if (drives.Count == 0 || drives.All(drive => drive.State == DirtyState.Unknown))
-            return new CheckResult(CheckStatus.Warn, "Couldn't read the disk-check flag on your drives.");
+            return new CheckResult(CheckStatus.NotChecked, "Couldn't read the disk-check flag on your drives.");
 
         return new CheckResult(CheckStatus.Pass, "No drive is flagged as needing a disk check.");
     }

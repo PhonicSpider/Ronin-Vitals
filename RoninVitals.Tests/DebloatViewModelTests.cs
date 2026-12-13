@@ -24,6 +24,8 @@ public class DebloatViewModelTests
 
     public DebloatViewModelTests() => _machine.InstalledApps.Add("Test.Games");
 
+    private string? _earlierPointNotice;
+
     private DebloatViewModel Create() => new(
         navigateHome: () => { },
         service: new DebloatService(_machine),
@@ -34,7 +36,8 @@ public class DebloatViewModelTests
             return Task.FromResult(_restorePoint);
         },
         record: _log.Add,
-        open: _opened.Add);
+        open: _opened.Add,
+        describeRecentRestorePoint: () => Task.FromResult(_earlierPointNotice));
 
     private async Task<DebloatViewModel> LoadedAsync()
     {
@@ -84,12 +87,39 @@ public class DebloatViewModelTests
     }
 
     [Fact]
+    public async Task Reviewing_ShowsTheEarlierRestorePointNoticeBeforeAnythingIsApproved()
+    {
+        _earlierPointNotice = "Windows' last restore point was made about 3 hours ago.";
+        var viewModel = await LoadedAsync();
+        Row(viewModel, "privacy.ads").IsSelected = true;
+
+        await viewModel.ReviewCommand.ExecuteAsync(null);
+
+        Assert.True(viewModel.IsReviewing);
+        Assert.True(viewModel.HasEarlierRestorePointNotice);
+        Assert.Equal(_earlierPointNotice, viewModel.EarlierRestorePointNotice);
+        Assert.Equal(0, _restorePoints);
+    }
+
+    [Fact]
+    public async Task Reviewing_ShowsNoNoticeWhenANewRestorePointCanBeMade()
+    {
+        _earlierPointNotice = null;
+        var viewModel = await LoadedAsync();
+        Row(viewModel, "privacy.ads").IsSelected = true;
+
+        await viewModel.ReviewCommand.ExecuteAsync(null);
+
+        Assert.False(viewModel.HasEarlierRestorePointNotice);
+    }
+
+    [Fact]
     public async Task Reviewing_ListsOnlyTickedItems_AndChangesNothing()
     {
         var viewModel = await LoadedAsync();
         Row(viewModel, "privacy.ads").IsSelected = true;
 
-        viewModel.ReviewCommand.Execute(null);
+        await viewModel.ReviewCommand.ExecuteAsync(null);
 
         Assert.True(viewModel.IsReviewing);
         Assert.Equal("privacy.ads", Assert.Single(viewModel.ReviewRows).Item.Id);

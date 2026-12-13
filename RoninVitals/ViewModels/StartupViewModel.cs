@@ -101,11 +101,7 @@ public sealed partial class StartupViewModel : ObservableObject
     {
         if (!AppUpdateRules.IsTrustedPageUrl(ReleasePageUrl)) return;
 
-        try { Process.Start(new ProcessStartInfo(ReleasePageUrl!) { UseShellExecute = true })?.Dispose(); }
-        catch (Exception exception) when (exception is System.ComponentModel.Win32Exception or InvalidOperationException)
-        {
-            Trace.TraceWarning($"Couldn't open the release page: {exception.Message}");
-        }
+        WebLinkLauncher.Open(ReleasePageUrl!);
     }
 
     private static string FormatVersion(Version version) => version.ToString(3);

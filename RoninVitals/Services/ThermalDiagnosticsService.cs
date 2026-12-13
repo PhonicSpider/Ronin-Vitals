@@ -66,7 +66,7 @@ public static partial class ThermalDiagnosticsService
         }
         catch (Exception exception) when (exception is ManagementException or UnauthorizedAccessException)
         {
-            return new CheckResult(CheckStatus.Warn, "Couldn't read this PC's temperature sensors.", techCommand, CheckText.DescribeException(exception));
+            return new CheckResult(CheckStatus.NotChecked, "Couldn't read this PC's temperature sensors.", techCommand, CheckText.DescribeException(exception));
         }
     }
 
@@ -94,7 +94,7 @@ public static partial class ThermalDiagnosticsService
         }
         catch (Exception exception) when (exception is ManagementException or EventLogException or UnauthorizedAccessException)
         {
-            return new CheckResult(CheckStatus.Warn, "Couldn't check whether the CPU is being slowed down.", techCommand, CheckText.DescribeException(exception));
+            return new CheckResult(CheckStatus.NotChecked, "Couldn't check whether the CPU is being slowed down.", techCommand, CheckText.DescribeException(exception));
         }
     }
 
@@ -116,7 +116,7 @@ public static partial class ThermalDiagnosticsService
         }
         catch (Exception exception) when (exception is ManagementException or UnauthorizedAccessException)
         {
-            return new CheckResult(CheckStatus.Warn, "Couldn't read the fan list from Windows.", techCommand, CheckText.DescribeException(exception));
+            return new CheckResult(CheckStatus.NotChecked, "Couldn't read the fan list from Windows.", techCommand, CheckText.DescribeException(exception));
         }
     }
 
@@ -157,7 +157,7 @@ public static partial class ThermalDiagnosticsService
         var run = ProcessRunner.Run("powercfg.exe", "/getactivescheme", TimeSpan.FromSeconds(10));
         var match = PlanGuidPattern().Match(run.Output);
         if (!run.Succeeded || !match.Success)
-            return new CheckResult(CheckStatus.Warn, "Couldn't read your power plan.", techCommand, string.IsNullOrEmpty(run.Error) ? run.Output : run.Error);
+            return new CheckResult(CheckStatus.NotChecked, "Couldn't read your power plan.", techCommand, string.IsNullOrEmpty(run.Error) ? run.Output : run.Error);
 
         var plan = ThermalRules.IdentifyPowerPlan(match.Value);
         return judge(plan) with { TechCommand = techCommand, TechDetail = run.Output };

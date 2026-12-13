@@ -99,6 +99,7 @@
                                                             VerticalAlignment="Center">
                                                         <Button.Style>
                                                             <Style TargetType="Button">
+                                                                <Setter Property="FocusVisualStyle" Value="{StaticResource Vitals.FocusVisual}"/>
                                                                 <Setter Property="Cursor" Value="Hand"/>
                                                                 <Setter Property="Template">
                                                                     <Setter.Value>

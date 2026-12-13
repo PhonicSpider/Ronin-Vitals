@@ -6,35 +6,41 @@ namespace RoninVitals.Tests;
 public class SystemToolsTests
 {
     private const string WindowsFolder = @"C:\Windows";
-
-    private static bool Everything(string path) => true;
-    private static bool Nothing(string path) => false;
+    private const string System32 = @"C:\Windows\System32";
 
     [Theory]
-    [InlineData("sfc.exe", @"C:\Windows\Sysnative\sfc.exe")]
-    [InlineData("dism", @"C:\Windows\Sysnative\dism.exe")]
-    [InlineData("netsh", @"C:\Windows\Sysnative\netsh.exe")]
-    public void AThirtyTwoBitAppOnSixtyFourBitWindowsLaunchesTheRealSystemTool(string tool, string expected) =>
-        Assert.Equal(expected, SystemTools.Resolve(tool, isThirtyTwoBitOnSixtyFourBit: true, WindowsFolder, Everything));
-
-    [Fact]
-    public void PowerShellIsFoundInItsOwnFolderUnderTheAlias() =>
-        Assert.Equal(
-            @"C:\Windows\Sysnative\WindowsPowerShell\v1.0\powershell.exe",
-            SystemTools.Resolve("powershell.exe", true, WindowsFolder, path => path.Contains("WindowsPowerShell")));
+    [InlineData("sfc.exe", @"C:\Windows\System32\sfc.exe")]
+    [InlineData("dism", @"C:\Windows\System32\dism.exe")]
+    [InlineData("netsh", @"C:\Windows\System32\netsh.exe")]
+    [InlineData("POWERCFG", @"C:\Windows\System32\POWERCFG.exe")]
+    public void ABareNameBecomesItsPlaceInTheSystemFolder(string tool, string expected) =>
+        Assert.Equal(expected, SystemTools.Resolve(tool, System32));
 
     [Theory]
-    [InlineData(false)]
-    public void EverythingElseKeepsTheNameAsGiven(bool isThirtyTwoBitOnSixtyFourBit) =>
-        Assert.Equal("sfc.exe", SystemTools.Resolve("sfc.exe", isThirtyTwoBitOnSixtyFourBit, WindowsFolder, Everything));
+    [InlineData("powershell.exe")]
+    [InlineData("powershell")]
+    [InlineData("PowerShell.EXE")]
+    public void PowerShellIsFoundInItsOwnFolder(string name) =>
+        Assert.Equal(@"C:\Windows\System32\WindowsPowerShell\v1.0\" + (name.EndsWith(".exe", StringComparison.OrdinalIgnoreCase) ? name : name + ".exe"), SystemTools.Resolve(name, System32));
 
     [Fact]
-    public void AToolThatIsNotThereKeepsItsNameSoTheNormalErrorShows() =>
-        Assert.Equal("sfc.exe", SystemTools.Resolve("sfc.exe", true, WindowsFolder, Nothing));
+    public void AThirtyTwoBitAppOnSixtyFourBitWindowsGetsTheRealSystemTool()
+    {
+        var systemFolder = SystemTools.NativeSystemDirectoryFor(true, WindowsFolder, @"C:\Windows\SysWOW64");
+
+        Assert.Equal(@"C:\Windows\Sysnative\sfc.exe", SystemTools.Resolve("sfc.exe", systemFolder));
+    }
 
     [Fact]
-    public void AFullPathIsNeverRewritten() =>
-        Assert.Equal(@"C:\Tools\sfc.exe", SystemTools.Resolve(@"C:\Tools\sfc.exe", true, WindowsFolder, Everything));
+    public void AToolThatIsNotInTheSystemFolderStillGetsThatPathSoItFailsInsteadOfBeingSearchedFor() =>
+        Assert.Equal(@"C:\Windows\System32\notthere.exe", SystemTools.Resolve("notthere", System32));
+
+    [Theory]
+    [InlineData(@"C:\Tools\sfc.exe")]
+    [InlineData(@"tools\sfc.exe")]
+    [InlineData("C:/Tools/sfc.exe")]
+    public void ANameThatAlreadyHasAFolderIsNeverRewritten(string path) =>
+        Assert.Equal(path, SystemTools.Resolve(path, System32));
 
     [Fact]
     public void NativeSystemDirectory_AThirtyTwoBitAppOnSixtyFourBitWindowsUsesTheAliasForTheRealSystem32() =>
@@ -42,5 +48,5 @@ public class SystemToolsTests
 
     [Fact]
     public void NativeSystemDirectory_EverythingElseUsesTheNormalSystemFolder() =>
-        Assert.Equal(@"C:\Windows\System32", SystemTools.NativeSystemDirectoryFor(false, WindowsFolder, @"C:\Windows\System32"));
+        Assert.Equal(System32, SystemTools.NativeSystemDirectoryFor(false, WindowsFolder, System32));
 }

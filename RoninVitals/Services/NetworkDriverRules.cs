@@ -42,7 +42,7 @@ public static class NetworkDriverRules
 
         var dated = drivers.Where(driver => driver.Date is not null).ToList();
         if (dated.Count == 0)
-            return new CheckResult(CheckStatus.Warn, "Couldn't read the date of the network driver.");
+            return new CheckResult(CheckStatus.NotChecked, "Couldn't read the date of the network driver.");
 
         var stale = dated.Where(driver => (now - driver.Date!.Value).TotalDays >= StaleDriverDays).OrderBy(driver => driver.Date).ToList();
         if (stale.Count > 0)

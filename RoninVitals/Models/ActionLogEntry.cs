@@ -16,13 +16,41 @@ public sealed partial class ActionLogEntry : ObservableObject
     public required string Note { get; init; }
     public Func<Task<bool>>? UndoAction { get; init; }
     public TimeSpan UndoWindow { get; init; } = TimeSpan.FromMinutes(15);
+    public TimeProvider Clock { get; init; } = TimeProvider.System;
 
     [ObservableProperty] private bool _isUndone;
     [ObservableProperty] private bool _undoFailed;
 
-    public bool CanUndo => UndoAction is not null && !IsUndone && DateTime.Now - Timestamp < UndoWindow;
+    /// <summary>The time as shown in the log: just the time for today, with the date for an earlier day.</summary>
+    public string TimestampText
+    {
+        get
+        {
+            var now = Clock.GetLocalNow().DateTime;
+            return Timestamp.Date == now.Date ? Timestamp.ToString("h:mm tt") : Timestamp.ToString("MMM d, h:mm tt");
+        }
+    }
+
+    public bool CanUndo => UndoAction is not null && !IsUndone && IsInsideUndoWindow;
+
+    private bool IsInsideUndoWindow => Clock.GetLocalNow().DateTime - Timestamp < UndoWindow;
 
     partial void OnIsUndoneChanged(bool value) => OnPropertyChanged(nameof(CanUndo));
+
+    /// <summary>Tells the Undo button to hide itself the moment the undo window ends, instead of waiting for something else to refresh it.</summary>
+    public void HideUndoWhenWindowEnds()
+    {
+        if (UndoAction is null) return;
+
+        var remaining = Timestamp + UndoWindow - Clock.GetLocalNow().DateTime;
+        if (remaining <= TimeSpan.Zero)
+        {
+            OnPropertyChanged(nameof(CanUndo));
+            return;
+        }
+
+        _ = Task.Delay(remaining, Clock).ContinueWith(_ => OnPropertyChanged(nameof(CanUndo)), TaskScheduler.Default);
+    }
 
     public async Task<bool> UndoAsync()
     {

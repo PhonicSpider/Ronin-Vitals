@@ -29,6 +29,8 @@
          Manager. Buttons, wordmark, pass status, selected borders. ── -->
     <Color x:Key="Vitals.Teal.Color">#E06020</Color>
     <Color x:Key="Vitals.TealDeep.Color">#B04010</Color>
+    <!-- End of the primary button gradient: light enough that its dark label keeps a 4.5:1 contrast. -->
+    <Color x:Key="Vitals.TealButtonEnd.Color">#D45A1C</Color>
 
     <!-- ── Icon accent - cyan. Every section/topic icon glyph uses this,
          distinct from the orange brand/border/status colors. ── -->
@@ -43,7 +45,7 @@
     <!-- ── Text - kept legible against the busier orange/red chrome ── -->
     <Color x:Key="Vitals.Text.Color">#E6E3E3</Color>
     <Color x:Key="Vitals.Muted.Color">#C2C0C2</Color>
-    <Color x:Key="Vitals.MutedDim.Color">#807E7E</Color>
+    <Color x:Key="Vitals.MutedDim.Color">#8C8A8A</Color>
     <Color x:Key="Vitals.Console.Color">#3D3C3C</Color>
 
     <!-- ── "New version available" text in the driver update table - a distinct
@@ -60,7 +62,7 @@
 
     <!-- ── Dark text/glyph color for use on filled orange surfaces (buttons,
          checked checkboxes, the brand-mark badge) ── -->
-    <Color x:Key="Vitals.OnAccent.Color">#2A1200</Color>
+    <Color x:Key="Vitals.OnAccent.Color">#1A0A00</Color>
 
     <!-- ── Dimming layer drawn over the app behind a modal window ── -->
     <Color x:Key="Vitals.Scrim.Color">#CC000000</Color>

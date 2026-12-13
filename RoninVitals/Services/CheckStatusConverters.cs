@@ -19,6 +19,7 @@ public sealed class CheckStatusToBrushConverter : IValueConverter
             CheckStatus.Warn => "Vitals.TealLight.Brush",
             CheckStatus.Bad => "Vitals.TealLight.Brush",
             CheckStatus.Running => "Vitals.Blue.Brush",
+            CheckStatus.NotChecked => "Vitals.Muted.Brush",
             _ => "Vitals.MutedDim.Brush",
         };
         return Application.Current.TryFindResource(key) as Brush ?? Brushes.Transparent;
@@ -50,6 +51,16 @@ public sealed class CheckStatusToDimBrushConverter : IValueConverter
         => throw new NotSupportedException();
 }
 
+/// <summary>The status as a word, so the icon next to each check has a name for screen readers.</summary>
+public sealed class CheckStatusToNameConverter : IValueConverter
+{
+    public object Convert(object? value, Type targetType, object parameter, CultureInfo culture)
+        => value is CheckStatus status ? CheckStatusNames.For(status) : string.Empty;
+
+    public object ConvertBack(object value, Type targetType, object parameter, CultureInfo culture)
+        => throw new NotSupportedException();
+}
+
 public sealed class CheckStatusToGlyphConverter : IValueConverter
 {
     // Segoe MDL2 Assets: E73E = CheckMark, E783 = Warning, E711 = Cancel(X)
@@ -59,6 +70,7 @@ public sealed class CheckStatusToGlyphConverter : IValueConverter
             CheckStatus.Pass => "",
             CheckStatus.Warn => "",
             CheckStatus.Bad => "",
+            CheckStatus.NotChecked => "\uE897", // Help (question mark)
             _ => string.Empty,
         };
 

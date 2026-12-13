@@ -1,11 +1,14 @@
-using System.Runtime.InteropServices;
 using System.Text.RegularExpressions;
 using Microsoft.Win32;
 using RoninVitals.Models;
 
 namespace RoninVitals.Services;
 
-/// <summary>The real PC behind <see cref="IDebloatMachine"/>: the 64-bit registry and this account's Store apps.</summary>
+/// <summary>
+/// The real PC behind <see cref="IDebloatMachine"/>: the 64-bit registry and the Store apps of the person signed in. When Vitals
+/// runs as a different administrator, their settings and apps are changed (through their registry hive and Windows' -User option),
+/// not the administrator's.
+/// </summary>
 internal sealed partial class WindowsDebloatMachine : IDebloatMachine
 {
     private static readonly TimeSpan ListTimeout = TimeSpan.FromSeconds(60);
@@ -14,18 +17,19 @@ internal sealed partial class WindowsDebloatMachine : IDebloatMachine
 
     public int WindowsBuild => Environment.OSVersion.Version.Build;
 
-    public string? OtherSignedInUser
-    {
-        get
-        {
-            var userName = QuerySession(SessionUserName);
-            if (string.IsNullOrEmpty(userName)) return null;
+    /// <summary>The signed-in person's SID, or null when it is the running account. Looked up once.</summary>
+    private readonly Lazy<SignedInTarget> _target = new(ResolveTarget);
 
-            var isSameAccount = userName.Equals(Environment.UserName, StringComparison.OrdinalIgnoreCase)
-                && QuerySession(SessionDomainName).Equals(Environment.UserDomainName, StringComparison.OrdinalIgnoreCase);
-            return isSameAccount ? null : userName;
-        }
+    private sealed record SignedInTarget(bool Found, string? Sid);
+
+    private static SignedInTarget ResolveTarget()
+    {
+        using var user = UserLocations.Resolve();
+        return user is null ? new SignedInTarget(Found: false, Sid: null) : new SignedInTarget(Found: true, user.Sid);
     }
+
+    /// <summary>Set only when the signed-in person's profile can't be found, which locks the per-user items so nothing lands on the wrong account.</summary>
+    public string? OtherSignedInUser => _target.Value.Found ? null : SignedInUser.OtherThanThisAccount() ?? SignedInUser.UnknownUser;
 
     public object? ReadValue(RegistryRoot root, string keyPath, string valueName)
     {
@@ -50,7 +54,7 @@ internal sealed partial class WindowsDebloatMachine : IDebloatMachine
 
     public IReadOnlyList<string>? GetInstalledAppNames()
     {
-        var result = PowerShellRunner.Run(HideProgress + "Get-AppxPackage | ForEach-Object { $_.Name }", ListTimeout);
+        var result = PowerShellRunner.Run(HideProgress + $"Get-AppxPackage{UserOption()} | ForEach-Object {{ $_.Name }}", ListTimeout);
         var names = result.Output.Split('\n', StringSplitOptions.RemoveEmptyEntries | StringSplitOptions.TrimEntries);
 
         // Every Windows PC has Store apps, so an empty list means the question failed.
@@ -63,7 +67,7 @@ internal sealed partial class WindowsDebloatMachine : IDebloatMachine
         var unsafeName = packagePatterns.FirstOrDefault(pattern => !PackagePattern().IsMatch(pattern));
         if (unsafeName is not null) throw new ArgumentException($"Not a package name: {unsafeName}", nameof(packagePatterns));
 
-        var commands = packagePatterns.Select(pattern => $"Get-AppxPackage -Name '{pattern}' | Remove-AppxPackage");
+        var commands = packagePatterns.Select(pattern => $"Get-AppxPackage{UserOption()} -Name '{pattern}' | Remove-AppxPackage{UserOption()}");
         var result = PowerShellRunner.Run(HideProgress + string.Join("; ", commands), RemoveTimeout);
 
         if (result.TimedOut) return "Windows took too long to answer.";
@@ -73,27 +77,15 @@ internal sealed partial class WindowsDebloatMachine : IDebloatMachine
     [GeneratedRegex(@"^[A-Za-z0-9][A-Za-z0-9._-]*\*?$")]
     private static partial Regex PackagePattern();
 
-    private static RegistryKey OpenHive(RegistryRoot root) => RegistryKey.OpenBaseKey(
-        root == RegistryRoot.CurrentUser ? RegistryHive.CurrentUser : RegistryHive.LocalMachine,
-        RegistryView.Registry64);
+    /// <summary>Points the Store app commands at the signed-in person when that is not the running account. The SID comes from Windows, not from input.</summary>
+    private string UserOption() => _target.Value.Sid is { } sid ? $" -User '{sid}'" : string.Empty;
 
-    // WTSQuerySessionInformation: who is signed in to the desktop this app is showing on.
-    private const int CurrentSession = -1;
-    private const int SessionUserName = 5;
-    private const int SessionDomainName = 7;
-
-    private static string QuerySession(int informationClass)
+    private RegistryKey OpenHive(RegistryRoot root)
     {
-        if (!WTSQuerySessionInformation(IntPtr.Zero, CurrentSession, informationClass, out var buffer, out _))
-            return string.Empty;
+        var sid = _target.Value.Sid;
+        if (root == RegistryRoot.CurrentUser && sid is not null)
+            return NativeRegistry.Users.OpenSubKey(sid, writable: true) ?? throw new InvalidOperationException("The signed-in person's settings are not loaded.");
 
-        try { return Marshal.PtrToStringUni(buffer) ?? string.Empty; }
-        finally { WTSFreeMemory(buffer); }
+        return RegistryKey.OpenBaseKey(root == RegistryRoot.CurrentUser ? RegistryHive.CurrentUser : RegistryHive.LocalMachine, RegistryView.Registry64);
     }
-
-    [DllImport("wtsapi32.dll", CharSet = CharSet.Unicode, EntryPoint = "WTSQuerySessionInformationW", SetLastError = true)]
-    private static extern bool WTSQuerySessionInformation(IntPtr server, int sessionId, int informationClass, out IntPtr buffer, out int bytesReturned);
-
-    [DllImport("wtsapi32.dll")]
-    private static extern void WTSFreeMemory(IntPtr memory);
 }

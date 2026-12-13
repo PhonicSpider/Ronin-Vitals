@@ -72,7 +72,7 @@ public static class MemoryRules
     {
         var modules = installation.Modules.Where(module => module.CapacityBytes > 0).ToList();
         if (modules.Count == 0)
-            return new CheckResult(CheckStatus.Pass, "Windows doesn't list the individual memory sticks on this PC, so there is nothing more to check here.");
+            return new CheckResult(CheckStatus.NotChecked, "Windows doesn't list the individual memory sticks on this PC, so they couldn't be checked.");
 
         var installedBytes = modules.Sum(module => module.CapacityBytes);
         var typeName = DescribeType(modules[0].MemoryTypeCode);

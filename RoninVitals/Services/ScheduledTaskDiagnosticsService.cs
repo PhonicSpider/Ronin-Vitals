@@ -41,7 +41,7 @@ public static class ScheduledTaskDiagnosticsService
         }
         catch (Exception exception) when (exception is COMException or RuntimeBinderException or InvalidCastException or UnauthorizedAccessException or PlatformNotSupportedException)
         {
-            return new CheckResult(CheckStatus.Warn, "Couldn't open the Windows Task Scheduler to read its tasks.", TechCommand, DescribeException(exception));
+            return new CheckResult(CheckStatus.NotChecked, "Couldn't open the Windows Task Scheduler to read its tasks.", TechCommand, DescribeException(exception));
         }
     }
 

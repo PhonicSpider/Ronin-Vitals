@@ -105,7 +105,7 @@ public static class ProcessDiagnosticsService
     {
         const string techCommand = "Get-Counter '\\Memory\\Committed Bytes','\\Memory\\Commit Limit','\\Memory\\Pool Nonpaged Bytes','\\Memory\\Pool Paged Bytes'";
         if (!GetPerformanceInfo(out var information, (uint)Marshal.SizeOf<PerformanceInformation>()))
-            return new CheckResult(CheckStatus.Warn, "Couldn't read how much memory Windows has promised out.", techCommand, $"GetPerformanceInfo failed (error {Marshal.GetLastWin32Error()}).");
+            return new CheckResult(CheckStatus.NotChecked, "Couldn't read how much memory Windows has promised out.", techCommand, $"GetPerformanceInfo failed (error {Marshal.GetLastWin32Error()}).");
 
         var commitment = ToCommitment(information);
         return CommitRules.Judge(commitment) with { TechCommand = techCommand, TechDetail = CommitRules.Describe(commitment), Tables = CommitRules.BuildTables(commitment) };

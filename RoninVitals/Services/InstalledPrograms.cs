@@ -16,7 +16,10 @@ internal static class InstalledPrograms
         var programs = new List<InstalledProgram>();
         AddFrom(NativeRegistry.LocalMachine, UninstallKey, programs);
         AddFrom(NativeRegistry.LocalMachine, UninstallKey32Bit, programs);
-        AddFrom(NativeRegistry.CurrentUser, UninstallKey, programs);
+
+        // The signed-in person's own installs. If their profile can't be found they are left out, never swapped for the administrator's.
+        using var user = UserLocations.Resolve();
+        if (user is not null) AddFrom(user.Hive, UninstallKey, programs);
 
         return programs
             .GroupBy(program => (program.Name, program.Version))

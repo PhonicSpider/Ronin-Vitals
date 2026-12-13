@@ -82,7 +82,7 @@ public static class PerformanceRules
     /// <summary>The busiest drive decides, since one drive pinned at full tilt makes the whole PC feel stuck.</summary>
     public static CheckResult JudgeDiskActivity(IReadOnlyList<DiskActivity> disks)
     {
-        if (disks.Count == 0) return new CheckResult(CheckStatus.Warn, "Couldn't read disk activity on this system.");
+        if (disks.Count == 0) return new CheckResult(CheckStatus.NotChecked, "Couldn't read disk activity on this system.");
 
         var busiest = disks.MaxBy(disk => disk.ActivePercent)!;
         var where = disks.Count > 1 ? $" on disk {busiest.Name}" : string.Empty;
@@ -98,13 +98,13 @@ public static class PerformanceRules
     public static CheckResult JudgeSystemDrive(string systemDriveLetter, IReadOnlyList<DriveInventoryEntry> inventory)
     {
         var disk = inventory.FirstOrDefault(entry => entry.DriveLetters.Contains(systemDriveLetter, StringComparer.OrdinalIgnoreCase));
-        if (disk is null) return new CheckResult(CheckStatus.Warn, "Couldn't work out what kind of drive Windows is installed on.");
+        if (disk is null) return new CheckResult(CheckStatus.NotChecked, "Couldn't work out what kind of drive Windows is installed on.");
 
         return disk.MediaType switch
         {
             DriveMediaType.Hdd => new CheckResult(CheckStatus.Warn, $"Windows is installed on a hard drive ({disk.FriendlyName}). Windows and programs start much faster from a solid-state drive."),
             DriveMediaType.Ssd => new CheckResult(CheckStatus.Pass, $"Windows is installed on a solid-state drive ({disk.FriendlyName})."),
-            _ => new CheckResult(CheckStatus.Pass, $"Windows is installed on {disk.FriendlyName}. Windows doesn't say whether it is a hard drive or a solid-state drive."),
+            _ => new CheckResult(CheckStatus.NotChecked, $"Windows is installed on {disk.FriendlyName}. Windows doesn't say whether it is a hard drive or a solid-state drive."),
         };
     }
 
