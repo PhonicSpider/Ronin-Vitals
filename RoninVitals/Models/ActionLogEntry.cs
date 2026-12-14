@@ -31,6 +31,9 @@ public sealed partial class ActionLogEntry : ObservableObject
         }
     }
 
+    /// <summary>A list item with no name of its own is announced as its class name, so the name comes from here.</summary>
+    public override string ToString() => $"{Description}, {TimestampText}";
+
     public bool CanUndo => UndoAction is not null && !IsUndone && IsInsideUndoWindow;
 
     private bool IsInsideUndoWindow => Clock.GetLocalNow().DateTime - Timestamp < UndoWindow;

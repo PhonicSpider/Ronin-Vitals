@@ -14,4 +14,8 @@ public static class CheckStatusNames
         CheckStatus.NotChecked => "Not checked",
         _ => "Waiting",
     };
+
+    /// <summary>A check read as one sentence, such as "Passed: Checking disk activity. Disk activity is normal."</summary>
+    public static string Describe(CheckStatus status, string label, string resultText) =>
+        string.IsNullOrWhiteSpace(resultText) ? $"{For(status)}: {label}" : $"{For(status)}: {label}. {resultText}";
 }

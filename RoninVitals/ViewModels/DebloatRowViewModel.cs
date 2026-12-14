@@ -13,6 +13,9 @@ public sealed class DebloatRowViewModel(DebloatItem item) : ObservableObject
 
     public DebloatItem Item { get; } = item;
 
+    /// <summary>A list item with no name of its own is announced as its class name, so the name comes from here.</summary>
+    public override string ToString() => Item.Name;
+
     public DebloatState State => _state;
 
     public bool CanSelect => _state == DebloatState.Present && !_isLocked;
@@ -33,6 +36,9 @@ public sealed class DebloatRowViewModel(DebloatItem item) : ObservableObject
         DebloatState.NotOnThisPc => "Not on this PC",
         _ => "Couldn't check",
     };
+
+    /// <summary>What a screen reader says after the checkbox name: the risk, what it is, what is lost and where it stands.</summary>
+    public string AccessibleDescription => $"{RiskTag}. {Item.Description} You lose: {Item.WhatYouLose} {StateText}.";
 
     public string RiskTag => Item.NeedsCare ? "Check first" : "Safe";
 

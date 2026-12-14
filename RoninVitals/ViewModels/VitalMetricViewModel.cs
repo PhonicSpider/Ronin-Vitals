@@ -40,7 +40,10 @@ public partial class VitalMetricViewModel : ObservableObject
     private string _valueText;
 
     /// <summary>The tile read as one phrase, such as "CPU: 42%", for screen readers.</summary>
-    public string AccessibleName => $"{Label}: {ValueText}";
+    public string AccessibleName => $"{Label.TrimEnd(':')}: {ValueText}";
+
+    /// <summary>A list item with no name of its own is announced as its class name, so the name comes from here.</summary>
+    public override string ToString() => AccessibleName;
     [ObservableProperty] private PointCollection _points;
 
     public void Sample()

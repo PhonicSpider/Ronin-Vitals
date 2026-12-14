@@ -16,6 +16,9 @@ public partial class DriverRowViewModel : ObservableObject
     }
 
     public string Name => _entry.Name;
+
+    /// <summary>A list item with no name of its own is announced as its class name, so the name comes from here.</summary>
+    public override string ToString() => Name;
     public string CurrentVersion => _entry.CurrentVersion;
     public string LatestVersion => _entry.LatestVersion;
     public bool IsSelectable => _entry.Method != DriverUpdateMethod.Manual;
@@ -40,13 +43,6 @@ public partial class DriverRowViewModel : ObservableObject
     [ObservableProperty] private string _linkOutState = "View Update";
 
     partial void OnIsCheckedChanged(bool value) => _onSelectionChanged();
-
-    [RelayCommand]
-    private void ToggleSelected()
-    {
-        if (!IsSelectable) return;
-        IsChecked = !IsChecked;
-    }
 
     [RelayCommand]
     private async Task OpenVendorPageAsync()

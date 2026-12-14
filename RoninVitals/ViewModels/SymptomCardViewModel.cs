@@ -29,6 +29,9 @@ public partial class SymptomCardViewModel : ObservableObject
     public bool IsCatchAll => _symptom.IsCatchAll;
     public int CheckCount => _symptom.Checks.Count;
 
+    /// <summary>A list item with no name of its own is announced as its class name, so the name comes from here.</summary>
+    public override string ToString() => Title;
+
     public ObservableCollection<CheckItemViewModel> Checks { get; }
 
     [ObservableProperty] private bool _isExpanded;
@@ -138,7 +141,8 @@ public partial class SymptomCardViewModel : ObservableObject
         }
     }
 
-    [RelayCommand]
+    /// <summary>Stays enabled while it runs: a disabled button loses keyboard focus, which sends keyboard and screen reader users back to the top. The guard below stops a second run.</summary>
+    [RelayCommand(AllowConcurrentExecutions = true)]
     private async Task RunDiagnosticAsync()
     {
         if (IsRunning) return;

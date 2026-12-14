@@ -94,7 +94,7 @@
         </Grid.RowDefinitions>
 
         <!-- ── Top bar / vitals strip ── -->
-        <Border Grid.Row="0" Background="{StaticResource Vitals.TopBarOverlay.Brush}" BorderBrush="{StaticResource Vitals.Border.Brush}" BorderThickness="0,0,0,1" Padding="28,16,28,14">
+        <Border Grid.Row="0" IsEnabled="{Binding IsReportClosed}" Background="{StaticResource Vitals.TopBarOverlay.Brush}" BorderBrush="{StaticResource Vitals.Border.Brush}" BorderThickness="0,0,0,1" Padding="28,16,28,14">
             <Grid MaxWidth="920">
                 <Grid.ColumnDefinitions>
                     <ColumnDefinition Width="Auto"/>
@@ -126,7 +126,7 @@
                      Spans the full topbar width and centers within it (rather than being
                      confined to the column right of the logo), so it lines up with the full-width
                      drive row below by sharing the same center rather than the same left edge. -->
-                <ItemsControl Grid.Row="0" Grid.Column="0" Grid.ColumnSpan="3" HorizontalAlignment="Center" ItemsSource="{Binding PrimaryVitals}"
+                <ItemsControl Grid.Row="0" Grid.Column="0" Grid.ColumnSpan="3" HorizontalAlignment="Center" ItemsSource="{Binding PrimaryVitals}" AutomationProperties.Name="Live readings"
                               ItemTemplate="{StaticResource VitalTileTemplate}">
                     <ItemsControl.ItemsPanel>
                         <ItemsPanelTemplate><WrapPanel/></ItemsPanelTemplate>
@@ -148,7 +148,7 @@
                      more than one (a single drive stays inline above, in PrimaryVitals). Spans the
                      full topbar width (under the logo too), not just the vitals column, since a
                      machine can have enough drives that the narrower column cramps them. -->
-                <ItemsControl Grid.Row="1" Grid.Column="0" Grid.ColumnSpan="3" Margin="0,10,0,0" ItemsSource="{Binding DriveVitals}"
+                <ItemsControl Grid.Row="1" Grid.Column="0" Grid.ColumnSpan="3" Margin="0,10,0,0" ItemsSource="{Binding DriveVitals}" AutomationProperties.Name="Drive usage"
                               ItemTemplate="{StaticResource DriveTileTemplate}"
                               Visibility="{Binding HasMultipleDrives, Converter={StaticResource BoolToVis}}">
                     <ItemsControl.ItemsPanel>
@@ -161,28 +161,29 @@
         <!-- ── Active screen host (crossfades on navigation, see MainWindow.xaml.cs).
              Each view owns its own ScrollViewer so screens that need a viewport-pinned
              element (the driver update sticky bar) can keep it outside the scroll region. ── -->
-        <ContentControl Grid.Row="1" x:Name="ScreenHost" Background="Transparent" Content="{Binding CurrentView}"
+        <ContentControl Grid.Row="1" x:Name="ScreenHost" Background="Transparent" Content="{Binding CurrentView}" Focusable="False"
                         IsEnabled="{Binding IsReportClosed}"/>
 
         <!-- ── Action log - collapsed until the first fix is applied (ShellViewModel.IsLogVisible),
              then visible/scrollable until the user hides it (it returns on the next entry) so the user can review what
              changed. Capped height (not full-screen) since it can grow across many fixes. ── -->
         <Border Grid.Row="2" Background="{StaticResource Vitals.Surface2.Brush}" BorderBrush="{StaticResource Vitals.Border.Brush}" BorderThickness="0,1,0,0"
-                Visibility="{Binding IsLogShowBarVisible, Converter={StaticResource BoolToVis}}">
+                IsEnabled="{Binding IsReportClosed}" Visibility="{Binding IsLogShowBarVisible, Converter={StaticResource BoolToVis}}">
             <Grid Margin="20,8,20,8">
-                <TextBlock Text="ACTION LOG" Style="{StaticResource Vitals.Text.Eyebrow}" VerticalAlignment="Center"/>
+                <TextBlock Text="ACTION LOG" Style="{StaticResource Vitals.Text.Eyebrow}" VerticalAlignment="Center" AutomationProperties.HeadingLevel="Level2"/>
                 <Button Content="Show" Style="{StaticResource Vitals.FixButton}" HorizontalAlignment="Right" VerticalAlignment="Center"
                         ToolTip="Shows what Vitals has changed on this PC, including earlier sessions."
                         AutomationProperties.Name="Show the action log" Command="{Binding ShowLogCommand}"/>
             </Grid>
         </Border>
         <Border Grid.Row="2" Background="{StaticResource Vitals.Surface2.Brush}" BorderBrush="{StaticResource Vitals.Border.Brush}" BorderThickness="0,1,0,0"
-                Visibility="{Binding IsLogVisible, Converter={StaticResource BoolToVis}}">
+                IsEnabled="{Binding IsReportClosed}" Visibility="{Binding IsLogVisible, Converter={StaticResource BoolToVis}}">
             <DockPanel LastChildFill="True" MaxHeight="180">
                 <Grid DockPanel.Dock="Top" Margin="20,10,20,6">
-                    <TextBlock Text="ACTION LOG" Style="{StaticResource Vitals.Text.Eyebrow}"/>
+                    <TextBlock Text="ACTION LOG" Style="{StaticResource Vitals.Text.Eyebrow}" AutomationProperties.HeadingLevel="Level2"/>
                     <Button Content="Hide" Style="{StaticResource Vitals.FixButton}" HorizontalAlignment="Right" VerticalAlignment="Center"
                             ToolTip="Hides the log. Nothing is lost, and it comes back when something new is logged."
+                            AutomationProperties.Name="Hide the action log"
                             Command="{Binding HideLogCommand}"/>
                 </Grid>
                 <ScrollViewer VerticalScrollBarVisibility="Auto" Padding="20,0,20,12">

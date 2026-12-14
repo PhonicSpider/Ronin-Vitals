@@ -25,8 +25,20 @@ public partial class CheckItemViewModel : ObservableObject
     /// anything.</summary>
     public bool IsRealFix => _definition.ApplyFix is not null;
 
-    [ObservableProperty] private CheckStatus _status = CheckStatus.Pending;
-    [ObservableProperty] private string _resultText = string.Empty;
+    [ObservableProperty]
+    [NotifyPropertyChangedFor(nameof(AccessibleName))]
+    private CheckStatus _status = CheckStatus.Pending;
+
+    [ObservableProperty]
+    [NotifyPropertyChangedFor(nameof(AccessibleName))]
+    private string _resultText = string.Empty;
+
+    /// <summary>The row read as one phrase for screen readers.</summary>
+    public string AccessibleName => CheckStatusNames.Describe(Status, Label, ResultText);
+
+    /// <summary>A list item with no name of its own is announced as its class name, so the name comes from here.</summary>
+    public override string ToString() => AccessibleName;
+
     [ObservableProperty] private bool _showResult;
     [ObservableProperty] private bool _fixApplied;
     [ObservableProperty] private bool _fixInProgress;
@@ -105,9 +117,12 @@ public partial class CheckItemViewModel : ObservableObject
         }
     }
 
-    [RelayCommand]
+    /// <summary>Stays enabled while it works: a disabled button loses keyboard focus. The guard below stops a second press.</summary>
+    [RelayCommand(AllowConcurrentExecutions = true)]
     private async Task ApplyFix()
     {
+        if (FixApplied || FixInProgress) return;
+
         if (_definition.ApplyFix is null)
         {
             FixApplied = true;

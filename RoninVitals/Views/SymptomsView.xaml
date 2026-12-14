@@ -4,7 +4,8 @@
              xmlns:vm="clr-namespace:RoninVitals.ViewModels"
              xmlns:models="clr-namespace:RoninVitals.Models"
              xmlns:conv="clr-namespace:RoninVitals.Converters"
-             xmlns:svc="clr-namespace:RoninVitals.Services">
+             xmlns:svc="clr-namespace:RoninVitals.Services"
+             xmlns:views="clr-namespace:RoninVitals.Views">
 
     <UserControl.Resources>
         <BooleanToVisibilityConverter x:Key="BoolToVis"/>
@@ -117,7 +118,8 @@
                         </Border.Style>
 
                         <StackPanel>
-                            <Button Style="{StaticResource CardHeaderButton}" Command="{Binding ExpandCommand}">
+                            <Button Style="{StaticResource CardHeaderButton}" Command="{Binding ExpandCommand}"
+                                    AutomationProperties.Name="{Binding Title}" AutomationProperties.HelpText="{Binding Subtitle}">
                                 <StackPanel>
                                     <TextBlock Text="{Binding Title}" Style="{StaticResource Vitals.Text.CardTitle}" Margin="0,0,0,4"/>
                                     <TextBlock Text="{Binding Subtitle}" Style="{StaticResource Vitals.Text.Body}"/>
@@ -204,8 +206,7 @@
                                 </TextBlock>
 
                                 <Button Content="{Binding RunButtonLabel}" Style="{StaticResource Vitals.PrimaryButton}"
-                                        Command="{Binding RunDiagnosticCommand}"
-                                        IsEnabled="{Binding IsRunning, Converter={StaticResource InvBool}}" Margin="0,0,0,4"/>
+                                        Command="{Binding RunDiagnosticCommand}" Margin="0,0,0,4"/>
 
                                 <!-- Shown only after a run has finished, and cleared whenever the card is reset (leaving it, or running again). -->
                                 <Button Content="{Binding ReportButtonLabel}" Style="{StaticResource Vitals.FixButton}" HorizontalAlignment="Left" Margin="0,8,0,0"
@@ -277,8 +278,8 @@
                                                                    Visibility="{Binding ShowResult, Converter={StaticResource BoolToVis}}"/>
                                                         <Button Style="{StaticResource Vitals.FixButton}" Margin="0,8,0,0"
                                                                 Command="{Binding ApplyFixCommand}"
-                                                                Visibility="{Binding ShowFixArea, Converter={StaticResource BoolToVis}}"
-                                                                IsEnabled="{Binding FixApplied, Converter={StaticResource InvBool}}">
+                                                                AutomationProperties.Name="{Binding Label, StringFormat=Fix: {0}}"
+                                                                Visibility="{Binding ShowFixArea, Converter={StaticResource BoolToVis}}">
                                                             <TextBlock>
                                                                 <TextBlock.Style>
                                                                     <Style TargetType="TextBlock">
@@ -307,7 +308,7 @@
                                                             </TextBlock>
                                                         </Button>
                                                         <TextBlock Text="{Binding FixMessage}" Style="{StaticResource Vitals.Text.Body}" FontSize="11" Margin="0,4,0,0"
-                                                                   TextWrapping="Wrap"
+                                                                   TextWrapping="Wrap" views:LiveRegion.Announces="True"
                                                                    Visibility="{Binding HasFixMessage, Converter={StaticResource BoolToVis}}"/>
                                                     </StackPanel>
                                                 </Grid>
@@ -331,7 +332,7 @@
                                             </Style.Triggers>
                                         </Style>
                                     </Border.Style>
-                                    <TextBlock Text="{Binding SummaryText}" FontSize="12.5" TextWrapping="Wrap">
+                                    <TextBlock Text="{Binding SummaryText}" FontSize="12.5" TextWrapping="Wrap" views:LiveRegion.Announces="True">
                                         <TextBlock.Style>
                                             <Style TargetType="TextBlock">
                                                 <Setter Property="Foreground" Value="{StaticResource Vitals.TealLight.Brush}"/>
@@ -417,7 +418,7 @@
                                             </Grid>
 
                                             <ScrollViewer VerticalScrollBarVisibility="Auto">
-                                                <ItemsControl ItemsSource="{Binding Console.Lines}">
+                                                <ItemsControl ItemsSource="{Binding Console.Lines}" AutomationProperties.Name="Console output">
                                                     <ItemsControl.ItemTemplate>
                                                         <DataTemplate DataType="{x:Type models:ConsoleLine}">
                                                             <TextBlock Text="{Binding Text}" FontFamily="{StaticResource Vitals.Font.Mono}"

@@ -68,9 +68,12 @@ public partial class HomeViewModel : ObservableObject
     /// <summary>
     /// A standalone safety checkpoint, independent of any fix. Uses the same ConfirmationRequired path a risky fix would.
     /// </summary>
-    [RelayCommand]
+    /// <summary>Stays enabled while it works: a disabled button loses keyboard focus. The guard below stops a second press.</summary>
+    [RelayCommand(AllowConcurrentExecutions = true)]
     private async Task CreateRestorePoint()
     {
+        if (RestorePointInProgress) return;
+
         RestorePointInProgress = true;
         RestorePointMessage = string.Empty;
         try

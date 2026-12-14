@@ -3,7 +3,8 @@
              xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
              xmlns:vm="clr-namespace:RoninVitals.ViewModels"
              xmlns:conv="clr-namespace:RoninVitals.Converters"
-             xmlns:svc="clr-namespace:RoninVitals.Services">
+             xmlns:svc="clr-namespace:RoninVitals.Services"
+             xmlns:views="clr-namespace:RoninVitals.Views">
 
     <UserControl.Resources>
         <BooleanToVisibilityConverter x:Key="BoolToVis"/>
@@ -36,7 +37,7 @@
                     </ProgressBar.Foreground>
                 </ProgressBar>
                 <TextBlock Text="{Binding LoadingLabel}" FontFamily="{StaticResource Vitals.Font.Mono}" FontSize="12.5"
-                           Foreground="{StaticResource Vitals.Muted.Brush}"/>
+                           Foreground="{StaticResource Vitals.Muted.Brush}" views:LiveRegion.Announces="True"/>
             </StackPanel>
 
             <!-- Results -->
@@ -60,7 +61,7 @@
                                         <ColumnDefinition Width="Auto"/>
                                         <ColumnDefinition Width="*"/>
                                     </Grid.ColumnDefinitions>
-                                    <TextBlock Grid.Column="0" Text="{Binding VendorName}" FontFamily="{StaticResource Vitals.Font.Display}"
+                                    <TextBlock Grid.Column="0" Text="{Binding VendorName}" AutomationProperties.HeadingLevel="Level2" FontFamily="{StaticResource Vitals.Font.Display}"
                                                FontSize="12" FontWeight="SemiBold" Foreground="{StaticResource Vitals.Muted.Brush}"
                                                VerticalAlignment="Center" Margin="0,0,8,0"/>
                                     <Border Grid.Column="1" Height="1" Background="{StaticResource Vitals.Border.Brush}" VerticalAlignment="Center"/>
@@ -94,35 +95,8 @@
                                                         <ColumnDefinition Width="Auto"/>
                                                     </Grid.ColumnDefinitions>
 
-                                                    <Button Grid.Column="0" Command="{Binding ToggleSelectedCommand}" Margin="0,0,12,0"
-                                                            Visibility="{Binding IsSelectable, Converter={StaticResource BoolToVis}}"
-                                                            VerticalAlignment="Center">
-                                                        <Button.Style>
-                                                            <Style TargetType="Button">
-                                                                <Setter Property="FocusVisualStyle" Value="{StaticResource Vitals.FocusVisual}"/>
-                                                                <Setter Property="Cursor" Value="Hand"/>
-                                                                <Setter Property="Template">
-                                                                    <Setter.Value>
-                                                                        <ControlTemplate TargetType="Button">
-                                                                            <Border x:Name="Box" Width="19" Height="19" CornerRadius="6" BorderThickness="1.5"
-                                                                                    Background="{StaticResource Vitals.Surface3.Brush}" BorderBrush="{StaticResource Vitals.Border.Brush}">
-                                                                                <TextBlock x:Name="Check" Text="&#xE73E;" FontFamily="{StaticResource Vitals.Font.Icons}"
-                                                                                           FontSize="10" Foreground="{StaticResource Vitals.OnAccent.Brush}" HorizontalAlignment="Center" VerticalAlignment="Center"
-                                                                                           Visibility="Collapsed"/>
-                                                                            </Border>
-                                                                            <ControlTemplate.Triggers>
-                                                                                <DataTrigger Binding="{Binding IsChecked}" Value="True">
-                                                                                    <Setter TargetName="Box" Property="Background" Value="{StaticResource Vitals.Teal.Brush}"/>
-                                                                                    <Setter TargetName="Box" Property="BorderBrush" Value="{StaticResource Vitals.Teal.Brush}"/>
-                                                                                    <Setter TargetName="Check" Property="Visibility" Value="Visible"/>
-                                                                                </DataTrigger>
-                                                                            </ControlTemplate.Triggers>
-                                                                        </ControlTemplate>
-                                                                    </Setter.Value>
-                                                                </Setter>
-                                                            </Style>
-                                                        </Button.Style>
-                                                    </Button>
+                                                    <CheckBox Grid.Column="0" Style="{StaticResource Vitals.TickBox}" IsChecked="{Binding IsChecked}" Margin="0,0,12,0" VerticalAlignment="Center"
+                                                              AutomationProperties.Name="{Binding Name}" Visibility="{Binding IsSelectable, Converter={StaticResource BoolToVis}}"/>
                                                     <Border Grid.Column="0" Width="19" Height="19" CornerRadius="6" Opacity="0.3"
                                                             Background="{StaticResource Vitals.Surface3.Brush}" BorderBrush="{StaticResource Vitals.Border.Brush}" BorderThickness="1.5" Margin="0,0,12,0"
                                                             Visibility="{Binding IsSelectable, Converter={StaticResource InvBoolToVis}}"/>

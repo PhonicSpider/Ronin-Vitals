@@ -1,7 +1,8 @@
 <UserControl x:Class="RoninVitals.Views.ReportPreviewView"
              xmlns="http://schemas.microsoft.com/winfx/2006/xaml/presentation"
              xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
-             xmlns:wv2="clr-namespace:Microsoft.Web.WebView2.Wpf;assembly=Microsoft.Web.WebView2.Wpf">
+             xmlns:wv2="clr-namespace:Microsoft.Web.WebView2.Wpf;assembly=Microsoft.Web.WebView2.Wpf"
+             xmlns:views="clr-namespace:RoninVitals.Views">
 
     <UserControl.Resources>
         <BooleanToVisibilityConverter x:Key="BoolToVis"/>
@@ -13,7 +14,7 @@
 
     <!-- The report is shown in a window over the whole app. The dimmed layer swallows clicks, so nothing behind it can be used
          until the user chooses Go back or Save this Report. -->
-    <Grid Background="{StaticResource Vitals.Scrim.Brush}">
+    <Grid Background="{StaticResource Vitals.Scrim.Brush}" AutomationProperties.Name="{Binding Title}">
         <Border Margin="28" MaxWidth="1000" Background="{StaticResource Vitals.Surface.Brush}" BorderBrush="{StaticResource Vitals.Border.Brush}"
                 BorderThickness="1" CornerRadius="12">
             <Grid>
@@ -26,7 +27,7 @@
                 <StackPanel Grid.Row="0" Margin="20,16,20,12">
                     <TextBlock Text="REPORT" Style="{StaticResource Vitals.Text.Eyebrow}" HorizontalAlignment="Left" Margin="0,0,0,4"/>
                     <TextBlock Text="{Binding Title}" FontFamily="{StaticResource Vitals.Font.Display}" FontSize="17" FontWeight="SemiBold"
-                               Foreground="{StaticResource Vitals.Text.Brush}"/>
+                               Foreground="{StaticResource Vitals.Text.Brush}" AutomationProperties.HeadingLevel="Level1"/>
                     <TextBlock Text="This report hasn't been saved. Choose Save this Report to keep a copy."
                                Style="{StaticResource Vitals.Text.Body}" FontSize="11.5" Margin="0,2,0,0"/>
                 </StackPanel>
@@ -47,7 +48,7 @@
                     </Grid.ColumnDefinitions>
 
                     <TextBlock Grid.Column="0" Text="{Binding StatusMessage}" Style="{StaticResource Vitals.Text.Body}" FontSize="11.5"
-                               VerticalAlignment="Center" Margin="0,0,16,0" TextWrapping="Wrap"
+                               VerticalAlignment="Center" Margin="0,0,16,0" TextWrapping="Wrap" views:LiveRegion.Announces="True"
                                Visibility="{Binding HasStatusMessage, Converter={StaticResource BoolToVis}}"/>
 
                     <StackPanel Grid.Column="1" Orientation="Horizontal">

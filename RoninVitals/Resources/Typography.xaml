@@ -32,6 +32,12 @@
         <Setter Property="TextWrapping" Value="Wrap"/>
         <Setter Property="TextAlignment" Value="Center"/>
         <Setter Property="LineHeight" Value="36"/>
+        <Setter Property="AutomationProperties.HeadingLevel" Value="Level1"/>
+        <!-- Focusable only so a screen can put focus here when it opens; it is not a tab stop. -->
+        <Setter Property="Focusable" Value="True"/>
+        <Setter Property="KeyboardNavigation.IsTabStop" Value="False"/>
+        <!-- Dynamic because Controls.xaml, which defines it, loads after this file. -->
+        <Setter Property="FocusVisualStyle" Value="{DynamicResource Vitals.FocusVisual}"/>
     </Style>
 
     <Style x:Key="Vitals.Text.CardTitle" TargetType="TextBlock">

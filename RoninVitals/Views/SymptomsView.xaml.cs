@@ -1,7 +1,10 @@
 using System.ComponentModel;
 using System.Windows;
 using System.Windows.Controls;
+using System.Windows.Input;
+using System.Windows.Media;
 using System.Windows.Media.Animation;
+using System.Windows.Threading;
 using RoninVitals.ViewModels;
 
 namespace RoninVitals.Views;
@@ -42,7 +45,23 @@ public partial class SymptomsView : UserControl
         {
             if (args.PropertyName == nameof(SymptomCardViewModel.IsExpanded))
                 AnimateExpansion(panel, vm.IsExpanded);
+
+            // The header that was pressed stays put, so say what is new: take the user to the button that starts the checks.
+            if (args.PropertyName == nameof(SymptomCardViewModel.IsGatheringInfo) && !vm.IsGatheringInfo && vm.IsExpanded
+                && panel.Parent is Panel { IsKeyboardFocusWithin: true })
+                panel.Dispatcher.BeginInvoke(DispatcherPriority.Input, () => FindButton(panel, vm.RunDiagnosticCommand)?.Focus());
         };
+    }
+
+    private static Button? FindButton(DependencyObject parent, ICommand command)
+    {
+        for (var index = 0; index < VisualTreeHelper.GetChildrenCount(parent); index++)
+        {
+            var child = VisualTreeHelper.GetChild(parent, index);
+            if (child is Button button && button.Command == command) return button;
+            if (FindButton(child, command) is { } nested) return nested;
+        }
+        return null;
     }
 
     private static void AnimateExpansion(FrameworkElement panel, bool expand)
@@ -79,6 +98,8 @@ public partial class SymptomsView : UserControl
         }
         else
         {
+            if (panel.IsKeyboardFocusWithin && panel.Parent is Panel card && card.Children[0] is UIElement header) header.Focus();
+
             var currentHeight = panel.ActualHeight;
             panel.Height = currentHeight;
             panel.UpdateLayout();

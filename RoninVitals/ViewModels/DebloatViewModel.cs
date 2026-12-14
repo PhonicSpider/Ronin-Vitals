@@ -8,7 +8,11 @@ using RoninVitals.Services;
 
 namespace RoninVitals.ViewModels;
 
-public sealed record DebloatGroupViewModel(string Title, IReadOnlyList<DebloatRowViewModel> Rows);
+public sealed record DebloatGroupViewModel(string Title, IReadOnlyList<DebloatRowViewModel> Rows)
+{
+    /// <summary>A list item with no name of its own is announced as its class name, so the name comes from here.</summary>
+    public override string ToString() => Title;
+}
 
 /// <summary>
 /// The debloat screen: check where every item stands, let the person tick what they want gone, show it back

@@ -97,6 +97,44 @@ public class CheckCancellationTests
     }
 
     [Fact]
+    public async Task TheRunButtonStaysUsableWhileChecksRunSoKeyboardFocusIsKept()
+    {
+        var started = new ManualResetEventSlim();
+        var release = new ManualResetEventSlim();
+        var symptom = new Symptom
+        {
+            Id = "held",
+            Title = "Held",
+            Subtitle = "Held",
+            Checks =
+            [
+                new CheckDefinition
+                {
+                    Label = "Waits to be released",
+                    ScriptedStatus = CheckStatus.Pass,
+                    ResultText = "ok",
+                    RealCheck = () =>
+                    {
+                        started.Set();
+                        release.Wait(HangLimit);
+                        return new CheckResult(CheckStatus.Pass, "ok");
+                    },
+                },
+            ],
+        };
+        var card = new SymptomCardViewModel(symptom, _ => { }, () => { });
+
+        var run = card.RunDiagnosticCommand.ExecuteAsync(null);
+        Assert.True(started.Wait(HangLimit));
+
+        Assert.True(card.RunDiagnosticCommand.CanExecute(null));
+        Assert.Equal("Checking…", card.RunButtonLabel);
+
+        release.Set();
+        await run.WaitAsync(HangLimit);
+    }
+
+    [Fact]
     public async Task AToolIsNotEvenStartedForACheckThatWasAlreadyCalledOff()
     {
         using var callOff = new CancellationTokenSource();

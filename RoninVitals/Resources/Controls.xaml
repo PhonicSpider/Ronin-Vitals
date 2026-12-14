@@ -130,6 +130,43 @@
     <DropShadowEffect x:Key="Vitals.CardShadow" Color="{StaticResource Vitals.Teal.Color}"
                        Direction="233" ShadowDepth="5" BlurRadius="8" Opacity="0.4"/>
 
+    <!-- A plain list of items is not something to stop on: its rows are what hold the controls. -->
+    <Style TargetType="ItemsControl">
+        <Setter Property="Focusable" Value="False"/>
+    </Style>
+
+    <Style x:Key="Vitals.TickBox" TargetType="CheckBox">
+        <Setter Property="FocusVisualStyle" Value="{StaticResource Vitals.FocusVisual}"/>
+        <Setter Property="Cursor" Value="Hand"/>
+        <Setter Property="VerticalAlignment" Value="Top"/>
+        <Setter Property="Margin" Value="0,1,12,0"/>
+        <Setter Property="Template">
+            <Setter.Value>
+                <ControlTemplate TargetType="CheckBox">
+                    <Border x:Name="Box" Width="19" Height="19" CornerRadius="6" BorderThickness="1.5"
+                            Background="{StaticResource Vitals.Surface3.Brush}" BorderBrush="{StaticResource Vitals.MutedDim.Brush}">
+                        <TextBlock x:Name="Tick" Text="&#xE73E;" FontFamily="{StaticResource Vitals.Font.Icons}" FontSize="10"
+                                   Foreground="{StaticResource Vitals.OnAccent.Brush}"
+                                   HorizontalAlignment="Center" VerticalAlignment="Center" Visibility="Collapsed"/>
+                    </Border>
+                    <ControlTemplate.Triggers>
+                        <Trigger Property="IsChecked" Value="True">
+                            <Setter TargetName="Box" Property="Background" Value="{StaticResource Vitals.Teal.Brush}"/>
+                            <Setter TargetName="Box" Property="BorderBrush" Value="{StaticResource Vitals.Teal.Brush}"/>
+                            <Setter TargetName="Tick" Property="Visibility" Value="Visible"/>
+                        </Trigger>
+                        <Trigger Property="IsKeyboardFocused" Value="True">
+                            <Setter TargetName="Box" Property="BorderBrush" Value="{StaticResource Vitals.Blue.Brush}"/>
+                        </Trigger>
+                        <Trigger Property="IsEnabled" Value="False">
+                            <Setter TargetName="Box" Property="Opacity" Value="0.3"/>
+                        </Trigger>
+                    </ControlTemplate.Triggers>
+                </ControlTemplate>
+            </Setter.Value>
+        </Setter>
+    </Style>
+
     <!-- ── Pill toggle switch (Tech Mode). A ToggleButton so IsChecked binds directly -
          no click-handler plumbing needed. Track/thumb sized so the thumb's 20px travel
          plus its own 16px width plus the 3px margin on each side exactly fills the

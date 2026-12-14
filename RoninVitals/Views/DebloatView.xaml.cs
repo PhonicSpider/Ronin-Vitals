@@ -1,6 +1,7 @@
 using System.ComponentModel;
 using System.Windows;
 using System.Windows.Controls;
+using System.Windows.Threading;
 using RoninVitals.ViewModels;
 
 namespace RoninVitals.Views;
@@ -26,5 +27,8 @@ public partial class DebloatView : UserControl
             && sender is DebloatViewModel { ResultMessage: not null };
         if (hasNewResult || change.PropertyName == nameof(DebloatViewModel.IsReviewing))
             Scroller.ScrollToTop();
+
+        if (change.PropertyName == nameof(DebloatViewModel.IsReviewing) && sender is DebloatViewModel viewModel)
+            Dispatcher.BeginInvoke(DispatcherPriority.Input, () => (viewModel.IsReviewing ? MakeChangesButton : ReviewButton).Focus());
     }
 }
