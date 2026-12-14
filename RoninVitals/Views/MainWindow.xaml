@@ -7,7 +7,7 @@
         xmlns:models="clr-namespace:RoninVitals.Models"
         Title="Ronin Vitals"
         Icon="/Assets/icon.ico"
-        Width="1040" Height="760"
+        Width="1068" Height="912"
         MinWidth="860" MinHeight="620"
         WindowStartupLocation="CenterScreen">
 

@@ -64,7 +64,7 @@ public partial class MainWindow : Window
     /// <summary>The control that had focus is gone after the screen changes, which would send keyboard and screen reader users back to the top of the window.</summary>
     private void MoveFocus(Action moveFocus) => Dispatcher.BeginInvoke(DispatcherPriority.Input, moveFocus);
 
-    /// <summary>The design size is 1040 by 760, which does not fit a 1366 by 768 laptop at 125% scaling; shrink to the usable area when needed.</summary>
+    /// <summary>The design size is 1068 by 912, which does not fit a 1366 by 768 laptop at 125% scaling; shrink to the usable area when needed.</summary>
     private void FitToScreen()
     {
         var usableArea = SystemParameters.WorkArea;
