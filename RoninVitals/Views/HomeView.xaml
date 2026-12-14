@@ -45,7 +45,7 @@
         <TextBlock Text="RONIN VITALS" Style="{StaticResource Vitals.Text.Eyebrow}" Margin="0,0,0,6"/>
         <TextBlock Text="What area would you like to check?" Style="{StaticResource Vitals.Text.Headline}" Margin="0,0,0,24"/>
 
-        <UniformGrid Columns="4" Rows="1">
+        <UniformGrid Columns="4" Rows="1" Margin="0,0,-12,0">
             <!-- Network -->
             <Button Style="{StaticResource SectionTile}" Margin="0,0,12,0"
                     Command="{Binding OpenSectionCommand}" CommandParameter="{x:Static models:SectionKey.Network}"
@@ -106,7 +106,7 @@
             </Button>
 
             <!-- System -->
-            <Button Style="{StaticResource SectionTile}"
+            <Button Style="{StaticResource SectionTile}" Margin="0,0,12,0"
                     Command="{Binding OpenSectionCommand}" CommandParameter="{x:Static models:SectionKey.System}"
                     AutomationProperties.Name="System" AutomationProperties.HelpText="Windows, updates, and settings">
                 <StackPanel HorizontalAlignment="Left">
@@ -126,29 +126,28 @@
             </Button>
         </UniformGrid>
 
-        <Button Style="{StaticResource SectionTile}" Margin="0,12,0,0" HorizontalContentAlignment="Stretch"
-                Command="{Binding CreateRestorePointCommand}"
-                AutomationProperties.Name="Create a safety checkpoint"
-                AutomationProperties.HelpText="Makes a System Restore point you can roll back to">
-            <Grid>
-                <Grid.ColumnDefinitions>
-                    <ColumnDefinition Width="Auto"/>
-                    <ColumnDefinition Width="*"/>
-                </Grid.ColumnDefinitions>
-                <Border Style="{StaticResource IconWrap}" Width="34" Height="34" Background="{StaticResource Vitals.BlueDim.Brush}" Margin="0,0,14,0">
-                    <Viewbox Width="17" Height="17">
-                        <Canvas Width="24" Height="24">
-                            <Path Data="M12,3 L20,6.5 L20,12 C20,17 16.5,20.5 12,21.5 C7.5,20.5 4,17 4,12 L4,6.5 Z M9,12 L11,14 L15.5,9.5"
-                                  Stroke="{StaticResource Vitals.Blue.Brush}" StrokeThickness="1.7"
-                                  StrokeStartLineCap="Round" StrokeEndLineCap="Round" StrokeLineJoin="Round"/>
-                        </Canvas>
-                    </Viewbox>
-                </Border>
-                <StackPanel Grid.Column="1" VerticalAlignment="Center">
-                    <TextBlock FontFamily="{StaticResource Vitals.Font.Display}"
-                               FontSize="13.5" FontWeight="SemiBold" Foreground="{StaticResource Vitals.Text.Brush}">
-                        <TextBlock.Style>
-                            <Style TargetType="TextBlock">
+        <!-- A line under the four areas, then the tools as tiles in the same four columns. More tools mean more rows, not a longer list. -->
+        <Border x:Name="ToolsDivider" Height="1" Margin="0,20,0,20" Background="{StaticResource Vitals.Border.Brush}"/>
+
+        <UniformGrid Columns="4" Margin="0,0,-12,0">
+            <!-- Safety checkpoint -->
+            <Button Style="{StaticResource SectionTile}" Margin="0,0,12,12"
+                    Command="{Binding CreateRestorePointCommand}"
+                    AutomationProperties.Name="Create a safety checkpoint"
+                    AutomationProperties.HelpText="Makes a System Restore point you can roll back to">
+                <StackPanel HorizontalAlignment="Stretch">
+                    <Border Style="{StaticResource IconWrap}" HorizontalAlignment="Left" Background="{StaticResource Vitals.BlueDim.Brush}">
+                        <Viewbox Width="19" Height="19">
+                            <Canvas Width="24" Height="24">
+                                <Path Data="M12,3 L20,6.5 L20,12 C20,17 16.5,20.5 12,21.5 C7.5,20.5 4,17 4,12 L4,6.5 Z M9,12 L11,14 L15.5,9.5"
+                                      Stroke="{StaticResource Vitals.Blue.Brush}" StrokeThickness="1.7"
+                                      StrokeStartLineCap="Round" StrokeEndLineCap="Round" StrokeLineJoin="Round"/>
+                            </Canvas>
+                        </Viewbox>
+                    </Border>
+                    <TextBlock Margin="0,14,0,4" TextWrapping="Wrap" Style="{StaticResource Vitals.Text.CardTitle}">
+                        <TextBlock.Resources>
+                            <Style TargetType="TextBlock" BasedOn="{StaticResource Vitals.Text.CardTitle}">
                                 <Setter Property="Text" Value="Create a safety checkpoint"/>
                                 <Style.Triggers>
                                     <DataTrigger Binding="{Binding RestorePointInProgress}" Value="True">
@@ -156,93 +155,103 @@
                                     </DataTrigger>
                                 </Style.Triggers>
                             </Style>
-                        </TextBlock.Style>
+                        </TextBlock.Resources>
                     </TextBlock>
-                    <TextBlock Text="Makes a System Restore point you can roll back to"
-                               Style="{StaticResource Vitals.Text.Body}" FontSize="11.5" Margin="0,2,0,0"
+                    <TextBlock Text="Makes a System Restore point you can roll back to" TextWrapping="Wrap"
+                               Style="{StaticResource Vitals.Text.Body}" FontSize="12"
                                Visibility="{Binding HasRestorePointMessage, Converter={StaticResource InvBoolToVis}}"/>
-                    <TextBlock Text="{Binding RestorePointMessage}" Style="{StaticResource Vitals.Text.Body}" FontSize="11.5" Margin="0,2,0,0"
+                    <TextBlock Text="{Binding RestorePointMessage}" Style="{StaticResource Vitals.Text.Body}" FontSize="12"
                                TextWrapping="Wrap" views:LiveRegion.Announces="True" Visibility="{Binding HasRestorePointMessage, Converter={StaticResource BoolToVis}}"/>
-                    <TextBlock Text="{Binding EarlierRestorePointNotice}" Style="{StaticResource Vitals.Text.Body}" FontSize="11.5" Margin="0,4,0,0"
+                    <TextBlock Text="{Binding EarlierRestorePointNotice}" Style="{StaticResource Vitals.Text.Body}" FontSize="12" Margin="0,4,0,0"
                                Foreground="{StaticResource Vitals.YellowLight.Brush}" TextWrapping="Wrap"
                                Visibility="{Binding HasEarlierRestorePointNotice, Converter={StaticResource BoolToVis}}"/>
                 </StackPanel>
-            </Grid>
-        </Button>
+            </Button>
 
-        <Button Style="{StaticResource SectionTile}" Margin="0,12,0,0" HorizontalContentAlignment="Stretch"
-                Command="{Binding OpenSectionCommand}" CommandParameter="{x:Static models:SectionKey.Security}"
-                AutomationProperties.Name="Security checks"
-                AutomationProperties.HelpText="Look for malware, risky files, open ports and scheduled tasks, then save a report you can go through later">
-            <Grid>
-                <Grid.ColumnDefinitions>
-                    <ColumnDefinition Width="Auto"/>
-                    <ColumnDefinition Width="*"/>
-                </Grid.ColumnDefinitions>
-                <Border Style="{StaticResource IconWrap}" Width="34" Height="34" Background="{StaticResource Vitals.BlueDim.Brush}" Margin="0,0,14,0">
-                    <Viewbox Width="17" Height="17">
-                        <Canvas Width="24" Height="24">
-                            <!-- magnifier with an exclamation mark inside -->
-                            <Ellipse Canvas.Left="4" Canvas.Top="4" Width="12" Height="12"
-                                     Stroke="{StaticResource Vitals.Blue.Brush}" StrokeThickness="1.8"/>
-                            <Path Data="M14.5,14.5 L20,20 M10,7.5 L10,10.8 M10,12.6 L10,12.7"
-                                  Stroke="{StaticResource Vitals.Blue.Brush}" StrokeThickness="1.8"
-                                  StrokeStartLineCap="Round" StrokeEndLineCap="Round"/>
-                        </Canvas>
-                    </Viewbox>
-                </Border>
-                <StackPanel Grid.Column="1" VerticalAlignment="Center">
-                    <TextBlock Text="Security checks" FontFamily="{StaticResource Vitals.Font.Display}"
-                               FontSize="13.5" FontWeight="SemiBold" Foreground="{StaticResource Vitals.Text.Brush}"/>
-                    <TextBlock Text="Look for malware, risky files, open ports and scheduled tasks - then save a report you can go through later"
-                               Style="{StaticResource Vitals.Text.Body}" FontSize="11.5" Margin="0,2,0,0"/>
+            <!-- Security checks -->
+            <Button Style="{StaticResource SectionTile}" Margin="0,0,12,12"
+                    Command="{Binding OpenSectionCommand}" CommandParameter="{x:Static models:SectionKey.Security}"
+                    AutomationProperties.Name="Security checks"
+                    AutomationProperties.HelpText="Look for malware, risky files, open ports and scheduled tasks, then save a report you can go through later">
+                <StackPanel HorizontalAlignment="Stretch">
+                    <Border Style="{StaticResource IconWrap}" HorizontalAlignment="Left" Background="{StaticResource Vitals.BlueDim.Brush}">
+                        <Viewbox Width="19" Height="19">
+                            <Canvas Width="24" Height="24">
+                                <!-- magnifier with an exclamation mark inside -->
+                                <Ellipse Canvas.Left="4" Canvas.Top="4" Width="12" Height="12"
+                                         Stroke="{StaticResource Vitals.Blue.Brush}" StrokeThickness="1.8"/>
+                                <Path Data="M14.5,14.5 L20,20 M10,7.5 L10,10.8 M10,12.6 L10,12.7"
+                                      Stroke="{StaticResource Vitals.Blue.Brush}" StrokeThickness="1.8"
+                                      StrokeStartLineCap="Round" StrokeEndLineCap="Round"/>
+                            </Canvas>
+                        </Viewbox>
+                    </Border>
+                    <TextBlock Text="Security checks" Style="{StaticResource Vitals.Text.CardTitle}" Margin="0,14,0,4" TextWrapping="Wrap"/>
+                    <TextBlock Text="Malware, risky files, open ports and scheduled tasks, with a report to keep"
+                               Style="{StaticResource Vitals.Text.Body}" FontSize="12" TextWrapping="Wrap"/>
                 </StackPanel>
-            </Grid>
-        </Button>
+            </Button>
 
-        <Button Style="{StaticResource SectionTile}" Margin="0,12,0,0" HorizontalContentAlignment="Stretch"
-                Command="{Binding OpenDebloatCommand}" AutomationProperties.Name="Debloat Windows"
-                AutomationProperties.HelpText="Remove preinstalled apps and switch off ads, tracking and AI extras. You choose each one.">
-            <Grid>
-                <Grid.ColumnDefinitions>
-                    <ColumnDefinition Width="Auto"/>
-                    <ColumnDefinition Width="*"/>
-                </Grid.ColumnDefinitions>
-                <Border Style="{StaticResource IconWrap}" Width="34" Height="34" Background="{StaticResource Vitals.BlueDim.Brush}" Margin="0,0,14,0">
-                    <Viewbox Width="17" Height="17">
-                        <Canvas Width="24" Height="24">
-                            <!-- bin: lid, body and two ribs -->
-                            <Path Data="M4,7 L20,7 M9,7 L9,4 L15,4 L15,7 M6,7 L7,20 L17,20 L18,7 M10,11 L10,16 M14,11 L14,16"
-                                  Stroke="{StaticResource Vitals.Blue.Brush}" StrokeThickness="1.8"
-                                  StrokeStartLineCap="Round" StrokeEndLineCap="Round" StrokeLineJoin="Round"/>
-                        </Canvas>
-                    </Viewbox>
-                </Border>
-                <StackPanel Grid.Column="1" VerticalAlignment="Center">
-                    <TextBlock Text="Debloat Windows" FontFamily="{StaticResource Vitals.Font.Display}"
-                               FontSize="13.5" FontWeight="SemiBold" Foreground="{StaticResource Vitals.Text.Brush}"/>
-                    <TextBlock Text="Remove preinstalled apps and switch off ads, tracking and AI extras - you choose each one"
-                               Style="{StaticResource Vitals.Text.Body}" FontSize="11.5" Margin="0,2,0,0"/>
+            <!-- Debloat Windows -->
+            <Button Style="{StaticResource SectionTile}" Margin="0,0,12,12"
+                    Command="{Binding OpenDebloatCommand}" AutomationProperties.Name="Debloat Windows"
+                    AutomationProperties.HelpText="Remove preinstalled apps and switch off ads, tracking and AI extras. You choose each one.">
+                <StackPanel HorizontalAlignment="Stretch">
+                    <Border Style="{StaticResource IconWrap}" HorizontalAlignment="Left" Background="{StaticResource Vitals.BlueDim.Brush}">
+                        <Viewbox Width="19" Height="19">
+                            <Canvas Width="24" Height="24">
+                                <!-- bin: lid, body and two ribs -->
+                                <Path Data="M4,7 L20,7 M9,7 L9,4 L15,4 L15,7 M6,7 L7,20 L17,20 L18,7 M10,11 L10,16 M14,11 L14,16"
+                                      Stroke="{StaticResource Vitals.Blue.Brush}" StrokeThickness="1.8"
+                                      StrokeStartLineCap="Round" StrokeEndLineCap="Round" StrokeLineJoin="Round"/>
+                            </Canvas>
+                        </Viewbox>
+                    </Border>
+                    <TextBlock Text="Debloat Windows" Style="{StaticResource Vitals.Text.CardTitle}" Margin="0,14,0,4" TextWrapping="Wrap"/>
+                    <TextBlock Text="Remove preinstalled apps and switch off ads and tracking. You choose each one"
+                               Style="{StaticResource Vitals.Text.Body}" FontSize="12" TextWrapping="Wrap"/>
                 </StackPanel>
-            </Grid>
-        </Button>
+            </Button>
 
-        <!-- Cards supplied by optional modules. Collapsed, and taking no space, when there are none. -->
-        <ItemsControl ItemsSource="{Binding ModuleCards}"
+            <!-- Analyzer -->
+            <Button Style="{StaticResource SectionTile}" Margin="0,0,12,12"
+                    Command="{Binding OpenAnalyzerCommand}" AutomationProperties.Name="Analyzer"
+                    AutomationProperties.HelpText="Scan a drive or folder to see what is taking up the space. It only reads and never changes anything.">
+                <StackPanel HorizontalAlignment="Stretch">
+                    <Border Style="{StaticResource IconWrap}" HorizontalAlignment="Left" Background="{StaticResource Vitals.TealDim.Brush}">
+                        <Viewbox Width="19" Height="19">
+                            <Canvas Width="24" Height="24">
+                                <!-- a magnifier over a pie slice: scanning for what takes the space -->
+                                <Path Data="M10.5,4 A6.5,6.5 0 1 0 10.5,17 A6.5,6.5 0 1 0 10.5,4 M10.5,10.5 L10.5,4 M10.5,10.5 L16,13.8 M15.5,15.5 L21,21"
+                                      Stroke="{StaticResource Vitals.Teal.Brush}" StrokeThickness="1.8"
+                                      StrokeStartLineCap="Round" StrokeEndLineCap="Round" StrokeLineJoin="Round"/>
+                            </Canvas>
+                        </Viewbox>
+                    </Border>
+                    <TextBlock Text="Analyzer" Style="{StaticResource Vitals.Text.CardTitle}" Margin="0,14,0,4" TextWrapping="Wrap"/>
+                    <TextBlock Text="See what is taking up the space on a drive or in a folder. It only reads"
+                               Style="{StaticResource Vitals.Text.Body}" FontSize="12" TextWrapping="Wrap"/>
+                </StackPanel>
+            </Button>
+        </UniformGrid>
+
+        <!-- Tiles supplied by optional modules, in the same four columns. Collapsed, and taking no space, when there are none. -->
+        <ItemsControl ItemsSource="{Binding ModuleCards}" Margin="0,0,-12,0"
                       Visibility="{Binding HasModuleCards, Converter={StaticResource BoolToVis}}">
+            <ItemsControl.ItemsPanel>
+                <ItemsPanelTemplate>
+                    <UniformGrid Columns="4"/>
+                </ItemsPanelTemplate>
+            </ItemsControl.ItemsPanel>
             <ItemsControl.ItemTemplate>
                 <DataTemplate>
-                    <Button Style="{StaticResource SectionTile}" Margin="0,12,0,0" HorizontalContentAlignment="Stretch"
+                    <Button Style="{StaticResource SectionTile}" Margin="0,0,12,12"
                             Command="{Binding DataContext.OpenModuleCardCommand, RelativeSource={RelativeSource AncestorType=ItemsControl}}"
                             CommandParameter="{Binding}"
                             AutomationProperties.Name="{Binding Title}" AutomationProperties.HelpText="{Binding Subtitle}">
-                        <Grid>
-                            <Grid.ColumnDefinitions>
-                                <ColumnDefinition Width="Auto"/>
-                                <ColumnDefinition Width="*"/>
-                            </Grid.ColumnDefinitions>
-                            <Border Style="{StaticResource IconWrap}" Width="34" Height="34" Background="{StaticResource Vitals.BlueDim.Brush}" Margin="0,0,14,0">
-                                <Viewbox Width="17" Height="17">
+                        <StackPanel HorizontalAlignment="Stretch">
+                            <Border Style="{StaticResource IconWrap}" HorizontalAlignment="Left" Background="{StaticResource Vitals.BlueDim.Brush}">
+                                <Viewbox Width="19" Height="19">
                                     <Canvas Width="24" Height="24">
                                         <Path Data="{Binding IconPathData}"
                                               Stroke="{StaticResource Vitals.Blue.Brush}" StrokeThickness="1.8"
@@ -250,13 +259,9 @@
                                     </Canvas>
                                 </Viewbox>
                             </Border>
-                            <StackPanel Grid.Column="1" VerticalAlignment="Center">
-                                <TextBlock Text="{Binding Title}" FontFamily="{StaticResource Vitals.Font.Display}"
-                                           FontSize="13.5" FontWeight="SemiBold" Foreground="{StaticResource Vitals.Text.Brush}"/>
-                                <TextBlock Text="{Binding Subtitle}"
-                                           Style="{StaticResource Vitals.Text.Body}" FontSize="11.5" Margin="0,2,0,0"/>
-                            </StackPanel>
-                        </Grid>
+                            <TextBlock Text="{Binding Title}" Style="{StaticResource Vitals.Text.CardTitle}" Margin="0,14,0,4" TextWrapping="Wrap"/>
+                            <TextBlock Text="{Binding Subtitle}" Style="{StaticResource Vitals.Text.Body}" FontSize="12" TextWrapping="Wrap"/>
+                        </StackPanel>
                     </Button>
                 </DataTemplate>
             </ItemsControl.ItemTemplate>

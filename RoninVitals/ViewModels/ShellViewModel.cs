@@ -127,7 +127,7 @@ public partial class ShellViewModel : ObservableObject
         CurrentView = CreateHome();
     }
 
-    private HomeViewModel CreateHome() => new(NavigateToSection, NavigateToDrivers, _moduleCards, OpenModuleCard, NavigateToDebloat, RestorePointService.DescribeRecentPointAsync);
+    private HomeViewModel CreateHome() => new(NavigateToSection, NavigateToDrivers, _moduleCards, OpenModuleCard, NavigateToDebloat, RestorePointService.DescribeRecentPointAsync, NavigateToAnalyzer);
 
     /// <summary>Initializes the discovered modules and gathers their cards in module order. Modules that fail are skipped.</summary>
     private IReadOnlyList<ModuleCard> InitializeModules(IReadOnlyList<IFeatureModule> discovered)
@@ -180,6 +180,12 @@ public partial class ShellViewModel : ObservableObject
         var debloatViewModel = new DebloatViewModel(NavigateHome);
         CurrentView = debloatViewModel;
         await debloatViewModel.LoadAsync();
+    }
+
+    private async void NavigateToAnalyzer()
+    {
+        if (!await LeaveGuard.CanLeaveAsync(CurrentView)) return;
+        CurrentView = new AnalyzerViewModel(NavigateHome);
     }
 
     private async void NavigateToDrivers()

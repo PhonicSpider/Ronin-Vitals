@@ -1,0 +1,8 @@
+<ResourceDictionary xmlns="http://schemas.microsoft.com/winfx/2006/xaml/presentation"
+                    xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml">
+
+    <!-- One DataTemplate per tool panel goes here, keyed by the type of the object the tool's CreatePanel returns:
+         <DataTemplate DataType="{x:Type tools:LargestFilesPanel}"> ... </DataTemplate>
+         The Analyzer screen shows whichever panel is open through these, so it never needs editing when a tool is added. -->
+
+</ResourceDictionary>

@@ -24,6 +24,9 @@ public class XamlLoadTests
     public void TheSymptomsScreenLoads() => UiThread.Run(() => Assert.NotNull(new SymptomsView()));
 
     [Fact]
+    public void TheAnalyzerScreenLoads() => UiThread.Run(() => Assert.NotNull(new AnalyzerView()));
+
+    [Fact]
     public void TheHomeScreenLoads() => UiThread.Run(() => Assert.NotNull(new HomeView()));
 
     [Fact]

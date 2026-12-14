@@ -13,6 +13,17 @@ public class HomeViewModelModuleTests
         new(_ => { }, () => { }, cards, open);
 
     [Fact]
+    public void TheAnalyzerTileOpensTheAnalyzer()
+    {
+        var opened = false;
+        var vm = new HomeViewModel(_ => { }, () => { }, navigateToAnalyzer: () => opened = true);
+
+        vm.OpenAnalyzerCommand.Execute(null);
+
+        Assert.True(opened);
+    }
+
+    [Fact]
     public void ModuleCards_IsEmpty_WhenNoneGiven()
     {
         var vm = Create();

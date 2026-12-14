@@ -73,7 +73,7 @@ public class ScreenReaderTests
     {
         var buttons = AllButtons(new HomeView()).ToList();
 
-        Assert.Equal(7, buttons.Count);
+        Assert.Equal(8, buttons.Count);
         Assert.All(buttons, button => Assert.False(string.IsNullOrWhiteSpace(AutomationProperties.GetName(button)), "a home tile has no name"));
     });
 
@@ -106,6 +106,47 @@ public class ScreenReaderTests
 
         Assert.False(reference.IsAlive);
     }
+
+    [Fact]
+    public void EveryButtonOnTheAnalyzerScreenHasAName() => UiThread.Run(() =>
+    {
+        // Bound, because the log button's name comes from its state.
+        var model = new AnalyzerViewModel(() => { }, scanner: null!, () => [], () => null, _ => { });
+        var view = new AnalyzerView { DataContext = model };
+        view.Measure(new Size(900, 640));
+        view.Arrange(new Rect(0, 0, 900, 640));
+        view.UpdateLayout();
+        var buttons = AllButtons(view).ToList();
+
+        Assert.NotEmpty(buttons);
+        Assert.All(buttons, button => Assert.False(
+            string.IsNullOrWhiteSpace(AutomationProperties.GetName(button)) && button.Content is not string { Length: > 0 },
+            "an Analyzer button has no name"));
+    });
+
+    [Fact]
+    public void TheAnalyzerHeadlineIsAHeadingAndThePathBoxHasAName() => UiThread.Run(() =>
+    {
+        var view = new AnalyzerView();
+
+        var headline = (TextBlock)view.FindName("Headline");
+        var pathBox = (ComboBox)view.FindName("PathBox");
+
+        Assert.Same(Application.Current.FindResource("Vitals.Text.Headline"), headline.Style);
+        Assert.False(string.IsNullOrWhiteSpace(AutomationProperties.GetName(pathBox)));
+        Assert.True(pathBox.IsEditable);
+    });
+
+    [Fact]
+    public void TheAnalyzerLogIsANamedListAndNotALiveRegion() => UiThread.Run(() =>
+    {
+        var view = new AnalyzerView();
+
+        var log = (ListBox)view.FindName("LogList");
+
+        Assert.False(string.IsNullOrWhiteSpace(AutomationProperties.GetName(log)));
+        Assert.Equal(AutomationLiveSetting.Off, AutomationProperties.GetLiveSetting(log));
+    });
 
     private static IEnumerable<Button> AllButtons(DependencyObject parent)
     {

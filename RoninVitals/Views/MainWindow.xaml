@@ -31,6 +31,9 @@
         <DataTemplate DataType="{x:Type vm:DebloatViewModel}">
             <views:DebloatView/>
         </DataTemplate>
+        <DataTemplate DataType="{x:Type vm:AnalyzerViewModel}">
+            <views:AnalyzerView/>
+        </DataTemplate>
 
         <!-- Network/CPU/RAM row - fixed-width pills in a WrapPanel. The Viewbox needs an
              explicit Width here: WrapPanel measures children with infinite available width,
