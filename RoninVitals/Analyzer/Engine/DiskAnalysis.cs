@@ -34,7 +34,10 @@ public static class DiskAnalysis
             .ToList();
     }
 
-    /// <summary>Folders with nothing in them at all, sorted by path. A folder that holds only empty folders is not counted.</summary>
+    /// <summary>
+    /// Folders with nothing in them at all, sorted by path. A folder that holds only empty folders is not counted, and neither is a link,
+    /// a folder that could not be read or one whose contents are not listed, because those only look empty.
+    /// </summary>
     public static List<DiskNode> FindEmptyFolders(DiskNode root)
     {
         var emptyFolders = new List<DiskNode>();
@@ -44,7 +47,10 @@ public static class DiskAnalysis
             var node = pending.Pop();
             if (!node.IsDirectory) continue;
 
-            if (node.Children.Count == 0) emptyFolders.Add(node);
+            if (node.Children.Count == 0)
+            {
+                if (!node.IsLink && !node.WasUnreadable && !node.HasUnlistedContents) emptyFolders.Add(node);
+            }
             else foreach (var child in node.Children) pending.Push(child);
         }
 

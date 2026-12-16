@@ -234,43 +234,100 @@
             </Setter>
         </Style>
 
-        <Style x:Key="ToolButton" TargetType="Button">
+        <!-- A square icon button for a quick action on the results. A toggle shows as pressed while its view is on. -->
+        <Style x:Key="ActionButton" TargetType="ButtonBase">
             <Setter Property="FocusVisualStyle" Value="{StaticResource Vitals.FocusVisual}"/>
             <Setter Property="Cursor" Value="Hand"/>
-            <Setter Property="Margin" Value="0,0,8,8"/>
+            <Setter Property="Width" Value="38"/>
+            <Setter Property="Height" Value="38"/>
+            <Setter Property="Margin" Value="0,0,6,0"/>
+            <EventSetter Event="MouseEnter" Handler="OnActionPointed"/>
+            <EventSetter Event="MouseLeave" Handler="OnActionLeft"/>
+            <EventSetter Event="GotKeyboardFocus" Handler="OnActionPointed"/>
+            <EventSetter Event="LostKeyboardFocus" Handler="OnActionLeft"/>
+            <Setter Property="Template">
+                <Setter.Value>
+                    <ControlTemplate TargetType="ButtonBase">
+                        <Border x:Name="Frame" CornerRadius="9" BorderThickness="2"
+                                Background="{StaticResource Vitals.Surface.Brush}" BorderBrush="{StaticResource Vitals.Border.Brush}">
+                            <Viewbox Width="24" Height="24" HorizontalAlignment="Center" VerticalAlignment="Center">
+                                <Canvas Width="24" Height="24">
+                                    <Path Data="{Binding IconPathData}" Fill="{StaticResource Vitals.Teal.Brush}"/>
+                                </Canvas>
+                            </Viewbox>
+                        </Border>
+                        <ControlTemplate.Triggers>
+                            <Trigger Property="IsMouseOver" Value="True">
+                                <Setter TargetName="Frame" Property="BorderBrush" Value="{StaticResource Vitals.BorderHover.Brush}"/>
+                            </Trigger>
+                            <Trigger Property="ToggleButton.IsChecked" Value="True">
+                                <Setter TargetName="Frame" Property="BorderBrush" Value="{StaticResource Vitals.Teal.Brush}"/>
+                                <Setter TargetName="Frame" Property="Background" Value="{StaticResource Vitals.Surface3.Brush}"/>
+                            </Trigger>
+                            <Trigger Property="IsEnabled" Value="False">
+                                <Setter TargetName="Frame" Property="Opacity" Value="0.45"/>
+                            </Trigger>
+                        </ControlTemplate.Triggers>
+                    </ControlTemplate>
+                </Setter.Value>
+            </Setter>
+        </Style>
+
+        <!-- One tab for a tool. A tab for a tool that needs a scan is dimmed and can't be picked until there is one. -->
+        <Style x:Key="ToolTab" TargetType="TabItem">
+            <Setter Property="IsEnabled" Value="{Binding IsAvailable}"/>
+            <Setter Property="AutomationProperties.Name" Value="{Binding Title}"/>
+            <Setter Property="AutomationProperties.HelpText" Value="{Binding HelpText}"/>
+            <Setter Property="ToolTip" Value="{Binding HelpText}"/>
+            <Setter Property="ToolTipService.ShowOnDisabled" Value="True"/>
+            <Setter Property="FocusVisualStyle" Value="{StaticResource Vitals.FocusVisual}"/>
+            <Setter Property="Cursor" Value="Hand"/>
             <EventSetter Event="MouseEnter" Handler="OnToolPointed"/>
             <EventSetter Event="MouseLeave" Handler="OnToolLeft"/>
             <EventSetter Event="GotKeyboardFocus" Handler="OnToolPointed"/>
             <EventSetter Event="LostKeyboardFocus" Handler="OnToolLeft"/>
             <Setter Property="Template">
                 <Setter.Value>
-                    <ControlTemplate TargetType="Button">
-                        <Border x:Name="Card" Width="104" MinHeight="64" Padding="8,8,8,7" CornerRadius="10" BorderThickness="2"
+                    <ControlTemplate TargetType="TabItem">
+                        <Border x:Name="Tab" Margin="0,0,4,4" Padding="8,3" CornerRadius="8" BorderThickness="2"
                                 Background="{StaticResource Vitals.Surface.Brush}" BorderBrush="{StaticResource Vitals.Border.Brush}">
-                            <StackPanel HorizontalAlignment="Center">
-                                <Viewbox Width="20" Height="20" HorizontalAlignment="Center">
+                            <StackPanel Orientation="Horizontal">
+                                <Viewbox Width="24" Height="24" VerticalAlignment="Center">
                                     <Canvas Width="24" Height="24">
-                                        <Path x:Name="Icon" Data="{Binding IconPathData}" Stroke="{StaticResource Vitals.Teal.Brush}" StrokeThickness="1.8"
-                                              StrokeStartLineCap="Round" StrokeEndLineCap="Round" StrokeLineJoin="Round"/>
+                                        <Path Data="{Binding IconPathData}" Fill="{StaticResource Vitals.Teal.Brush}"/>
                                     </Canvas>
                                 </Viewbox>
-                                <TextBlock Text="{Binding Title}" Margin="0,5,0,0" TextAlignment="Center" TextTrimming="CharacterEllipsis"
-                                           FontFamily="{StaticResource Vitals.Font.Body.SemiBold}" FontSize="11.5" FontWeight="SemiBold"
-                                           Foreground="{StaticResource Vitals.Text.Brush}"/>
+                                <TextBlock Text="{Binding Title}" Margin="7,0,0,0" VerticalAlignment="Center" FontFamily="{StaticResource Vitals.Font.Body.SemiBold}"
+                                           FontSize="12" FontWeight="SemiBold" Foreground="{StaticResource Vitals.Text.Brush}"/>
                             </StackPanel>
                         </Border>
                         <ControlTemplate.Triggers>
-                            <DataTrigger Binding="{Binding IsSelected}" Value="True">
-                                <Setter TargetName="Card" Property="BorderBrush" Value="{StaticResource Vitals.Teal.Brush}"/>
-                                <Setter TargetName="Card" Property="Background" Value="{StaticResource Vitals.Surface2.Brush}"/>
-                            </DataTrigger>
-                            <DataTrigger Binding="{Binding IsAvailable}" Value="False">
-                                <Setter TargetName="Card" Property="Opacity" Value="0.55"/>
-                            </DataTrigger>
                             <Trigger Property="IsMouseOver" Value="True">
-                                <Setter TargetName="Card" Property="BorderBrush" Value="{StaticResource Vitals.BorderHover.Brush}"/>
+                                <Setter TargetName="Tab" Property="BorderBrush" Value="{StaticResource Vitals.BorderHover.Brush}"/>
+                            </Trigger>
+                            <Trigger Property="IsSelected" Value="True">
+                                <Setter TargetName="Tab" Property="BorderBrush" Value="{StaticResource Vitals.Teal.Brush}"/>
+                                <Setter TargetName="Tab" Property="Background" Value="{StaticResource Vitals.Surface3.Brush}"/>
+                            </Trigger>
+                            <Trigger Property="IsEnabled" Value="False">
+                                <Setter TargetName="Tab" Property="Opacity" Value="0.55"/>
                             </Trigger>
                         </ControlTemplate.Triggers>
+                    </ControlTemplate>
+                </Setter.Value>
+            </Setter>
+        </Style>
+
+        <!-- Just the row of tabs, which stack into more rows when the pane is too narrow. The panel for the open tab is drawn separately below. -->
+        <Style x:Key="ToolTabs" TargetType="TabControl">
+            <Setter Property="Background" Value="Transparent"/>
+            <Setter Property="BorderThickness" Value="0"/>
+            <Setter Property="Padding" Value="0"/>
+            <Setter Property="ItemContainerStyle" Value="{StaticResource ToolTab}"/>
+            <Setter Property="Template">
+                <Setter.Value>
+                    <ControlTemplate TargetType="TabControl">
+                        <TabPanel IsItemsHost="True" Background="Transparent"/>
                     </ControlTemplate>
                 </Setter.Value>
             </Setter>
@@ -321,10 +378,9 @@
             <RowDefinition Height="Auto"/>
             <RowDefinition Height="Auto"/>
             <RowDefinition Height="Auto"/>
-            <RowDefinition Height="Auto"/>
-            <RowDefinition x:Name="MainRow" Height="2*" MinHeight="150"/>
+            <RowDefinition x:Name="MainRow" Height="18*" MinHeight="150"/>
             <RowDefinition x:Name="SplitterRow" Height="8"/>
-            <RowDefinition x:Name="LogRow" Height="*" MinHeight="64"/>
+            <RowDefinition x:Name="LogRow" Height="5*" MinHeight="76"/>
         </Grid.RowDefinitions>
 
         <Button Grid.Row="0" Content="All areas" Command="{Binding BackCommand}" Style="{StaticResource Vitals.BackButton}"/>
@@ -357,24 +413,42 @@
                     Visibility="{Binding IsScanning, Converter={StaticResource BoolToVis}}"/>
         </Grid>
 
-        <StackPanel Grid.Row="3" Margin="0,8,0,8" MinHeight="20">
-            <ItemsControl x:Name="ToolStrip" ItemsSource="{Binding ToolItems}" AutomationProperties.Name="Tools"
-                          Visibility="{Binding HasTools, Converter={StaticResource BoolToVis}}">
+        <!-- The top band holds the action bar and messages on the left and the tool tabs on the right, over the tools panel they open. -->
+        <Grid Grid.Row="3" Margin="0,8,0,0">
+            <Grid.ColumnDefinitions>
+                <ColumnDefinition x:Name="TreeColumn" Width="5*" MinWidth="260"/>
+                <ColumnDefinition Width="10"/>
+                <ColumnDefinition x:Name="ToolColumn" Width="3*" MinWidth="200"/>
+            </Grid.ColumnDefinitions>
+            <Grid.RowDefinitions>
+                <RowDefinition Height="Auto"/>
+                <RowDefinition Height="*"/>
+            </Grid.RowDefinitions>
+
+        <StackPanel Grid.ColumnSpan="2" Margin="0,0,10,8" MinHeight="20">
+            <ItemsControl x:Name="ActionBar" ItemsSource="{Binding ActionItems}" AutomationProperties.Name="Actions on the results"
+                          Visibility="{Binding HasActions, Converter={StaticResource BoolToVis}}">
                 <ItemsControl.ItemsPanel>
                     <ItemsPanelTemplate>
                         <WrapPanel/>
                     </ItemsPanelTemplate>
                 </ItemsControl.ItemsPanel>
                 <ItemsControl.ItemTemplate>
-                    <DataTemplate DataType="{x:Type vm:AnalyzerToolItem}">
-                        <Button Style="{StaticResource ToolButton}" Command="{Binding DataContext.SelectToolCommand, RelativeSource={RelativeSource AncestorType=UserControl}}"
-                                CommandParameter="{Binding Tool}" AutomationProperties.Name="{Binding Title}" AutomationProperties.HelpText="{Binding HelpText}"
-                                ToolTip="{Binding HelpText}"/>
+                    <DataTemplate DataType="{x:Type vm:AnalyzerActionItem}">
+                        <Grid>
+                            <Button Style="{StaticResource ActionButton}" Command="{Binding RunCommand}" AutomationProperties.Name="{Binding Title}"
+                                    AutomationProperties.HelpText="{Binding HelpText}" ToolTip="{Binding Title}" ToolTipService.ShowOnDisabled="True"
+                                    Visibility="{Binding IsToggle, Converter={StaticResource InvBoolToVis}}"/>
+                            <ToggleButton Style="{StaticResource ActionButton}" IsChecked="{Binding IsChecked, Mode=TwoWay}" IsEnabled="{Binding IsAvailable}"
+                                          AutomationProperties.Name="{Binding Title}" AutomationProperties.HelpText="{Binding HelpText}"
+                                          ToolTip="{Binding Title}" ToolTipService.ShowOnDisabled="True"
+                                          Visibility="{Binding IsToggle, Converter={StaticResource BoolToVis}}"/>
+                        </Grid>
                     </DataTemplate>
                 </ItemsControl.ItemTemplate>
             </ItemsControl>
-            <TextBlock x:Name="ToolCaption" Text="{Binding FocusedToolDescription}" Style="{StaticResource Vitals.Text.Body}" TextAlignment="Left"
-                       Margin="0,0,0,6" Visibility="{Binding HasTools, Converter={StaticResource BoolToVis}}"/>
+            <TextBlock x:Name="ToolCaption" Text="{Binding CaptionText}" Style="{StaticResource Vitals.Text.Body}" TextAlignment="Left"
+                       Margin="0,6,0,6"/>
             <TextBlock x:Name="ToolMessageText" Text="{Binding ToolMessage}" Style="{StaticResource Vitals.Text.Body}" Foreground="{StaticResource Vitals.Yellow.Brush}"
                        TextAlignment="Left" views:LiveRegion.Announces="True"
                        Visibility="{Binding HasToolMessage, Converter={StaticResource BoolToVis}}"/>
@@ -388,14 +462,11 @@
                        Visibility="{Binding IsScanning, Converter={StaticResource BoolToVis}}"/>
         </StackPanel>
 
-        <Grid Grid.Row="4">
-            <Grid.ColumnDefinitions>
-                <ColumnDefinition x:Name="TreeColumn" Width="3*" MinWidth="260"/>
-                <ColumnDefinition Width="10"/>
-                <ColumnDefinition x:Name="ToolColumn" Width="2*" MinWidth="200"/>
-            </Grid.ColumnDefinitions>
+            <TabControl x:Name="ToolTabs" Grid.Column="2" VerticalAlignment="Top" Style="{StaticResource ToolTabs}" ItemsSource="{Binding ToolItems}"
+                        SelectedItem="{Binding SelectedToolItem, Mode=TwoWay}" AutomationProperties.Name="Tools"
+                        Visibility="{Binding HasTools, Converter={StaticResource BoolToVis}}"/>
 
-            <Border Style="{StaticResource Vitals.Card}" Effect="{x:Null}" CornerRadius="12" Padding="8">
+            <Border Grid.Row="1" Style="{StaticResource Vitals.Card}" Effect="{x:Null}" CornerRadius="12" Padding="8">
                 <Grid>
                     <TextBlock Text="Pick a drive or type a folder above, then press Scan. The biggest folders are listed first."
                                Style="{StaticResource Vitals.Text.Body}" TextAlignment="Left" Margin="8,6"
@@ -409,38 +480,39 @@
                 </Grid>
             </Border>
 
-            <GridSplitter x:Name="ResultsSplitter" Grid.Column="1" Width="10" Padding="3.5,14" HorizontalAlignment="Stretch" VerticalAlignment="Stretch" Style="{StaticResource PaneSplitter}"
+            <GridSplitter x:Name="ResultsSplitter" Grid.Row="1" Grid.Column="1" Width="10" Padding="3.5,14" HorizontalAlignment="Stretch" VerticalAlignment="Stretch" Style="{StaticResource PaneSplitter}"
                           ResizeBehavior="PreviousAndNext" KeyboardIncrement="24" AutomationProperties.Name="Resize the results and tool panes"/>
 
-            <Border Grid.Column="2" Style="{StaticResource Vitals.Card}" Effect="{x:Null}" CornerRadius="12" Padding="16">
+            <Border x:Name="ToolCard" Grid.Row="1" Grid.Column="2" Style="{StaticResource Vitals.Card}" Effect="{x:Null}" CornerRadius="12" Padding="16">
                 <Grid>
-                    <TextBlock x:Name="ToolPanelPlaceholder" Text="{Binding ToolPlaceholderText}" Style="{StaticResource Vitals.Text.Body}" TextAlignment="Left"
-                               Visibility="{Binding HasToolPanel, Converter={StaticResource InvBoolToVis}}"/>
-                    <Grid Visibility="{Binding HasToolPanel, Converter={StaticResource BoolToVis}}">
-                        <Grid.RowDefinitions>
-                            <RowDefinition Height="Auto"/>
-                            <RowDefinition Height="*"/>
-                        </Grid.RowDefinitions>
-                        <StackPanel Margin="0,0,0,10">
-                            <!-- Focusable so focus can move here when a tool opens, which makes a screen reader start at the top of the panel. -->
-                            <TextBlock x:Name="ToolHeading" Text="{Binding SelectedTool.Title}" Style="{StaticResource Vitals.Text.CardTitle}" TextAlignment="Left"
-                                       AutomationProperties.HeadingLevel="Level2" Focusable="True" KeyboardNavigation.IsTabStop="False"
-                                       FocusVisualStyle="{StaticResource Vitals.FocusVisual}"/>
-                            <TextBlock Text="{Binding SelectedTool.Description}" Style="{StaticResource Vitals.Text.Body}" TextAlignment="Left" Margin="0,2,0,0"/>
-                        </StackPanel>
-                        <ScrollViewer Grid.Row="1" VerticalScrollBarVisibility="Auto" HorizontalScrollBarVisibility="Disabled">
-                            <ContentControl x:Name="ToolHost" Content="{Binding ToolPanel}" IsTabStop="False"/>
-                        </ScrollViewer>
+                    <Grid>
+                        <TextBlock x:Name="ToolPanelPlaceholder" Text="{Binding ToolPlaceholderText}" Style="{StaticResource Vitals.Text.Body}" TextAlignment="Left"
+                                   Visibility="{Binding HasToolPanel, Converter={StaticResource InvBoolToVis}}"/>
+                        <Grid Visibility="{Binding HasToolPanel, Converter={StaticResource BoolToVis}}">
+                            <Grid.RowDefinitions>
+                                <RowDefinition Height="Auto"/>
+                                <RowDefinition Height="*"/>
+                            </Grid.RowDefinitions>
+                            <StackPanel Margin="0,4,0,10">
+                                <!-- Focusable so focus can move here when a tool opens, which makes a screen reader start at the top of the panel. -->
+                                <TextBlock x:Name="ToolHeading" Text="{Binding SelectedTool.Title}" Style="{StaticResource Vitals.Text.CardTitle}" TextAlignment="Left"
+                                           AutomationProperties.HeadingLevel="Level2" Focusable="True" KeyboardNavigation.IsTabStop="False"
+                                           FocusVisualStyle="{StaticResource Vitals.FocusVisual}"/>
+                                <TextBlock Text="{Binding SelectedTool.Description}" Style="{StaticResource Vitals.Text.Body}" TextAlignment="Left" Margin="0,2,0,0"/>
+                            </StackPanel>
+                            <!-- Each tool's panel scrolls its own list, so a long list stays virtualized. -->
+                            <ContentControl x:Name="ToolHost" Grid.Row="1" Content="{Binding ToolPanel}" IsTabStop="False"/>
+                        </Grid>
                     </Grid>
                 </Grid>
             </Border>
         </Grid>
 
-        <GridSplitter x:Name="LogSplitter" Grid.Row="5" Height="8" Padding="14,2.5" HorizontalAlignment="Stretch" VerticalAlignment="Stretch" Style="{StaticResource PaneSplitter}"
+        <GridSplitter x:Name="LogSplitter" Grid.Row="4" Height="8" Padding="14,2.5" HorizontalAlignment="Stretch" VerticalAlignment="Stretch" Style="{StaticResource PaneSplitter}"
                       ResizeBehavior="PreviousAndNext" KeyboardIncrement="24" AutomationProperties.Name="Resize the activity log"
                       Visibility="{Binding IsLogHidden, Converter={StaticResource InvBoolToVis}}"/>
 
-        <Border Grid.Row="6" Style="{StaticResource Vitals.Card}" Effect="{x:Null}" CornerRadius="12" Padding="10,6">
+        <Border Grid.Row="5" Style="{StaticResource Vitals.Card}" Effect="{x:Null}" CornerRadius="12" Padding="10,6">
             <Grid>
                 <Grid.RowDefinitions>
                     <RowDefinition Height="Auto"/>

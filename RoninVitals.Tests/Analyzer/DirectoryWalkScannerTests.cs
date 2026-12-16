@@ -184,6 +184,7 @@ public sealed class DirectoryWalkScannerTests : IDisposable
         var junction = root.Children.Single(child => child.Name == "link");
         Assert.Equal(0, junction.SizeBytes);
         Assert.Empty(junction.Children);
+        Assert.True(junction.IsLink, "a junction must be marked so it is not taken for an empty folder");
     }
 
     private static bool CanList(string folder)
@@ -216,5 +217,19 @@ public sealed class DirectoryWalkScannerTests : IDisposable
         public List<ScanProgress> Reports { get; } = [];
 
         public void Report(ScanProgress value) => Reports.Add(value);
+    }
+
+    [Fact]
+    public async Task EachFileNodeKeepsTheAttributesWindowsGaveWithTheFolderListing()
+    {
+        var folder = Folder("attrs");
+        File(folder, "locked.bin", 10);
+        System.IO.File.SetAttributes(Path.Combine(folder, "locked.bin"), FileAttributes.ReadOnly);
+
+        var root = await Scan(_root.FullName);
+
+        var file = root.Children.Single().Children.Single();
+        Assert.True(file.Attributes.HasFlag(FileAttributes.ReadOnly));
+        System.IO.File.SetAttributes(Path.Combine(folder, "locked.bin"), FileAttributes.Normal);
     }
 }

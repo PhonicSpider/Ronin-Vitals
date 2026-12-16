@@ -189,19 +189,20 @@ public sealed class AnalyzerToolSlotTests : IDisposable
     }
 
     [Fact]
-    public void TheCaptionFollowsTheToolPointedAtThenTheSelectedOneThenNothing()
+    public async Task TheCaptionFollowsTheToolPointedAtAndNeverRepeatsTheOpenToolsOwnDescription()
     {
         var (model, _) = Create(QuickTool(), ScanTool());
-        Assert.Equal(string.Empty, model.FocusedToolDescription);
+        Assert.Equal(AnalyzerViewModel.NoScanHint, model.CaptionText);
 
         model.HoverTool(model.ToolItems[1].Tool);
-        Assert.Equal("Ranks what is taking the space.", model.FocusedToolDescription);
+        Assert.Equal("Ranks what is taking the space.", model.CaptionText);
 
         model.HoverTool(null);
-        Assert.Equal(string.Empty, model.FocusedToolDescription);
+        Assert.Equal(AnalyzerViewModel.NoScanHint, model.CaptionText);
 
+        await model.ScanCommand.ExecuteAsync(null);
         model.SelectToolCommand.Execute(model.ToolItems[0].Tool);
-        Assert.Equal("Shows something without a scan.", model.FocusedToolDescription);
+        Assert.Equal(string.Empty, model.CaptionText);
     }
 
     [Fact]
@@ -230,5 +231,55 @@ public sealed class AnalyzerToolSlotTests : IDisposable
         _contexts.Single().Select(new DiskNode { Name = "elsewhere", FullPath = @"Z:\elsewhere" });
 
         Assert.False(model.Root!.Children[0].IsSelected);
+    }
+
+    [Fact]
+    public void PickingATabOpensItsToolAndThePickedToolShowsAsTheSelectedTab()
+    {
+        var (model, _) = Create(QuickTool("one"), QuickTool("two"));
+
+        model.SelectedToolItem = model.ToolItems[1];
+
+        Assert.Equal("two", model.SelectedTool?.Id);
+        Assert.IsType<Panel>(model.ToolPanel);
+        Assert.Same(model.ToolItems[1], model.SelectedToolItem);
+    }
+
+    [Fact]
+    public async Task APickedTabThatCannotOpenYetSnapsBackToWhatWasOpenAndSaysWhy()
+    {
+        var (model, _) = Create(QuickTool("quick"), ScanTool("sizes"));
+        model.SelectedToolItem = model.ToolItems[0];
+
+        model.SelectedToolItem = model.ToolItems[1];
+
+        Assert.Equal("quick", model.SelectedTool?.Id);
+        Assert.Same(model.ToolItems[0], model.SelectedToolItem);
+        Assert.Contains("needs a finished scan", model.ToolMessage, StringComparison.OrdinalIgnoreCase);
+        await Task.CompletedTask;
+    }
+
+    [Fact]
+    public async Task ANewScanThatClosesAToolAlsoUnselectsItsTab()
+    {
+        var (model, _) = Create(ScanTool());
+        await model.ScanCommand.ExecuteAsync(null);
+        model.SelectedToolItem = model.ToolItems[0];
+        Assert.NotNull(model.ToolPanel);
+
+        await model.ScanCommand.ExecuteAsync(null);
+
+        Assert.Null(model.SelectedToolItem);
+        Assert.Null(model.SelectedTool);
+    }
+
+    [Fact]
+    public void OpeningAToolFromTheCommandSelectsItsTabToo()
+    {
+        var (model, _) = Create(QuickTool());
+
+        model.SelectToolCommand.Execute(model.ToolItems[0].Tool);
+
+        Assert.Same(model.ToolItems[0], model.SelectedToolItem);
     }
 }

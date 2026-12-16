@@ -39,15 +39,21 @@ public sealed partial class AnalyzerViewModel : ObservableObject, ICanLeave
         Action<string> copyText,
         Action<Action>? runOnWindowThread = null,
         IReadOnlyList<AnalyzerTool>? tools = null,
-        Func<string?, Task<AnalyzerPathResult>>? resolvePath = null)
+        Func<string?, Task<AnalyzerPathResult>>? resolvePath = null,
+        Action<string>? revealInExplorer = null,
+        Func<DiskNode, IReadOnlySet<DiskNode>>? findEmptyFolders = null)
     {
+        _findEmptyFolders = findEmptyFolders ?? EmptyFolderFilter.Build;
         _navigateHome = navigateHome;
         _scanner = scanner;
         _copyText = copyText;
         _resolvePath = resolvePath ?? (text => ResolveInBackground(text, AnalyzerPathRules.Resolve));
+        _revealInExplorer = revealInExplorer ?? RevealInExplorer;
         Log = new ActivityLog(runOnWindowThread);
         Choices = BuildChoices(listDrives(), listUserFolders());
         ToolItems = (tools ?? AnalyzerToolCatalog.All).Select(tool => new AnalyzerToolItem(tool, isAvailable: !tool.NeedsScan)).ToList();
+        ActionItems = BuildActionItems();
+        RefreshActionAvailability();
     }
 
     public ActivityLog Log { get; }
@@ -63,15 +69,17 @@ public sealed partial class AnalyzerViewModel : ObservableObject, ICanLeave
     [ObservableProperty] private ScanNodeViewModel? _root;
     [ObservableProperty] private bool _isLogHidden;
 
-    [ObservableProperty]
-    [NotifyPropertyChangedFor(nameof(FocusedToolDescription))]
-    private AnalyzerTool? _selectedTool;
+    [ObservableProperty] private AnalyzerTool? _selectedTool;
 
     [ObservableProperty]
     [NotifyPropertyChangedFor(nameof(HasToolPanel))]
     private object? _toolPanel;
 
     [ObservableProperty] private string? _toolMessage;
+
+    /// <summary>The tab that is picked. Picking one opens its tool; the screen's tab strip is bound to this both ways.</summary>
+    [ObservableProperty] private AnalyzerToolItem? _selectedToolItem;
+    private bool _isSyncingTab;
 
     private AnalyzerTool? _hoveredTool;
     private CancellationTokenSource? _toolCancellation;
@@ -81,12 +89,18 @@ public sealed partial class AnalyzerViewModel : ObservableObject, ICanLeave
     public bool HasTools => ToolItems.Count > 0;
     public bool HasToolPanel => ToolPanel is not null;
 
-    public string ToolPlaceholderText => HasTools
-        ? "Pick a tool above to see its options here."
-        : "Tools will show their options here.";
+    public string ToolPlaceholderText => !HasTools
+        ? "Tools will show their options here."
+        : CanUseScanTools ? "Pick a tab above to see its options here." : "Scan a drive or a folder first. Most of the tabs above open once a scan has finished.";
 
-    /// <summary>The one-line caption under the strip: the tool pointed at, else the open one, else nothing.</summary>
-    public string FocusedToolDescription => (_hoveredTool ?? SelectedTool)?.Description ?? string.Empty;
+    /// <summary>Shown in the caption until there is a scan, because a button that can't be used yet can't be pointed at or tabbed to.</summary>
+    public const string NoScanHint = "Most of the tools and buttons below open once a scan has finished.";
+
+    /// <summary>
+    /// The one-line caption under the buttons: the action or tab pointed at, else a hint before there is a scan, else nothing.
+    /// An open tab already shows its own description.
+    /// </summary>
+    public string CaptionText => (_hoveredAction?.Description ?? _hoveredTool?.Description) ?? (CanUseScanTools ? string.Empty : NoScanHint);
 
     public bool IsScanning => State == AnalyzerState.Scanning;
     public bool HasPathProblem => PathProblem is not null;
@@ -105,12 +119,24 @@ public sealed partial class AnalyzerViewModel : ObservableObject, ICanLeave
     partial void OnStateChanged(AnalyzerState value)
     {
         OnPropertyChanged(nameof(IsScanning));
+        OnPropertyChanged(nameof(CaptionText));
+        OnPropertyChanged(nameof(ToolPlaceholderText));
         RefreshToolAvailability();
+        RefreshActionAvailability();
     }
 
     partial void OnPathProblemChanged(string? value) => OnPropertyChanged(nameof(HasPathProblem));
 
     partial void OnToolMessageChanged(string? value) => OnPropertyChanged(nameof(HasToolMessage));
+
+    partial void OnSelectedToolItemChanged(AnalyzerToolItem? value)
+    {
+        if (_isSyncingTab || value is null) return;
+
+        SelectTool(value.Tool);
+        // A tab that could not open goes back to the one that is open, so the strip never shows a tab with no panel.
+        ShowTabForOpenTool();
+    }
 
     partial void OnStateMessageChanged(string value) => OnPropertyChanged(nameof(HasStateMessage));
 
@@ -118,7 +144,10 @@ public sealed partial class AnalyzerViewModel : ObservableObject, ICanLeave
     {
         OnPropertyChanged(nameof(Roots));
         OnPropertyChanged(nameof(HasResult));
+        OnPropertyChanged(nameof(CaptionText));
+        OnPropertyChanged(nameof(ToolPlaceholderText));
         RefreshToolAvailability();
+        RefreshActionAvailability();
     }
 
     partial void OnIsLogHiddenChanged(bool value) => OnPropertyChanged(nameof(LogToggleText));
@@ -194,7 +223,8 @@ public sealed partial class AnalyzerViewModel : ObservableObject, ICanLeave
             var outcome = await _scanner.ScanAsync(target, Write, progress, cancellationToken);
             if (run != _currentRun) return;
 
-            Root = new ScanNodeViewModel(outcome.Root, parentBytes: 0);
+            ResetViewChoices();
+            Root = BuildRoot(outcome.Root);
             Write($"Finished with the {outcome.EngineName} in {outcome.Elapsed.TotalSeconds:F1} s");
             State = AnalyzerState.Done;
             StateMessage = $"Scanned {target.FullPath} in {DescribeElapsed(outcome.Elapsed)}. {outcome.ItemCount:N0} items.";
@@ -209,7 +239,9 @@ public sealed partial class AnalyzerViewModel : ObservableObject, ICanLeave
 
             Write($"The scan failed: {exception.Message}");
             State = AnalyzerState.Failed;
-            StateMessage = "The scan could not finish. The activity log below has the reason.";
+            StateMessage = Root is null
+                ? "The scan could not finish. The activity log below has the reason."
+                : "The scan could not finish. The earlier result is still shown, and the activity log below has the reason.";
         }
         finally
         {
@@ -251,6 +283,14 @@ public sealed partial class AnalyzerViewModel : ObservableObject, ICanLeave
             return;
         }
 
+        // Picking the tool that is already open leaves it alone, so a running or finished search is not thrown away.
+        if (tool == SelectedTool && ToolPanel is not null)
+        {
+            ToolMessage = null;
+            ShowTabForOpenTool();
+            return;
+        }
+
         CloseTool();
         ToolMessage = null;
         var cancellation = new CancellationTokenSource();
@@ -270,13 +310,14 @@ public sealed partial class AnalyzerViewModel : ObservableObject, ICanLeave
         _toolCancellation = cancellation;
         SelectedTool = tool;
         MarkSelectedToolItem();
+        ShowTabForOpenTool();
     }
 
     /// <summary>Called as the pointer or keyboard focus moves over a tool, so the caption can describe it. Null when it moves off.</summary>
     public void HoverTool(AnalyzerTool? tool)
     {
         _hoveredTool = tool;
-        OnPropertyChanged(nameof(FocusedToolDescription));
+        OnPropertyChanged(nameof(CaptionText));
     }
 
     private void CloseTool()
@@ -287,6 +328,21 @@ public sealed partial class AnalyzerViewModel : ObservableObject, ICanLeave
         ToolPanel = null;
         SelectedTool = null;
         MarkSelectedToolItem();
+        ShowTabForOpenTool();
+    }
+
+    /// <summary>Points the tab strip at the open tool, or at no tab when none is open, without opening anything.</summary>
+    private void ShowTabForOpenTool()
+    {
+        _isSyncingTab = true;
+        try
+        {
+            SelectedToolItem = ToolItems.FirstOrDefault(item => item.Tool == SelectedTool);
+        }
+        finally
+        {
+            _isSyncingTab = false;
+        }
     }
 
     private void MarkSelectedToolItem()
@@ -299,12 +355,19 @@ public sealed partial class AnalyzerViewModel : ObservableObject, ICanLeave
         foreach (var item in ToolItems) item.IsAvailable = !item.Tool.NeedsScan || CanUseScanTools;
     }
 
-    /// <summary>Selects a file or folder in the tree and opens the folders above it. A node that is not in this tree changes nothing.</summary>
+    /// <summary>
+    /// Selects a file or folder in the tree and opens the folders above it. Null clears the pick. A node that is not in this tree changes
+    /// nothing, and one that the Empty folders view hides says so and leaves the current pick where it is.
+    /// </summary>
     private void SelectNode(DiskNode? target)
     {
-        if (_selectedRow is not null) _selectedRow.IsSelected = false;
-        _selectedRow = null;
-        if (target is null || Root is null) return;
+        if (target is null)
+        {
+            if (_selectedRow is not null) _selectedRow.IsSelected = false;
+            return;
+        }
+
+        if (Root is null) return;
 
         var pathFromRoot = new Stack<DiskNode>();
         for (var node = target; node is not null; node = node.Parent) pathFromRoot.Push(node);
@@ -313,16 +376,25 @@ public sealed partial class AnalyzerViewModel : ObservableObject, ICanLeave
         var row = Root;
         while (pathFromRoot.Count > 0)
         {
-            row.IsExpanded = true;
             var next = row.Children.FirstOrDefault(child => child.Node == pathFromRoot.Peek());
-            if (next is null) return;
+            if (next is null)
+            {
+                if (_visibleNodes is not null)
+                {
+                    ToolMessage = null;
+                    ToolMessage = "That item is hidden while only empty folders are showing. Turn Empty folders off to see it.";
+                }
 
+                return;
+            }
+
+            row.IsExpanded = true;
             pathFromRoot.Pop();
             row = next;
         }
 
+        if (_selectedRow is not null) _selectedRow.IsSelected = false;
         row.IsSelected = true;
-        _selectedRow = row;
     }
 
     public Task<bool> CanLeaveAsync()

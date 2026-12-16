@@ -56,7 +56,7 @@ public partial class AnalyzerView : UserControl
         else
         {
             SplitterRow.Height = new GridLength(8);
-            LogRow.MinHeight = 64;
+            LogRow.MinHeight = 76;
             LogRow.Height = _logHeight;
         }
     }
@@ -68,12 +68,22 @@ public partial class AnalyzerView : UserControl
             Dispatcher.BeginInvoke(DispatcherPriority.Input, () => ScanButton.Focus());
     }
 
-    /// <summary>A tool button was pressed and its panel is now showing, so the pressed button's focus moves to the panel's heading.</summary>
-    private void MoveFocusToToolHeading() => Dispatcher.BeginInvoke(DispatcherPriority.Input, () => ToolHeading.Focus());
+    /// <summary>
+    /// A tool opened and its panel is now showing, so focus moves to the panel's heading. When focus is already on the tabs, as when
+    /// the arrow keys are stepping along them, it stays there so the next arrow press still works.
+    /// </summary>
+    private void MoveFocusToToolHeading() => Dispatcher.BeginInvoke(DispatcherPriority.Input, () =>
+    {
+        if (!ToolTabs.IsKeyboardFocusWithin) ToolHeading.Focus();
+    });
 
     private void OnToolPointed(object sender, RoutedEventArgs args) => _viewModel?.HoverTool((sender as FrameworkElement)?.DataContext is AnalyzerToolItem item ? item.Tool : null);
 
     private void OnToolLeft(object sender, RoutedEventArgs args) => _viewModel?.HoverTool(null);
+
+    private void OnActionPointed(object sender, RoutedEventArgs args) => _viewModel?.HoverAction((sender as FrameworkElement)?.DataContext is AnalyzerActionItem item ? item.Action : null);
+
+    private void OnActionLeft(object sender, RoutedEventArgs args) => _viewModel?.HoverAction(null);
 
     /// <summary>A row picked by a tool may be off screen. Scroll to it without moving focus.</summary>
     private void OnRowSelected(object sender, RoutedEventArgs args)

@@ -56,6 +56,7 @@ internal sealed class DirectoryWalkScanner
         }
         catch (Exception exception) when (exception is IOException or UnauthorizedAccessException)
         {
+            folder.WasUnreadable = true;
             writeLog($"[Walk] Skipped '{folder.FullPath}': {exception.Message}");
         }
     }
@@ -74,6 +75,7 @@ internal sealed class DirectoryWalkScanner
                         FullPath = file.FullName,
                         SizeBytes = file.Length,
                         LastWriteUtc = file.LastWriteTimeUtc,
+                        Attributes = file.Attributes,
                         Parent = folder,
                     });
                     tally.Bytes += file.Length;
@@ -81,7 +83,7 @@ internal sealed class DirectoryWalkScanner
 
                 // A junction or symbolic link is listed but never entered: it could loop, or count space that lives elsewhere.
                 case DirectoryInfo link when FileSystemHelpers.IsReparsePoint(link):
-                    folder.Children.Add(new DiskNode { Name = link.Name, FullPath = link.FullName, IsDirectory = true, Parent = folder });
+                    folder.Children.Add(new DiskNode { Name = link.Name, FullPath = link.FullName, IsDirectory = true, IsLink = true, Parent = folder });
                     break;
 
                 case DirectoryInfo directory:

@@ -91,7 +91,7 @@ internal static class MftTreeBuilder
             if (!paths.TryGetValue(record, out var rawPath)) continue;
 
             var path = Normalize(rawPath);
-            if (InScope(path)) nodes[record] = new DiskNode { Name = entry.Name, FullPath = path, IsDirectory = entry.IsDirectory };
+            if (InScope(path)) nodes[record] = NewNode(entry, path);
         }
 
         AddMissingParents(entries, paths, nodes, InScope);
@@ -109,6 +109,15 @@ internal static class MftTreeBuilder
         return nodes.Values.FirstOrDefault(node => node.FullPath.Equals(rootPath, StringComparison.OrdinalIgnoreCase))
             ?? throw new InvalidOperationException($"The file table has no folder at {rootPath}.");
     }
+
+    private static DiskNode NewNode(MftEntry entry, string path) => new()
+    {
+        Name = entry.Name,
+        FullPath = path,
+        IsDirectory = entry.IsDirectory,
+        IsLink = entry.IsDirectory && (entry.Attributes & FileAttributes.ReparsePoint) != 0,
+        Attributes = entry.Attributes,
+    };
 
     // Some folders are never listed: the drive root itself, and system folders such as $Extend. Several records can lead to the
     // same path (the root is record 5, and $Extend also hangs off it), so one node is made per path, not per record.

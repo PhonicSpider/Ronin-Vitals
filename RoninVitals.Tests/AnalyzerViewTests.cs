@@ -2,6 +2,7 @@ using System.IO;
 using System.Windows;
 using System.Windows.Automation;
 using System.Windows.Controls;
+using System.Windows.Controls.Primitives;
 using System.Windows.Input;
 using System.Windows.Media;
 using RoninVitals.Analyzer;
@@ -79,37 +80,181 @@ public sealed class AnalyzerViewTests : IDisposable
         return true;
     });
 
+    private static void Point(UIElement element, bool enter) =>
+        element.RaiseEvent(new MouseEventArgs(Mouse.PrimaryDevice, Environment.TickCount) { RoutedEvent = enter ? Mouse.MouseEnterEvent : Mouse.MouseLeaveEvent });
+
     [Fact]
-    public void EveryToolButtonHasANameAndHelpTextAndTheCaptionFollowsThePointer() => UiThread.Run(() =>
+    public void EveryTabHasANameAndHelpTextAndTheCaptionFollowsThePointer() => UiThread.Run(() =>
     {
         var model = ModelWithTools();
         var view = Show(model);
-        var strip = (ItemsControl)view.FindName("ToolStrip");
+        var tabs = (TabControl)view.FindName("ToolTabs");
         var caption = (TextBlock)view.FindName("ToolCaption");
 
-        var buttons = Descendants<Button>(strip).ToList();
+        var items = Descendants<TabItem>(tabs).ToList();
 
-        Assert.Equal(2, buttons.Count);
-        Assert.Equal(["Quick look", "Biggest items"], buttons.Select(AutomationProperties.GetName));
-        Assert.All(buttons, button => Assert.False(string.IsNullOrWhiteSpace(AutomationProperties.GetHelpText(button))));
-        Assert.Contains("Needs a finished scan first", AutomationProperties.GetHelpText(buttons[1]));
-        Assert.Equal(string.Empty, caption.Text);
+        Assert.Equal(2, items.Count);
+        Assert.Equal(["Quick look", "Biggest items"], items.Select(AutomationProperties.GetName));
+        Assert.All(items, item => Assert.False(string.IsNullOrWhiteSpace(AutomationProperties.GetHelpText(item))));
+        Assert.Contains("Needs a finished scan first", AutomationProperties.GetHelpText(items[1]));
+        Assert.Equal(AnalyzerViewModel.NoScanHint, caption.Text);
 
-        buttons[0].RaiseEvent(new MouseEventArgs(Mouse.PrimaryDevice, Environment.TickCount) { RoutedEvent = Mouse.MouseEnterEvent });
+        Point(items[0], enter: true);
         Assert.Equal("Shows something without a scan.", caption.Text);
 
-        buttons[0].RaiseEvent(new MouseEventArgs(Mouse.PrimaryDevice, Environment.TickCount) { RoutedEvent = Mouse.MouseLeaveEvent });
-        Assert.Equal(string.Empty, caption.Text);
+        Point(items[0], enter: false);
+        Assert.Equal(AnalyzerViewModel.NoScanHint, caption.Text);
         return true;
     });
 
     [Fact]
-    public void WithNoToolsTheStripAndCaptionAreHidden() => UiThread.Run(() =>
+    public void ATabForAToolThatNeedsAScanIsDisabledUntilThereIsOneAndNoTabIsPickedOnItsOwn() => UiThread.Run(() =>
     {
-        var view = Show(Model(new StubScanner()));
+        var model = ModelWithTools();
+        var view = Show(model);
+        var tabs = (TabControl)view.FindName("ToolTabs");
+        var items = Descendants<TabItem>(tabs).ToList();
 
-        Assert.Equal(Visibility.Collapsed, ((ItemsControl)view.FindName("ToolStrip")).Visibility);
-        Assert.Equal(Visibility.Collapsed, ((TextBlock)view.FindName("ToolCaption")).Visibility);
+        Assert.True(items[0].IsEnabled);
+        Assert.False(items[1].IsEnabled);
+        Assert.Null(tabs.SelectedItem);
+        Assert.Null(model.ToolPanel);
+
+        model.ScanCommand.ExecuteAsync(null).GetAwaiter().GetResult();
+        view.UpdateLayout();
+
+        Assert.True(Descendants<TabItem>(tabs).All(item => item.IsEnabled));
+        Assert.Null(tabs.SelectedItem);
+        return true;
+    });
+
+    [Fact]
+    public void PickingATabOpensItsPanelAndAnotherTabReplacesIt() => UiThread.Run(() =>
+    {
+        var model = ModelWithTools();
+        var view = Show(model);
+        view.Resources.Add(new DataTemplateKey(typeof(SamplePanel)), new DataTemplate(typeof(SamplePanel)) { VisualTree = new FrameworkElementFactory(typeof(Border)) });
+        var tabs = (TabControl)view.FindName("ToolTabs");
+
+        tabs.SelectedIndex = 0;
+        view.UpdateLayout();
+        Assert.Equal("Quick look", model.SelectedTool?.Title);
+        Assert.IsType<SamplePanel>(model.ToolPanel);
+
+        model.ScanCommand.ExecuteAsync(null).GetAwaiter().GetResult();
+        tabs.SelectedIndex = 1;
+        view.UpdateLayout();
+        Assert.Equal("Biggest items", model.SelectedTool?.Title);
+        Assert.True(model.ToolItems[1].IsSelected);
+        return true;
+    });
+
+    [Fact]
+    public void TabsStackIntoMoreRowsInANarrowPaneAndEveryTabStaysInsideThePane() => UiThread.Run(() =>
+    {
+        var model = new AnalyzerViewModel(() => { }, new StubScanner(), () => [], () => null, _ => { }, resolvePath: AnalyzerViewModelTests.ResolveNow) { TargetText = _folder.FullName };
+        var view = new AnalyzerView { DataContext = model };
+        view.Measure(new Size(820, 640));
+        view.Arrange(new Rect(0, 0, 820, 640));
+        view.UpdateLayout();
+        var tabs = (TabControl)view.FindName("ToolTabs");
+        var items = Descendants<TabItem>(tabs).ToList();
+
+        Assert.Equal(model.ToolItems.Count, items.Count);
+        var rows = items.Select(item => Math.Round(item.TransformToAncestor(tabs).Transform(new Point(0, 0)).Y)).Distinct().Count();
+        Assert.True(rows > 1, "six tabs should not fit on one row of a narrow pane");
+        Assert.All(items, item => Assert.True(item.TransformToAncestor(tabs).Transform(new Point(item.ActualWidth, 0)).X <= tabs.ActualWidth + 0.5, $"{AutomationProperties.GetName(item)} runs off the right edge"));
+        return true;
+    });
+
+    [Fact]
+    public void TheToolTabsSitAboveTheToolsPanelInTheBandBesideTheStatusLine() => UiThread.Run(() =>
+    {
+        var view = Show(ModelWithTools());
+        var tabs = (TabControl)view.FindName("ToolTabs");
+        var card = (FrameworkElement)view.FindName("ToolCard");
+
+        var tabsBox = tabs.TransformToAncestor(view).TransformBounds(new Rect(0, 0, tabs.ActualWidth, tabs.ActualHeight));
+        var cardBox = card.TransformToAncestor(view).TransformBounds(new Rect(0, 0, card.ActualWidth, card.ActualHeight));
+
+        Assert.True(tabsBox.Height > 0, "the tabs should be showing");
+        Assert.True(tabsBox.Bottom <= cardBox.Top + 0.5, "the tabs should end above the tools card, not sit inside it");
+        Assert.True(tabsBox.Left >= cardBox.Left - 0.5 && tabsBox.Right <= cardBox.Right + 0.5, "the tabs stay over the tools card's column");
+        return true;
+    });
+
+    [Fact]
+    public void EveryIconButtonAndTabDrawsItsIconAsAFilledShape() => UiThread.Run(() =>
+    {
+        var view = Show(ModelWithTools());
+        var shapes = Descendants<ButtonBase>((ItemsControl)view.FindName("ActionBar")).SelectMany(Descendants<System.Windows.Shapes.Path>)
+            .Concat(Descendants<TabItem>((TabControl)view.FindName("ToolTabs")).SelectMany(Descendants<System.Windows.Shapes.Path>)).ToList();
+
+        Assert.NotEmpty(shapes);
+        Assert.All(shapes, shape =>
+        {
+            Assert.NotNull(shape.Fill);
+            Assert.Null(shape.Stroke);
+        });
+        return true;
+    });
+
+    [Fact]
+    public void EveryIconIsDrawnAtItsNativeSizeSoPixelArtStaysSharp() => UiThread.Run(() =>
+    {
+        var view = Show(ModelWithTools());
+        var boxes = Descendants<ButtonBase>((ItemsControl)view.FindName("ActionBar")).SelectMany(Descendants<Viewbox>)
+            .Concat(Descendants<TabItem>((TabControl)view.FindName("ToolTabs")).SelectMany(Descendants<Viewbox>)).ToList();
+
+        Assert.NotEmpty(boxes);
+        Assert.All(boxes, box =>
+        {
+            Assert.Equal(24, box.Width);
+            Assert.Equal(24, box.Height);
+        });
+        return true;
+    });
+
+    [Fact]
+    public void EveryActionHasAButtonWithANameAndHelpTextAndTogglesAreToggleButtons() => UiThread.Run(() =>
+    {
+        var model = ModelWithTools();
+        var view = Show(model);
+        var bar = (ItemsControl)view.FindName("ActionBar");
+
+        var buttons = Descendants<ButtonBase>(bar).Where(button => button.IsVisible || button.Visibility == Visibility.Visible).ToList();
+
+        Assert.Equal(AnalyzerActionCatalog.All.Count, buttons.Count);
+        Assert.Equal(AnalyzerActionCatalog.All.Select(action => action.Title), buttons.Select(AutomationProperties.GetName));
+        Assert.All(buttons, button => Assert.False(string.IsNullOrWhiteSpace(AutomationProperties.GetHelpText(button))));
+        Assert.Equal(AnalyzerActionCatalog.All.Select(action => action.IsToggle), buttons.Select(button => button is ToggleButton));
+        Assert.All(buttons, button => Assert.False(button.IsEnabled));
+        return true;
+    });
+
+    [Fact]
+    public void ThePointerOverAnActionShowsItsDescriptionInTheCaption() => UiThread.Run(() =>
+    {
+        var view = Show(ModelWithTools());
+        var caption = (TextBlock)view.FindName("ToolCaption");
+        var collapse = Descendants<ButtonBase>((ItemsControl)view.FindName("ActionBar")).First(button => AutomationProperties.GetName(button) == "Collapse all");
+
+        Point(collapse, enter: true);
+        Assert.Equal("Closes every open folder in the results.", caption.Text);
+
+        Point(collapse, enter: false);
+        Assert.Equal(AnalyzerViewModel.NoScanHint, caption.Text);
+        return true;
+    });
+
+    [Fact]
+    public void WithNoToolsTheTabStripIsHiddenButTheActionBarStays() => UiThread.Run(() =>
+    {
+        var model = new AnalyzerViewModel(() => { }, new StubScanner(), () => [], () => null, _ => { }, tools: [], resolvePath: AnalyzerViewModelTests.ResolveNow);
+        var view = Show(model);
+
+        Assert.Equal(Visibility.Collapsed, ((TabControl)view.FindName("ToolTabs")).Visibility);
+        Assert.Equal(Visibility.Visible, ((ItemsControl)view.FindName("ActionBar")).Visibility);
         return true;
     });
 
@@ -131,6 +276,56 @@ public sealed class AnalyzerViewTests : IDisposable
         Assert.Equal(Visibility.Collapsed, ((TextBlock)view.FindName("ToolPanelPlaceholder")).Visibility);
         return true;
     });
+
+    [Fact]
+    public void EveryToolInTheCatalogHasATemplateForItsPanel() => UiThread.Run(() =>
+    {
+        var view = Show(Model(new StubScanner()));
+        var scan = TreeBuilder.Folder(@"C:\", TreeBuilder.File(@"C:\a.bin", 10));
+
+        foreach (var tool in AnalyzerToolCatalog.All)
+        {
+            var panel = tool.CreatePanel(PanelTestKit.Context(scan));
+            Assert.True(view.TryFindResource(new DataTemplateKey(panel.GetType())) is DataTemplate, $"{tool.Title} has no template for {panel.GetType().Name}");
+        }
+
+        return true;
+    });
+
+    [Fact]
+    public async Task EveryToolPanelDrawsItsOwnListAndControlsWithNames()
+    {
+        var scan = TreeBuilder.Folder(@"C:\", TreeBuilder.File(@"C:\a.bin", 10, new DateTime(2015, 1, 1, 12, 0, 0, DateTimeKind.Utc)), TreeBuilder.File(@"C:\hiberfil.sys", 5));
+        // The panels are made here, off the window thread, so waiting for their first result cannot block the window.
+        var panels = new List<(string Title, object Panel)>();
+        foreach (var tool in AnalyzerToolCatalog.All)
+        {
+            var panel = tool.CreatePanel(PanelTestKit.Context(scan));
+            await ((RoninVitals.Analyzer.Tools.AnalyzerPanelBase)panel).Loading;
+            panels.Add((tool.Title, panel));
+        }
+
+        UiThread.Run(() =>
+        {
+            foreach (var (title, panel) in panels)
+            {
+                var host = new ContentControl { Content = panel, Width = 340, Height = 260 };
+                host.Resources.MergedDictionaries.Add(new ResourceDictionary { Source = new Uri("/RoninVitals;component/Views/AnalyzerToolTemplates.xaml", UriKind.Relative) });
+                host.Measure(new Size(340, 260));
+                host.Arrange(new Rect(0, 0, 340, 260));
+                host.UpdateLayout();
+
+                var controls = Descendants<ListBox>(host).Cast<Control>().Concat(Descendants<Button>(host)).ToList();
+                Assert.NotEmpty(controls);
+                Assert.All(controls, control => Assert.False(string.IsNullOrWhiteSpace(System.Windows.Automation.Peers.UIElementAutomationPeer.CreatePeerForElement(control).GetName()), $"{title}: a {control.GetType().Name} has no name"));
+                Assert.All(Descendants<ListBox>(host), list => Assert.True(list.ActualWidth <= 340, $"{title}: a list is wider than the pane"));
+                var resultList = Descendants<ListBox>(host).LastOrDefault(list => list.Style?.TargetType == typeof(ListBox) && AutomationProperties.GetName(list) != "What to save");
+                if (title != "Export") Assert.True(resultList is { ActualHeight: >= 80 }, $"{title}: the result list is only {resultList?.ActualHeight} tall in a 260 pixel pane");
+            }
+
+            return true;
+        });
+    }
 
     [Fact]
     public void TheHeadlineIsALevelOneHeadingThatCanTakeFocusWhenTheScreenOpens() => UiThread.Run(() =>
@@ -168,6 +363,21 @@ public sealed class AnalyzerViewTests : IDisposable
         Assert.True(horizontalBar.ActualWidth > 30, $"horizontal bar is {horizontalBar.ActualWidth} wide");
         var resting = Assert.IsType<SolidColorBrush>(verticalBar.Background).Color;
         Assert.NotEqual(((SolidColorBrush)Application.Current.Resources["Vitals.Border.Brush"]).Color, resting);
+        return true;
+    });
+
+    [Fact]
+    public void AtTheDefaultWindowSizeThePanesOpenAtTheSizesTheOwnerChose() => UiThread.Run(() =>
+    {
+        // The space the screen gets inside the default 1068 by 912 window.
+        var view = new AnalyzerView { DataContext = Model(new StubScanner()) };
+        view.Measure(new Size(1050, 674));
+        view.Arrange(new Rect(0, 0, 1050, 674));
+        view.UpdateLayout();
+
+        Assert.InRange(((ColumnDefinition)view.FindName("TreeColumn")).ActualWidth, 611, 619);
+        Assert.InRange(((ColumnDefinition)view.FindName("ToolColumn")).ActualWidth, 365, 373);
+        Assert.InRange(((RowDefinition)view.FindName("LogRow")).ActualHeight, 112, 124);
         return true;
     });
 

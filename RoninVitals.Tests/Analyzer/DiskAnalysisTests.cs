@@ -84,4 +84,14 @@ public class DiskAnalysisTests
         Assert.Empty(DiskAnalysis.FindEmptyFolders(node));
         Assert.Single(DiskAnalysis.ExtensionBreakdown(node));
     }
+
+    [Fact]
+    public void ALinkOrAFolderThatCouldNotBeReadIsNeverCalledEmpty()
+    {
+        var link = new DiskNode { Name = "Application Data", FullPath = "root\\Application Data", IsDirectory = true, IsLink = true };
+        var unreadable = new DiskNode { Name = "Locked", FullPath = "root\\Locked", IsDirectory = true, WasUnreadable = true };
+        var root = Folder("root", link, unreadable, Folder("reallyEmpty"));
+
+        Assert.Equal(["reallyEmpty"], DiskAnalysis.FindEmptyFolders(root).Select(folder => folder.Name));
+    }
 }

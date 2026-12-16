@@ -1,3 +1,4 @@
+using System.IO;
 using RoninVitals.Analyzer;
 
 namespace RoninVitals.Tests;
@@ -53,6 +54,29 @@ public class MftTreeBuilderTests
         var file = FindByPath(root, @"C:\Windows\b.dll");
         Assert.False(file.IsDirectory);
         Assert.Equal("Windows", file.Parent!.Name);
+    }
+
+    [Fact]
+    public void AJunctionIsMarkedAsALinkSoItIsNotCalledEmpty()
+    {
+        var entries = Volume1();
+        entries[20] = new MftEntry(20, VolumeRootRecord, "Documents and Settings", IsDirectory: true, FileAttributes.Directory | FileAttributes.ReparsePoint);
+
+        var root = MftTreeBuilder.Build(entries, Volume, @"C:\");
+
+        Assert.True(FindByPath(root, @"C:\Documents and Settings").IsLink);
+        Assert.DoesNotContain(DiskAnalysis.FindEmptyFolders(root), folder => folder.Name == "Documents and Settings");
+    }
+
+    [Fact]
+    public void AFileWithAReparsePointIsStillAnOrdinaryFile()
+    {
+        var entries = Volume1();
+        entries[21] = new MftEntry(21, 13, "app.exe", IsDirectory: false, FileAttributes.ReparsePoint);
+
+        var root = MftTreeBuilder.Build(entries, Volume, @"C:\");
+
+        Assert.False(FindByPath(root, @"C:\Windows\app.exe").IsLink);
     }
 
     [Fact]
@@ -124,5 +148,31 @@ public class MftTreeBuilderTests
         }
 
         throw new Xunit.Sdk.XunitException($"No node at {path}");
+    }
+
+    [Fact]
+    public void AnEntrysAttributesCarryOverToItsNode()
+    {
+        var entries = Volume1();
+        entries[12] = new MftEntry(12, 11, "a.txt", IsDirectory: false, Attributes: FileAttributes.Offline);
+
+        var root = MftTreeBuilder.Build(entries, Volume, Volume);
+
+        var file = AllNodes(root).Single(node => node.Name == "a.txt");
+        Assert.True(file.Attributes.HasFlag(FileAttributes.Offline));
+    }
+
+    private static List<DiskNode> AllNodes(DiskNode root)
+    {
+        var nodes = new List<DiskNode>();
+        var pending = new Stack<DiskNode>([root]);
+        while (pending.Count > 0)
+        {
+            var node = pending.Pop();
+            nodes.Add(node);
+            foreach (var child in node.Children) pending.Push(child);
+        }
+
+        return nodes;
     }
 }

@@ -75,4 +75,58 @@ public class ScanNodeViewModelTests
 
         Assert.Equal("tiny.bin, file, 0 KB, under 1 percent of its parent", node.AutomationName);
     }
+
+    [Fact]
+    public void SortedByNameFoldersComeFirstThenFilesEachInNameOrderIgnoringCase()
+    {
+        var root = Folder("root", File("b.bin", 500), Folder("Zeta", File("z", 1)), File("A.bin", 10), Folder("alpha", File("a", 900)));
+
+        var node = new ScanNodeViewModel(root, parentBytes: 0, new ScanTreeOptions(ScanSortOrder.Name));
+
+        Assert.Equal(["alpha", "Zeta", "A.bin", "b.bin"], node.Children.Select(child => child.Name));
+    }
+
+    [Fact]
+    public void OnlyTheVisibleNodesAreListedAndTheOptionsReachEveryLevel()
+    {
+        var keptLeaf = Folder("empty");
+        var keptParent = Folder("parent", keptLeaf, File("x.bin", 5));
+        var hidden = Folder("busy", File("y.bin", 5));
+        var root = Folder("root", keptParent, hidden);
+        var options = new ScanTreeOptions(VisibleNodes: new HashSet<DiskNode> { root, keptParent, keptLeaf });
+
+        var node = new ScanNodeViewModel(root, parentBytes: 0, options);
+
+        Assert.Equal(["parent"], node.Children.Select(child => child.Name));
+        Assert.Equal(["empty"], node.Children[0].Children.Select(child => child.Name));
+    }
+
+    [Fact]
+    public void ARowReportsWhenItIsSelectedOrNot()
+    {
+        var reports = new List<(string Name, bool Selected)>();
+        var node = new ScanNodeViewModel(Folder("root", File("a.bin", 1)), parentBytes: 0, new ScanTreeOptions(SelectionChanged: (row, selected) => reports.Add((row.Name, selected))));
+
+        node.IsSelected = true;
+        node.IsSelected = false;
+
+        Assert.Equal([("root", true), ("root", false)], reports);
+    }
+
+    [Fact]
+    public void CollapsingTheRowsBelowClosesOpenFoldersAndLeavesTheRowItselfOpen()
+    {
+        var inner = Folder("inner", File("i.bin", 1));
+        var root = Folder("root", Folder("outer", inner));
+        var node = new ScanNodeViewModel(root, parentBytes: 0) { IsExpanded = true };
+        var outer = node.Children[0];
+        outer.IsExpanded = true;
+        outer.Children[0].IsExpanded = true;
+
+        node.CollapseDescendants();
+
+        Assert.True(node.IsExpanded);
+        Assert.False(outer.IsExpanded);
+        Assert.False(outer.Children[0].IsExpanded);
+    }
 }

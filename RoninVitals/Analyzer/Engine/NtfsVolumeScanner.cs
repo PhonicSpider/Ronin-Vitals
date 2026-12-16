@@ -4,6 +4,9 @@ using Microsoft.Win32.SafeHandles;
 
 namespace RoninVitals.Analyzer;
 
+/// <summary>One file or folder as Windows lists it inside its folder.</summary>
+internal readonly record struct ListedItem(string Name, bool IsDirectory, long SizeBytes, DateTime LastWriteUtc, FileAttributes Attributes);
+
 /// <summary>
 /// Fast scan for NTFS drives. It reads the volume's file table in large chunks, so every file and folder is listed in seconds,
 /// then fills in sizes one folder at a time. Needs administrator rights to open the volume, and only ever reads it.
@@ -43,7 +46,7 @@ internal sealed class NtfsVolumeScanner
         var root = MftTreeBuilder.Build(entries, volumeRoot, rootPath, cancellationToken);
 
         writeLog("[MFT] Reading file sizes, one folder at a time");
-        FillSizes(root, writeLog, progress, cancellationToken);
+        FillSizes(root, ListFolder, writeLog, progress, cancellationToken);
 
         MftTreeBuilder.AggregateSizes(root);
         writeLog("[MFT] Scan complete");
@@ -113,7 +116,8 @@ internal sealed class NtfsVolumeScanner
                         record48,
                         WithoutSequence(record.ParentFileReferenceNumber),
                         name,
-                        (record.FileAttributes & NativeMethods.FileAttributeDirectory) != 0);
+                        (record.FileAttributes & NativeMethods.FileAttributeDirectory) != 0,
+                        (FileAttributes)record.FileAttributes);
                 }
             }
 
@@ -125,7 +129,7 @@ internal sealed class NtfsVolumeScanner
     private static ulong WithoutSequence(ulong reference) => reference & 0x0000_FFFF_FFFF_FFFF;
 
     // The file table has no sizes. One listing of each folder returns all its files with sizes, which is far cheaper than one call per file.
-    private static void FillSizes(DiskNode root, Action<string> writeLog, IProgress<ScanProgress>? progress, CancellationToken cancellationToken)
+    internal static void FillSizes(DiskNode root, Func<string, IReadOnlyList<ListedItem>> listFolder, Action<string> writeLog, IProgress<ScanProgress>? progress, CancellationToken cancellationToken)
     {
         var folders = new List<DiskNode>();
         long itemCount = 0;
@@ -147,20 +151,12 @@ internal sealed class NtfsVolumeScanner
         {
             try
             {
-                var filesByName = new DirectoryInfo(folder.FullPath).EnumerateFileSystemInfos().OfType<FileInfo>()
-                    .ToDictionary(file => file.Name, StringComparer.OrdinalIgnoreCase);
-
-                foreach (var child in folder.Children.Where(child => !child.IsDirectory))
-                {
-                    if (!filesByName.TryGetValue(child.Name, out var file)) continue;
-
-                    child.SizeBytes = file.Length;
-                    child.LastWriteUtc = file.LastWriteTimeUtc;
-                    Interlocked.Add(ref bytesSized, file.Length);
-                }
+                // Listing a link lists whatever it points at, which may be on another drive or a network share.
+                if (!folder.IsLink || folder.Children.Count > 0) Interlocked.Add(ref bytesSized, FillFolder(folder, listFolder(folder.FullPath)));
             }
             catch (Exception exception) when (exception is IOException or UnauthorizedAccessException)
             {
+                folder.WasUnreadable = true;
                 Interlocked.Increment(ref foldersSkipped);
             }
 
@@ -169,7 +165,37 @@ internal sealed class NtfsVolumeScanner
             if (done % FoldersPerLogLine == 0) writeLog($"[MFT]   {done:N0} of {folders.Count:N0} folders sized");
         });
 
-        if (foldersSkipped > 0) writeLog($"[MFT] {foldersSkipped:N0} folders could not be read and were counted as empty");
+        if (foldersSkipped > 0) writeLog($"[MFT] {foldersSkipped:N0} folders could not be read, so the files in them have no size");
         progress?.Report(new ScanProgress(itemCount, Interlocked.Read(ref bytesSized), root.FullPath));
     }
+
+    // Gives the folder's files their size, date and attributes from its listing, and returns the bytes added.
+    private static long FillFolder(DiskNode folder, IReadOnlyList<ListedItem> listing)
+    {
+        folder.HasUnlistedContents = folder.Children.Count == 0 && listing.Count > 0;
+
+        // Names are matched with their case, because a folder can hold both readme.txt and README.txt.
+        var filesByName = new Dictionary<string, ListedItem>(listing.Count, StringComparer.Ordinal);
+        foreach (var item in listing.Where(item => !item.IsDirectory)) filesByName[item.Name] = item;
+
+        long bytes = 0;
+        foreach (var child in folder.Children.Where(child => !child.IsDirectory))
+        {
+            if (!filesByName.TryGetValue(child.Name, out var file)) continue;
+
+            child.SizeBytes = file.SizeBytes;
+            child.LastWriteUtc = file.LastWriteUtc;
+            child.Attributes = file.Attributes;
+            bytes += file.SizeBytes;
+        }
+
+        return bytes;
+    }
+
+    private static IReadOnlyList<ListedItem> ListFolder(string folderPath) =>
+        new DirectoryInfo(folderPath).EnumerateFileSystemInfos()
+            .Select(entry => entry is FileInfo file
+                ? new ListedItem(file.Name, IsDirectory: false, file.Length, file.LastWriteTimeUtc, file.Attributes)
+                : new ListedItem(entry.Name, IsDirectory: true, 0, default, entry.Attributes))
+            .ToList();
 }

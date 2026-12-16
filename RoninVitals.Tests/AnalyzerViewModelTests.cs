@@ -128,6 +128,20 @@ public sealed class AnalyzerViewModelTests : IDisposable
     }
 
     [Fact]
+    public async Task AScanThatFailsAfterAnEarlierOneSaysTheEarlierResultIsStillShown()
+    {
+        var scanner = new FakeScanner();
+        var model = Create(scanner);
+        await model.ScanCommand.ExecuteAsync(null);
+        scanner.Failure = new InvalidOperationException("The drive went away");
+
+        await model.ScanCommand.ExecuteAsync(null);
+
+        Assert.Equal(AnalyzerState.Failed, model.State);
+        Assert.Contains("The earlier result is still shown", model.StateMessage);
+    }
+
+    [Fact]
     public async Task PressingScanTwiceWhileScanningStartsOneScanAndTheButtonStaysUsable()
     {
         var scanner = new FakeScanner { Gate = new TaskCompletionSource<ScanOutcome>() };
