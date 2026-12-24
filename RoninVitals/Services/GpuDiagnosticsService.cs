@@ -21,9 +21,7 @@ public static class GpuDiagnosticsService
         var tool = FindNvidiaSmi();
         if (tool is null)
         {
-            return new CheckResult(CheckStatus.Pass,
-                "Windows doesn't share this graphics card's temperature or fan speed, and Vitals can only read it from an NVIDIA driver. The card maker's own app (AMD Software, or the Intel graphics app) shows it.",
-                techCommand, "nvidia-smi.exe wasn't found in System32 or the NVIDIA program folder.");
+            return GpuRules.NoReadingTool() with { TechCommand = techCommand, TechDetail = "nvidia-smi.exe wasn't found in System32 or the NVIDIA program folder." };
         }
 
         ToolResult run = default!;

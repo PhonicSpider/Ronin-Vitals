@@ -5,7 +5,13 @@ using Microsoft.Win32.SafeHandles;
 namespace RoninVitals.Analyzer;
 
 /// <summary>One file or folder as Windows lists it inside its folder.</summary>
-internal readonly record struct ListedItem(string Name, bool IsDirectory, long SizeBytes, DateTime LastWriteUtc, FileAttributes Attributes);
+internal readonly record struct ListedItem(string Name, bool IsDirectory, long SizeBytes, DateTime LastWriteUtc, FileAttributes Attributes)
+{
+    private readonly long? _lengthBytes;
+
+    /// <summary>The file's full length; the same as its size on disk unless set.</summary>
+    public long LengthBytes { get => _lengthBytes ?? SizeBytes; init => _lengthBytes = value; }
+}
 
 /// <summary>
 /// Fast scan for NTFS drives. It reads the volume's file table in large chunks, so every file and folder is listed in seconds,
@@ -170,10 +176,10 @@ internal sealed class NtfsVolumeScanner
     }
 
     // Gives the folder's files their size, date and attributes from its listing, and returns the bytes added.
+    // The file table lists a file with several names (hard links) under one of them only, so the others get their rows here.
+    // Each name is counted, as the directory walk counts it.
     private static long FillFolder(DiskNode folder, IReadOnlyList<ListedItem> listing)
     {
-        folder.HasUnlistedContents = folder.Children.Count == 0 && listing.Count > 0;
-
         // Names are matched with their case, because a folder can hold both readme.txt and README.txt.
         var filesByName = new Dictionary<string, ListedItem>(listing.Count, StringComparer.Ordinal);
         foreach (var item in listing.Where(item => !item.IsDirectory)) filesByName[item.Name] = item;
@@ -181,21 +187,36 @@ internal sealed class NtfsVolumeScanner
         long bytes = 0;
         foreach (var child in folder.Children.Where(child => !child.IsDirectory))
         {
-            if (!filesByName.TryGetValue(child.Name, out var file)) continue;
+            if (!filesByName.Remove(child.Name, out var file)) continue;
 
-            child.SizeBytes = file.SizeBytes;
-            child.LastWriteUtc = file.LastWriteUtc;
-            child.Attributes = file.Attributes;
-            bytes += file.SizeBytes;
+            bytes += TakeListing(child, file);
         }
 
+        foreach (var file in filesByName.Values)
+        {
+            var child = new DiskNode { Name = file.Name, FullPath = Path.Combine(folder.FullPath, file.Name), Parent = folder };
+            bytes += TakeListing(child, file);
+            folder.Children.Add(child);
+        }
+
+        // Only something the file table has no record of, such as a new subfolder, can still be missing here.
+        folder.HasUnlistedContents = folder.Children.Count == 0 && listing.Count > 0;
         return bytes;
+    }
+
+    private static long TakeListing(DiskNode node, ListedItem file)
+    {
+        node.SizeBytes = file.SizeBytes;
+        node.LengthBytes = file.LengthBytes;
+        node.LastWriteUtc = file.LastWriteUtc;
+        node.Attributes = file.Attributes;
+        return file.SizeBytes;
     }
 
     private static IReadOnlyList<ListedItem> ListFolder(string folderPath) =>
         new DirectoryInfo(folderPath).EnumerateFileSystemInfos()
             .Select(entry => entry is FileInfo file
-                ? new ListedItem(file.Name, IsDirectory: false, file.Length, file.LastWriteTimeUtc, file.Attributes)
+                ? new ListedItem(file.Name, IsDirectory: false, SizeOnDisk.Of(file.FullName, file.Length, file.Attributes), file.LastWriteTimeUtc, file.Attributes) { LengthBytes = file.Length }
                 : new ListedItem(entry.Name, IsDirectory: true, 0, default, entry.Attributes))
             .ToList();
 }

@@ -70,6 +70,14 @@ public static class UpdateRules
         return new CheckResult(CheckStatus.Pass, "The services Windows Update relies on are allowed to run.");
     }
 
+    private const double LargeLeftoverGigabytes = 3;
+
+    // Size alone doesn't show that anything is stuck, so this never goes past a warning.
+    public static CheckResult JudgeLeftoverFiles(double gigabytes) =>
+        gigabytes < LargeLeftoverGigabytes
+            ? new CheckResult(CheckStatus.Pass, "No significant leftover update files found.")
+            : new CheckResult(CheckStatus.Warn, $"Windows is holding {gigabytes:0.#} GB of downloaded update files. That alone doesn't mean anything is stuck, but if updates keep failing, clearing them is worth trying.");
+
     public static CheckResult JudgeSystemDriveSpace(string driveName, double freeGigabytes)
     {
         var text = $"{driveName} has {freeGigabytes:0.#} GB free; big Windows updates need about {SystemDriveBadGigabytes:0}-{SystemDriveWarnGigabytes:0} GB of room.";

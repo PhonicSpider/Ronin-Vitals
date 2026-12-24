@@ -2,6 +2,7 @@ using System.Diagnostics;
 using System.Management;
 using System.Text.Json;
 using RoninVitals.Models;
+using RoninVitals.Services.Admin;
 
 namespace RoninVitals.Services;
 
@@ -148,8 +149,9 @@ public static class SecurityScanService
     }
 
     /// <summary>SafeAutoFix: downloads Microsoft's latest Defender definitions (<c>Update-MpSignature</c>).</summary>
-    public static Task<bool> UpdateDefenderDefinitionsAsync() =>
-        Task.Run(() => PowerShellRunner.Run("Update-MpSignature", UpdateTimeout).Succeeded);
+    public static Task<bool> UpdateDefenderDefinitionsAsync() => !ElevationService.IsElevated
+        ? AdminAccess.FixAsync(AdminJobs.UpdateDefender)
+        : Task.Run(() => PowerShellRunner.Run("Update-MpSignature", UpdateTimeout).Succeeded);
 
     public static CheckResult CheckDefenderQuickScan()
     {

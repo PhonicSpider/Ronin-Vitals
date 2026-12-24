@@ -1,6 +1,7 @@
 using System.Management;
 using Microsoft.Win32;
 using RoninVitals.Models;
+using RoninVitals.Services.Admin;
 
 namespace RoninVitals.Services;
 
@@ -11,7 +12,6 @@ namespace RoninVitals.Services;
 /// </summary>
 public static class RestorePointService
 {
-    public const string ElevatedArg = "--create-restore-point";
 
     // SystemRestore.CreateRestorePoint constants (root\default).
     private const uint BeginSystemChange = 100;
@@ -32,14 +32,19 @@ public static class RestorePointService
         if (ElevationService.IsElevated)
             return MapExitCode(await Task.Run(() => RunElevatedCreateRestorePoint(description)));
 
-        var launch = await Task.Run(() => ElevatedHelperLauncher.Run($"{ElevatedArg} \"{description.Replace("\"", "'")}\""));
+        var reply = await Task.Run(() => AdminAccess.Session.Run(AdminJobs.RestorePoint, PlainName(description)));
 
-        return launch.Outcome switch
-        {
-            ElevatedLaunchOutcome.Declined => new RestorePointResult(RestorePointOutcome.ElevationDeclined, "You declined the administrator prompt, so no restore point was created."),
-            ElevatedLaunchOutcome.Failed => new RestorePointResult(RestorePointOutcome.Failed, $"Couldn't start the elevated helper: {launch.ErrorMessage}"),
-            _ => MapExitCode(launch.ExitCode),
-        };
+        if (reply.ExitCode is { } exitCode) return MapExitCode(exitCode);
+        return reply.Error == AdminReply.Declined
+            ? new RestorePointResult(RestorePointOutcome.ElevationDeclined, "You declined the administrator prompt, so no restore point was created.")
+            : new RestorePointResult(RestorePointOutcome.Failed, $"Couldn't create a restore point: {reply.Error}");
+    }
+
+    /// <summary>The name as the helper accepts it: no line breaks or other control characters, and not too long.</summary>
+    private static string PlainName(string description)
+    {
+        var plain = string.Concat(description.Select(character => char.IsControl(character) ? ' ' : character));
+        return plain.Length > 200 ? plain[..200] : plain;
     }
 
     internal static RestorePointResult MapExitCode(int exitCode) => exitCode switch

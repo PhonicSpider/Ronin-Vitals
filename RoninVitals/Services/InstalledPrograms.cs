@@ -3,7 +3,16 @@ using Microsoft.Win32;
 namespace RoninVitals.Services;
 
 /// <summary>One program listed in Windows' "Installed apps", as its uninstall entry describes it.</summary>
-internal sealed record InstalledProgram(string Name, string? Publisher, string? Version);
+internal sealed record InstalledProgram(string Name, string? Publisher, string? Version)
+{
+    /// <summary>The size the installer wrote down, which is often missing and only as good as the installer. Null when there is none.</summary>
+    public long? EstimatedBytes { get; init; }
+
+    public string? InstallFolder { get; init; }
+
+    /// <summary>A part of something else, which Windows keeps out of its own list.</summary>
+    public bool IsSystemComponent { get; init; }
+}
 
 /// <summary>Reads the programs Windows lists as installed, from the machine-wide (64- and 32-bit) and per-user uninstall keys. Read-only.</summary>
 internal static class InstalledPrograms
@@ -38,7 +47,12 @@ internal static class InstalledPrograms
             {
                 using var entry = uninstall.OpenSubKey(entryName);
                 if (entry?.GetValue("DisplayName") is not string { Length: > 0 } name) continue;
-                programs.Add(new InstalledProgram(name.Trim(), entry.GetValue("Publisher") as string, entry.GetValue("DisplayVersion") as string));
+                programs.Add(new InstalledProgram(name.Trim(), entry.GetValue("Publisher") as string, entry.GetValue("DisplayVersion") as string)
+                {
+                    EstimatedBytes = entry.GetValue("EstimatedSize") is int kilobytes && kilobytes > 0 ? kilobytes * 1024L : null,
+                    InstallFolder = entry.GetValue("InstallLocation") is string location && location.Trim().Trim('"') is { Length: > 0 } folder ? folder : null,
+                    IsSystemComponent = entry.GetValue("SystemComponent") is int component && component == 1,
+                });
             }
         }
         catch (Exception exception) when (exception is System.Security.SecurityException or UnauthorizedAccessException)

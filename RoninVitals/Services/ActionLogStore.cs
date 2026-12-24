@@ -16,13 +16,16 @@ internal sealed class ActionLogStore(string path, int maxEntriesKept = ActionLog
     internal const int MaxDescriptionLength = 500;
     internal const int MaxNoteLength = 2000;
 
+    /// <summary>Raised when a line's layout changes, so an older copy doesn't trim away what it can't read.</summary>
+    private const int Format = 1;
+
     private readonly object _writeLock = new();
 
-    private sealed record SavedEntry(DateTimeOffset Timestamp, string Description, string Note);
+    private sealed record SavedEntry(DateTimeOffset Timestamp, string Description, string Note, int Format = ActionLogStore.Format);
 
     /// <summary>The usual place: machine-wide, so the history belongs to the PC and not to whichever administrator ran Vitals.</summary>
-    public static ActionLogStore ForThisPc() => new(Path.Combine(
-        Environment.GetFolderPath(Environment.SpecialFolder.CommonApplicationData), "Ronin Vitals", "action-log.jsonl"));
+    public static ActionLogStore ForThisPc() => new(PortableCopy.Place(Path.Combine(
+        Environment.GetFolderPath(Environment.SpecialFolder.CommonApplicationData), "Ronin Vitals", "action-log.jsonl"), "action-log.jsonl"));
 
     /// <summary>The most recent entries, oldest first. Lines that can't be read are skipped. Also trims the file to the entries worth keeping.</summary>
     public IReadOnlyList<ActionLogEntry> LoadRecent()
@@ -33,11 +36,12 @@ internal sealed class ActionLogStore(string path, int maxEntriesKept = ActionLog
             {
                 if (!File.Exists(path)) return [];
 
-                var saved = File.ReadLines(path, Encoding.UTF8).Select(TryParse).OfType<SavedEntry>().ToList();
+                var lines = File.ReadLines(path, Encoding.UTF8).ToList();
+                var saved = lines.Select(TryParse).OfType<SavedEntry>().ToList();
                 if (saved.Count > maxEntriesKept)
                 {
                     saved = saved.TakeLast(maxEntriesKept).ToList();
-                    Rewrite(saved);
+                    if (!lines.Any(IsFromANewerVersion)) Rewrite(saved);
                 }
                 return saved.Select(ToEntry).ToList();
             }
@@ -75,6 +79,20 @@ internal sealed class ActionLogStore(string path, int maxEntriesKept = ActionLog
         var temporary = path + ".tmp";
         File.WriteAllLines(temporary, entries.Select(entry => JsonSerializer.Serialize(entry)), new UTF8Encoding(false));
         File.Move(temporary, path, overwrite: true);
+    }
+
+    private sealed record SavedFormat(int Format);
+
+    private static bool IsFromANewerVersion(string line)
+    {
+        try
+        {
+            return JsonSerializer.Deserialize<SavedFormat>(line) is { Format: > Format };
+        }
+        catch (JsonException)
+        {
+            return false;
+        }
     }
 
     private static SavedEntry? TryParse(string line)

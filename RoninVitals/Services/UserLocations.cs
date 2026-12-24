@@ -61,6 +61,16 @@ internal sealed class UserLocations : IDisposable
         };
     }
 
+    /// <summary>
+    /// Where to save the person's own files: their Documents folder. The running account's is used only when Windows won't say
+    /// who is signed in, and the screen shows the full path either way.
+    /// </summary>
+    public static string SaveDocumentsFolder()
+    {
+        using var user = Resolve();
+        return user?.Documents ?? Environment.GetFolderPath(Environment.SpecialFolder.MyDocuments);
+    }
+
     /// <summary>The result for a check that reads one person's files or settings when that person's profile couldn't be found.</summary>
     public static CheckResult Unavailable(string techCommand) => new(
         CheckStatus.NotChecked,

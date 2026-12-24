@@ -1,5 +1,7 @@
 using System.Diagnostics;
 using System.IO;
+using RoninVitals.Services;
+using RoninVitals.Services.Admin;
 
 namespace RoninVitals.Analyzer;
 
@@ -20,14 +22,23 @@ public sealed class AnalyzerScanner : IAnalyzerScanner
     private readonly ScanEnvironment _environment;
     private readonly Func<string, long> _usedBytesOfDrive;
 
-    public AnalyzerScanner()
-        : this(new NtfsVolumeScanner().ScanAsync, new DirectoryWalkScanner().ScanAsync, root => new DriveInfo(root).DriveFormat, ScanEnvironment.Current, UsedBytes)
+    private readonly bool _useFastScan;
+
+    /// <summary>The ordinary scan, which needs no special rights; with <paramref name="useFastScan"/>, the NTFS fast scan where it works.</summary>
+    public AnalyzerScanner(bool useFastScan = false)
+        : this(FastEngine(), new DirectoryWalkScanner().ScanAsync, root => new DriveInfo(root).DriveFormat, ScanEnvironment.Current, UsedBytes)
     {
+        _useFastScan = useFastScan;
     }
 
-    internal AnalyzerScanner(ScanEngine scanNtfs, ScanEngine scanDirectories, Func<string, string?> formatOfDrive)
+    private static ScanEngine FastEngine() => ElevationService.IsElevated
+        ? new NtfsVolumeScanner().ScanAsync
+        : new RemoteFastScan(AdminAccess.Session).ScanAsync;
+
+    internal AnalyzerScanner(ScanEngine scanNtfs, ScanEngine scanDirectories, Func<string, string?> formatOfDrive, bool useFastScan = true)
         : this(scanNtfs, scanDirectories, formatOfDrive, new ScanEnvironment(Is64BitProcess: true, Is64BitOperatingSystem: true), _ => 0)
     {
+        _useFastScan = useFastScan;
     }
 
     internal AnalyzerScanner(ScanEngine scanNtfs, ScanEngine scanDirectories, Func<string, string?> formatOfDrive, ScanEnvironment environment, Func<string, long> usedBytesOfDrive)
@@ -37,6 +48,7 @@ public sealed class AnalyzerScanner : IAnalyzerScanner
         _formatOfDrive = formatOfDrive;
         _environment = environment;
         _usedBytesOfDrive = usedBytesOfDrive;
+        _useFastScan = true;
     }
 
     private static long UsedBytes(string driveRoot)
@@ -60,7 +72,7 @@ public sealed class AnalyzerScanner : IAnalyzerScanner
         {
             writeLog($"[Engine] {target.FullPath} is, or sits inside, a link or mount point, which the fast scan can't follow. Using the directory walk.");
         }
-        else if (ShouldUseFastScan(target.DriveRoot, writeLog))
+        else if (_useFastScan && ShouldUseFastScan(target.DriveRoot, writeLog))
         {
             writeLog($"[Engine] {target.DriveRoot} is NTFS. Using the fast scan.");
             try

@@ -10,14 +10,28 @@ namespace RoninVitals.Services;
 /// </summary>
 internal static class PowerShellRunner
 {
-    internal static ToolResult Run(string script, TimeSpan timeout)
+    internal static ToolResult Run(string script, TimeSpan timeout, ScriptNeeds? needs = null)
     {
-        string[] arguments = ["-NoProfile", "-NonInteractive", "-ExecutionPolicy", "Bypass", "-Command", BuildCommand(script, SystemModulePath())];
-        return ProcessRunner.Run("powershell.exe", arguments, timeout, Encoding.UTF8);
+        var host = PowerShellHost.Current;
+        if (PowerShellRules.Unmet(needs ?? ScriptNeeds.Any, host, Environment.OSVersion.Version.Build) is { } unmet)
+        {
+            PowerShellTroubleNote.Add(unmet);
+            return new ToolResult(-1, string.Empty, unmet, TimedOut: false);
+        }
+
+        string[] arguments = ["-NoProfile", "-NonInteractive", "-ExecutionPolicy", "Bypass", "-Command", BuildCommand(script, ModulePathFor(host))];
+        var result = ProcessRunner.Run(PowerShellHost.ProgramPath, arguments, timeout, Encoding.UTF8);
+        if (!result.Succeeded && !result.Cancelled && host.Trouble == PowerShellTrouble.Restricted)
+            PowerShellTroubleNote.Add(PowerShellRules.Explain(host.Trouble));
+        return result;
     }
 
     internal static string BuildCommand(string script, string moduleSearchPath) =>
         $"[Console]::OutputEncoding=[Text.Encoding]::UTF8; $env:PSModulePath='{moduleSearchPath.Replace("'", "''")}'; $ErrorActionPreference='Stop'; " + script;
+
+    /// <summary>PowerShell 7 keeps its own basic modules beside itself and needs them ahead of Windows'.</summary>
+    internal static string ModulePathFor(PowerShellHostChoice host) =>
+        host.IsWindowsPowerShell ? SystemModulePath() : Path.Combine(Path.GetDirectoryName(PowerShellHost.SevenPath)!, "Modules") + ";" + SystemModulePath();
 
     /// <summary>The folders Windows itself sets for every PC, which only an administrator can change.</summary>
     internal static string SystemModulePath() => SystemModulePath(

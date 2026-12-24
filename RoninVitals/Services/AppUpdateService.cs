@@ -38,6 +38,9 @@ public interface IAppUpdater
 /// </summary>
 public sealed class AppUpdateService(HttpClient http, Version currentVersion, string platform, Func<string, FileSignature>? readSignature = null) : IAppUpdater
 {
+    /// <summary>Set for an installed copy (which updates by running setup) and for a single-file copy (which may move to one).</summary>
+    internal SetupTarget? Setup { get; init; }
+
     private readonly Func<string, FileSignature> _readSignature = readSignature ?? FileSignatures.Read;
 
     private const long MaxExecutableBytes = 500L * 1024 * 1024;
@@ -57,6 +60,9 @@ public sealed class AppUpdateService(HttpClient http, Version currentVersion, st
     /// </summary>
     public static bool CanUpdateInPlace => ReleaseBuild.IsSingleFile && Environment.ProcessPath is not null;
 
+    /// <summary>The folder a copy was installed or unzipped into, when it has the launcher-and-app layout; otherwise null.</summary>
+    public static string? InstalledRoot { get; } = Path.GetDirectoryName(Environment.ProcessPath) is { } folder && AppLayout.Root(folder) is { } root && root != folder ? root : null;
+
     public async Task<UpdateCheckResult> CheckAsync(CancellationToken cancellationToken)
     {
         using var timeout = CancellationTokenSource.CreateLinkedTokenSource(cancellationToken);
@@ -70,11 +76,18 @@ public sealed class AppUpdateService(HttpClient http, Version currentVersion, st
             response.EnsureSuccessStatusCode();
             var release = ParseRelease(await response.Content.ReadAsStringAsync(timeout.Token));
             if (release is null || AppUpdateRules.ParseVersion(release.Tag) is not { } latest) return new UpdateCheckResult(null, null);
-            if (!AppUpdateRules.IsNewer(latest, currentVersion))
-                return new UpdateCheckResult(null, null, AppUpdateRules.NotesForRunningVersion(release, currentVersion));
+            var isNewer = AppUpdateRules.IsNewer(latest, currentVersion);
+            var notes = isNewer ? null : AppUpdateRules.NotesForRunningVersion(release, currentVersion);
+            var installed = Setup?.ExistingRoot is not null;
 
-            var checksumText = await ReadChecksumAsync(release, latest, timeout.Token);
-            return new UpdateCheckResult(AppUpdateRules.FindUpdate(release, currentVersion, checksumText, platform), null);
+            if (isNewer && !installed)
+                return new UpdateCheckResult(AppUpdateRules.FindUpdate(release, currentVersion, await Checksum(AppUpdateRules.PackageName(latest, platform)), platform), null);
+            if (Setup is null) return new UpdateCheckResult(null, null, notes);
+
+            var setup = AppUpdateRules.FindSetup(release, currentVersion, await Checksum(AppUpdateRules.SetupName(latest, platform)), platform, move: !installed);
+            return new UpdateCheckResult(setup, null, notes);
+
+            Task<string?> Checksum(string packageName) => ReadChecksumAsync(release, packageName, timeout.Token);
         }
         catch (OperationCanceledException) when (!cancellationToken.IsCancellationRequested)
         {
@@ -84,6 +97,27 @@ public sealed class AppUpdateService(HttpClient http, Version currentVersion, st
         {
             return new UpdateCheckResult(null, exception.Message);
         }
+    }
+
+    /// <summary>
+    /// The setup for exactly <paramref name="version"/>, to repair a copy of it. Null when that release has none. Throws on a
+    /// network failure, so being offline is not mistaken for a missing release.
+    /// </summary>
+    public async Task<AvailableUpdate?> FindRepairAsync(Version version, CancellationToken cancellationToken)
+    {
+        using var timeout = CancellationTokenSource.CreateLinkedTokenSource(cancellationToken);
+        timeout.CancelAfter(CheckTimeout);
+
+        using var response = await SendAsync(AppUpdateRules.ReleaseByTagUrl(version), HttpCompletionOption.ResponseContentRead, timeout.Token);
+        if (response.StatusCode == HttpStatusCode.NotFound) return null;
+
+        response.EnsureSuccessStatusCode();
+        if (ParseRelease(await response.Content.ReadAsStringAsync(timeout.Token)) is not { } release) return null;
+
+        var checksum = await ReadChecksumAsync(release, AppUpdateRules.SetupName(version, platform), timeout.Token);
+        return AppUpdateRules.FindSetup(release, version, checksum, platform, move: true) is { } offer && offer.Version == AppUpdateRules.Normalize(version)
+            ? offer
+            : null;
     }
 
     /// <summary>
@@ -143,13 +177,17 @@ public sealed class AppUpdateService(HttpClient http, Version currentVersion, st
         Directory.CreateDirectory(folder);
         try
         {
-            var packagePath = Path.Combine(folder, AppUpdateRules.PackageName(update.Version, platform));
+            var packagePath = Path.Combine(folder, update.IsSetup
+                ? AppUpdateRules.SetupName(update.Version, platform)
+                : AppUpdateRules.PackageName(update.Version, platform));
             await DownloadPackageAsync(update, packagePath, progress, cancellationToken);
 
-            var executablePath = ExtractVerifiedExecutable(packagePath, update.Sha256, folder);
+            var executablePath = update.IsSetup
+                ? VerifiedSetup(packagePath, update.Sha256)
+                : ExtractVerifiedExecutable(packagePath, update.Sha256, folder);
             EnsureVersionMatches(executablePath, update.Version);
             RequireSamePublisher(running, _readSignature(executablePath));
-            File.Delete(packagePath);
+            if (!update.IsSetup) File.Delete(packagePath);
             return executablePath;
         }
         catch
@@ -159,11 +197,54 @@ public sealed class AppUpdateService(HttpClient http, Version currentVersion, st
         }
     }
 
+    private const string ChecksumMismatch = "The download didn't match its checksum, so it was not installed. Try again, or download Ronin Vitals from its GitHub page.";
+
+    private static string VerifiedSetup(string setupPath, string expectedSha256)
+    {
+        if (!HashFile(setupPath).Equals(expectedSha256, StringComparison.OrdinalIgnoreCase)) throw new UpdateException(ChecksumMismatch);
+        if (!StartsWithExecutableMarker(setupPath)) throw new UpdateException("The download isn't a Windows program, so it was not installed.");
+        return setupPath;
+    }
+
+    /// <summary>
+    /// Setup can't replace files that are in use, and only something still running can tell whether it worked. So a copy of the
+    /// program is started from the temp folder to run setup, and this one closes.
+    /// </summary>
+    private void HandOverToUpdater(string setupPath, SetupTarget target)
+    {
+        RequireSamePublisher(_readSignature(Environment.ProcessPath!), _readSignature(setupPath));
+        try
+        {
+            var plan = PlanFor(setupPath, target, Environment.ProcessPath!, Environment.ProcessId, UpdateLog.Path);
+            // An installed copy sends its small launcher; a single-file copy is all there is to send.
+            var updater = target.ExistingRoot is { } root ? Path.Combine(root, AppLayout.LauncherName) : Environment.ProcessPath!;
+            FinishMachine.StartCopy(updater, plan.ToArguments());
+        }
+        catch (Exception exception) when (exception is Win32Exception or InvalidOperationException or IOException or UnauthorizedAccessException)
+        {
+            throw new UpdateException("The installer couldn't be started, so nothing was changed.", exception);
+        }
+    }
+
+    internal static FinishPlan PlanFor(string setupPath, SetupTarget target, string runningProgram, int processId, string logPath)
+    {
+        var root = target.ExistingRoot;
+        return new FinishPlan(
+            setupPath,
+            SetupRules.Arguments(target),
+            processId,
+            Reopen: root is null ? runningProgram : Path.Combine(root, AppLayout.LauncherName),
+            logPath,
+            TargetRoot: root is null ? null : SetupRules.TargetRoot(root),
+            OldProgram: root is null ? runningProgram : null,
+            OldRoot: root is not null && SetupRules.IsDriveRoot(root) ? root : null);
+    }
+
     /// <summary>Checks the package against its checksum, then takes out the program file and nothing else.</summary>
     public static string ExtractVerifiedExecutable(string packagePath, string expectedSha256, string destinationFolder)
     {
         if (!HashFile(packagePath).Equals(expectedSha256, StringComparison.OrdinalIgnoreCase))
-            throw new UpdateException("The download didn't match its checksum, so it was not installed. Try again, or download Ronin Vitals from its GitHub page.");
+            throw new UpdateException(ChecksumMismatch);
 
         using var package = ZipFile.OpenRead(packagePath);
         var entry = package.Entries.FirstOrDefault(candidate => candidate.FullName.Equals(AppUpdateRules.ExecutableName, StringComparison.OrdinalIgnoreCase));
@@ -185,6 +266,12 @@ public sealed class AppUpdateService(HttpClient http, Version currentVersion, st
 
     public void InstallAndStartNewVersion(string newExecutablePath)
     {
+        if (Setup is { } target && newExecutablePath.EndsWith("-setup.exe", StringComparison.OrdinalIgnoreCase))
+        {
+            HandOverToUpdater(newExecutablePath, target);
+            return;
+        }
+
         var currentPath = Environment.ProcessPath ?? throw new UpdateException("Ronin Vitals couldn't find where it is installed.");
         var installed = ReplaceAndVerifyExecutable(currentPath, newExecutablePath);
         try
@@ -281,6 +368,8 @@ public sealed class AppUpdateService(HttpClient http, Version currentVersion, st
     {
         TryDelete(currentPath + BackupSuffix);
         TryDeleteFolder(Path.Combine(Path.GetTempPath(), "RoninVitals-update"));
+        foreach (var folder in Directory.EnumerateDirectories(Environment.GetFolderPath(Environment.SpecialFolder.CommonApplicationData), FinishMachine.UpdaterFolderPrefix + "*"))
+            TryDeleteFolder(folder);
     }
 
     public static string HashFile(string path)
@@ -289,9 +378,9 @@ public sealed class AppUpdateService(HttpClient http, Version currentVersion, st
         return Convert.ToHexString(SHA256.HashData(stream)).ToLowerInvariant();
     }
 
-    private async Task<string?> ReadChecksumAsync(ReleaseInfo release, Version latest, CancellationToken cancellationToken)
+    private async Task<string?> ReadChecksumAsync(ReleaseInfo release, string packageName, CancellationToken cancellationToken)
     {
-        var asset = AppUpdateRules.FindAsset(release, AppUpdateRules.ChecksumName(latest, platform));
+        var asset = AppUpdateRules.FindAsset(release, packageName + ".sha256");
         if (asset is null || !AppUpdateRules.IsTrustedDownloadUrl(asset.DownloadUrl) || asset.SizeBytes > MaxChecksumBytes) return null;
 
         using var response = await SendAsync(asset.DownloadUrl, HttpCompletionOption.ResponseContentRead, cancellationToken);

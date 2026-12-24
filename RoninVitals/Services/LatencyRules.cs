@@ -46,6 +46,22 @@ public static class LatencyRules
     private const int NormalReducedPayload = 1400;
     private const int SmallPayload = 1200;
 
+    private const long SmallestMeaningfulLoadBytes = 500_000;
+
+    public static CheckResult JudgeUnderLoad(long idleMilliseconds, long loadedMilliseconds, long bytesDownloaded)
+    {
+        if (bytesDownloaded < SmallestMeaningfulLoadBytes)
+            return new CheckResult(CheckStatus.NotChecked, "The test download didn't get going, so there was no load to measure the delay under.");
+
+        var times = $"{idleMilliseconds} ms idle → {loadedMilliseconds} ms while downloading";
+        return (loadedMilliseconds - idleMilliseconds) switch
+        {
+            < 50 => new CheckResult(CheckStatus.Pass, $"Latency stays steady under load ({idleMilliseconds} ms idle, {loadedMilliseconds} ms while downloading) - no bufferbloat detected."),
+            < 150 => new CheckResult(CheckStatus.Warn, $"Latency rises under load ({times}) - this can make video calls or games choppy when your connection is busy."),
+            _ => new CheckResult(CheckStatus.Bad, $"Latency spikes heavily under load ({times}) - a classic sign of bufferbloat."),
+        };
+    }
+
     public static CheckResult JudgeResponseTime(LatencyReading router, LatencyReading internet, bool isWireless)
     {
         if (internet.Received == 0)

@@ -128,10 +128,11 @@ public static class WindowsSettingsDiagnosticsService
         const string techCommand = "Get-AppxPackage Microsoft.Windows.ShellExperienceHost,Microsoft.Windows.StartMenuExperienceHost,windows.immersivecontrolpanel | Select Name,Status,Version";
         var build = Environment.OSVersion.Version.Build;
         var expected = ShellAppRules.ExpectedPackages(build);
-        var names = string.Join(",", expected.Select(package => $"'{package.PackageName}'"));
-        var script = $"Get-AppxPackage | Where-Object {{ $_.Name -in @({names}) }} | ForEach-Object {{ \"$($_.Name)|$($_.Status)|$($_.Version)\" }}";
+        using var user = UserLocations.Resolve();
+        if (user is null) return UserLocations.Unavailable(techCommand);
+        var script = ShellAppRules.ListScript(expected.Select(package => package.PackageName), user.Sid);
 
-        var run = PowerShellRunner.Run(script, PackageListTimeout);
+        var run = PowerShellRunner.Run(script, PackageListTimeout, ScriptNeeds.WindowsPowerShellOnly);
         if (!run.Succeeded)
             return new CheckResult(CheckStatus.NotChecked, "Couldn't list the built-in apps behind Settings and Start.", techCommand, run.Error);
 

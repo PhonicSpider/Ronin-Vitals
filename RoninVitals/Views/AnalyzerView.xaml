@@ -210,6 +210,62 @@
             </Setter>
         </Style>
 
+        <!-- One box of the treemap, placed where the layout put it. -->
+        <Style x:Key="TreemapBoxStyle" TargetType="ListBoxItem">
+            <Setter Property="Canvas.Left" Value="{Binding X}"/>
+            <Setter Property="Canvas.Top" Value="{Binding Y}"/>
+            <Setter Property="Width" Value="{Binding Width}"/>
+            <Setter Property="Height" Value="{Binding Height}"/>
+            <Setter Property="ToolTip" Value="{Binding AutomationName}"/>
+            <Setter Property="AutomationProperties.Name" Value="{Binding AutomationName}"/>
+            <Setter Property="FocusVisualStyle" Value="{x:Null}"/>
+            <Setter Property="Template">
+                <Setter.Value>
+                    <ControlTemplate TargetType="ListBoxItem">
+                        <Border x:Name="Box" BorderThickness="1" BorderBrush="{StaticResource Vitals.MutedDim.Brush}" Background="{StaticResource Vitals.Surface2.Brush}" ClipToBounds="True">
+                            <StackPanel Margin="4,2" Visibility="{Binding ShowsText, Converter={StaticResource BoolToVis}}">
+                                <TextBlock Text="{Binding Name}" FontFamily="{StaticResource Vitals.Font.Body.SemiBold}" FontSize="11.5" Foreground="{StaticResource Vitals.Text.Brush}" TextTrimming="CharacterEllipsis"/>
+                                <TextBlock Text="{Binding SizeText}" FontFamily="{StaticResource Vitals.Font.Mono}" FontSize="11" Foreground="{StaticResource Vitals.Muted.Brush}" TextTrimming="CharacterEllipsis"/>
+                            </StackPanel>
+                        </Border>
+                        <ControlTemplate.Triggers>
+                            <DataTrigger Binding="{Binding IsDirectory}" Value="True">
+                                <Setter TargetName="Box" Property="Background" Value="{StaticResource Vitals.Surface3.Brush}"/>
+                            </DataTrigger>
+                            <Trigger Property="IsSelected" Value="True">
+                                <Setter TargetName="Box" Property="BorderBrush" Value="{StaticResource Vitals.Teal.Brush}"/>
+                                <Setter TargetName="Box" Property="BorderThickness" Value="2"/>
+                            </Trigger>
+                            <Trigger Property="IsKeyboardFocused" Value="True">
+                                <Setter TargetName="Box" Property="BorderBrush" Value="{StaticResource Vitals.Teal.Brush}"/>
+                                <Setter TargetName="Box" Property="BorderThickness" Value="3"/>
+                            </Trigger>
+                        </ControlTemplate.Triggers>
+                    </ControlTemplate>
+                </Setter.Value>
+            </Setter>
+        </Style>
+
+        <Style x:Key="TreemapListStyle" TargetType="ListBox">
+            <Setter Property="ItemContainerStyle" Value="{StaticResource TreemapBoxStyle}"/>
+            <Setter Property="FocusVisualStyle" Value="{StaticResource Vitals.FocusVisual}"/>
+            <Setter Property="KeyboardNavigation.DirectionalNavigation" Value="Contained"/>
+            <Setter Property="ItemsPanel">
+                <Setter.Value>
+                    <ItemsPanelTemplate>
+                        <Canvas/>
+                    </ItemsPanelTemplate>
+                </Setter.Value>
+            </Setter>
+            <Setter Property="Template">
+                <Setter.Value>
+                    <ControlTemplate TargetType="ListBox">
+                        <ItemsPresenter/>
+                    </ControlTemplate>
+                </Setter.Value>
+            </Setter>
+        </Style>
+
         <!-- A drag handle between panes. It can also be focused and moved with the arrow keys. -->
         <Style x:Key="PaneSplitter" TargetType="GridSplitter">
             <Setter Property="Background" Value="{StaticResource Vitals.MutedDim.Brush}"/>
@@ -297,11 +353,15 @@
                                         <Path Data="{Binding IconPathData}" Fill="{StaticResource Vitals.Teal.Brush}"/>
                                     </Canvas>
                                 </Viewbox>
-                                <TextBlock Text="{Binding Title}" Margin="7,0,0,0" VerticalAlignment="Center" FontFamily="{StaticResource Vitals.Font.Body.SemiBold}"
+                                <TextBlock x:Name="TabTitle" Text="{Binding Title}" Margin="7,0,0,0" VerticalAlignment="Center" FontFamily="{StaticResource Vitals.Font.Body.SemiBold}"
                                            FontSize="12" FontWeight="SemiBold" Foreground="{StaticResource Vitals.Text.Brush}"/>
                             </StackPanel>
                         </Border>
                         <ControlTemplate.Triggers>
+                            <!-- A narrow pane shows the icons alone, so the tabs don't crowd out the tool they open. -->
+                            <DataTrigger Binding="{Binding Tag, RelativeSource={RelativeSource AncestorType=TabControl}}" Value="Compact">
+                                <Setter TargetName="TabTitle" Property="Visibility" Value="Collapsed"/>
+                            </DataTrigger>
                             <Trigger Property="IsMouseOver" Value="True">
                                 <Setter TargetName="Tab" Property="BorderBrush" Value="{StaticResource Vitals.BorderHover.Brush}"/>
                             </Trigger>
@@ -393,6 +453,7 @@
                 <ColumnDefinition Width="*"/>
                 <ColumnDefinition Width="Auto"/>
                 <ColumnDefinition Width="Auto"/>
+                <ColumnDefinition Width="Auto"/>
             </Grid.ColumnDefinitions>
             <ComboBox x:Name="PathBox" Style="{StaticResource PathBox}" Height="40" MaxDropDownHeight="260"
                       ItemsSource="{Binding Choices}" TextSearch.TextPath="Path"
@@ -409,7 +470,13 @@
                 </ComboBox.InputBindings>
             </ComboBox>
             <Button x:Name="ScanButton" Grid.Column="1" Content="Scan" Command="{Binding ScanCommand}" Style="{StaticResource BarButton}"/>
-            <Button x:Name="CancelButton" Grid.Column="2" Content="Cancel" Command="{Binding CancelCommand}" Style="{StaticResource BarButton}"
+            <Button x:Name="FastScanButton" Grid.Column="2" Command="{Binding FastScanCommand}" Style="{StaticResource BarButton}"
+                    Visibility="{Binding ShowFastScan, Converter={StaticResource BoolToVis}}"
+                    AutomationProperties.Name="Fast scan" AutomationProperties.HelpText="Reads an NTFS drive's file table. Needs administrator rights."
+                    ToolTip="Much quicker on an NTFS drive. Needs administrator rights.">
+                <views:ShieldLabel Text="Fast scan"/>
+            </Button>
+            <Button x:Name="CancelButton" Grid.Column="3" Content="Cancel" Command="{Binding CancelCommand}" Style="{StaticResource BarButton}"
                     Visibility="{Binding IsScanning, Converter={StaticResource BoolToVis}}"/>
         </Grid>
 
@@ -464,7 +531,7 @@
 
             <TabControl x:Name="ToolTabs" Grid.Column="2" VerticalAlignment="Top" Style="{StaticResource ToolTabs}" ItemsSource="{Binding ToolItems}"
                         SelectedItem="{Binding SelectedToolItem, Mode=TwoWay}" AutomationProperties.Name="Tools"
-                        Visibility="{Binding HasTools, Converter={StaticResource BoolToVis}}"/>
+                        SizeChanged="OnToolTabsResized" Visibility="{Binding HasTools, Converter={StaticResource BoolToVis}}"/>
 
             <Border Grid.Row="1" Style="{StaticResource Vitals.Card}" Effect="{x:Null}" CornerRadius="12" Padding="8">
                 <Grid>
@@ -476,7 +543,34 @@
                               AutomationProperties.Name="Scan results, folders and files by size"
                               FocusVisualStyle="{StaticResource Vitals.FocusVisual}"
                               ScrollViewer.HorizontalScrollBarVisibility="Disabled"
-                              VirtualizingPanel.IsVirtualizing="True" VirtualizingPanel.VirtualizationMode="Recycling"/>
+                              VirtualizingPanel.IsVirtualizing="True" VirtualizingPanel.VirtualizationMode="Recycling">
+                        <TreeView.Style>
+                            <Style TargetType="TreeView">
+                                <Style.Triggers>
+                                    <DataTrigger Binding="{Binding IsTreemapShown}" Value="True">
+                                        <Setter Property="Visibility" Value="Collapsed"/>
+                                    </DataTrigger>
+                                </Style.Triggers>
+                            </Style>
+                        </TreeView.Style>
+                    </TreeView>
+
+                    <!-- The treemap: the same results as boxes. It is a list, so it works from the keyboard and reads aloud in size order. -->
+                    <Grid x:Name="TreemapPane" Visibility="{Binding IsTreemapShown, Converter={StaticResource BoolToVis}}">
+                        <Grid.RowDefinitions>
+                            <RowDefinition Height="Auto"/>
+                            <RowDefinition Height="*"/>
+                        </Grid.RowDefinitions>
+                        <DockPanel Margin="0,0,0,6">
+                            <Button DockPanel.Dock="Left" Content="Up" Command="{Binding Treemap.UpCommand}" Style="{StaticResource Vitals.FixButton}" Margin="0,0,8,0"
+                                    AutomationProperties.Name="Up one folder in the treemap"/>
+                            <TextBlock Text="{Binding Treemap.FolderText}" Style="{StaticResource Vitals.Text.Body}" TextAlignment="Left" VerticalAlignment="Center"
+                                       TextWrapping="NoWrap" TextTrimming="CharacterEllipsis" views:LiveRegion.Announces="True"/>
+                        </DockPanel>
+                        <ListBox x:Name="TreemapList" Grid.Row="1" ItemsSource="{Binding Treemap.Boxes}" SelectedItem="{Binding Treemap.SelectedBox}"
+                                 Style="{StaticResource TreemapListStyle}" SizeChanged="OnTreemapResized" KeyDown="OnTreemapKey" MouseDoubleClick="OnTreemapDoubleClick"
+                                 AutomationProperties.Name="Treemap, the items in this folder by size. Press Enter to open a folder, Backspace to go up."/>
+                    </Grid>
                 </Grid>
             </Border>
 
@@ -498,7 +592,7 @@
                                 <TextBlock x:Name="ToolHeading" Text="{Binding SelectedTool.Title}" Style="{StaticResource Vitals.Text.CardTitle}" TextAlignment="Left"
                                            AutomationProperties.HeadingLevel="Level2" Focusable="True" KeyboardNavigation.IsTabStop="False"
                                            FocusVisualStyle="{StaticResource Vitals.FocusVisual}"/>
-                                <TextBlock Text="{Binding SelectedTool.Description}" Style="{StaticResource Vitals.Text.Body}" TextAlignment="Left" Margin="0,2,0,0"/>
+                                <TextBlock x:Name="ToolDescription" Text="{Binding SelectedTool.Description}" Style="{StaticResource Vitals.Text.Body}" TextAlignment="Left" Margin="0,2,0,0"/>
                             </StackPanel>
                             <!-- Each tool's panel scrolls its own list, so a long list stays virtualized. -->
                             <ContentControl x:Name="ToolHost" Grid.Row="1" Content="{Binding ToolPanel}" IsTabStop="False"/>

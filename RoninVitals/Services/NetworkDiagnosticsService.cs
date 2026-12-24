@@ -6,6 +6,7 @@ using System.Net.NetworkInformation;
 using System.Net.Sockets;
 using Microsoft.Win32;
 using RoninVitals.Models;
+using RoninVitals.Services.Admin;
 
 namespace RoninVitals.Services;
 
@@ -14,6 +15,7 @@ public static class NetworkDiagnosticsService
 {
     private const string ProbeHost = "1.1.1.1"; // Cloudflare's public resolver
     private const string DnsProbeName = "www.microsoft.com";
+    private const long MostLoadBytes = 100_000_000; // a ceiling on the data the load test can use
     private const string LoadDownloadUrl = "https://speed.cloudflare.com/__down?bytes=25000000";
 
     private static readonly TimeSpan ToolTimeout = TimeSpan.FromSeconds(10);
@@ -98,9 +100,8 @@ public static class NetworkDiagnosticsService
         var techCommand = $"Test-Connection {gateway} -Count 1";
         var techDetail = roundTrip is null ? $"No reply from {gateway}." : $"Reply from {gateway}: {roundTrip} ms.";
 
-        return roundTrip is not null
-            ? new CheckResult(CheckStatus.Pass, "Your router is reachable.", techCommand, techDetail)
-            : new CheckResult(CheckStatus.Bad, "Your router isn't responding.", techCommand, techDetail);
+        var internetWorks = roundTrip is not null || InternetProbe.CanConnect();
+        return ReachabilityRules.JudgeRouter(roundTrip, internetWorks) with { TechCommand = techCommand, TechDetail = techDetail };
     }
 
     public static CheckResult CheckServerReachable()
@@ -109,9 +110,9 @@ public static class NetworkDiagnosticsService
         var techCommand = $"Test-Connection {ProbeHost} -Count 1";
         var techDetail = roundTrip is null ? $"No reply from {ProbeHost}." : $"Reply from {ProbeHost}: {roundTrip} ms.";
 
-        return roundTrip is not null
-            ? new CheckResult(CheckStatus.Pass, "The remote server is responding.", techCommand, techDetail)
-            : new CheckResult(CheckStatus.Bad, "Couldn't reach the internet - the connection may be down.", techCommand, techDetail);
+        var connectWorked = roundTrip is null && InternetProbe.CanConnect();
+        if (roundTrip is null) techDetail += $" TCP connection to port 443: {(connectWorked ? "succeeded" : "failed")}.";
+        return ReachabilityRules.JudgeInternet(roundTrip, connectWorked) with { TechCommand = techCommand, TechDetail = techDetail };
     }
 
     public static CheckResult CheckPacketLoss()
@@ -119,20 +120,14 @@ public static class NetworkDiagnosticsService
         const int attempts = 4;
         var roundTrips = PingProbe.Sample(ProbeHost, attempts, timeoutMilliseconds: 1000);
         var received = roundTrips.OfType<long>().ToList();
-        var lost = attempts - received.Count;
 
         var techCommand = $"Test-Connection {ProbeHost} -Count {attempts}";
         var techDetail = received.Count == 0
             ? $"{received.Count}/{attempts} replies received."
             : $"{received.Count}/{attempts} replies received. RTT (ms): {string.Join(", ", received)}.";
 
-        var lossPercent = 100.0 * lost / attempts;
-        return lossPercent switch
-        {
-            0 => new CheckResult(CheckStatus.Pass, "No packet loss detected on your connection.", techCommand, techDetail),
-            <= 25 => new CheckResult(CheckStatus.Warn, $"Lost {lost} of {attempts} test packets - some instability detected.", techCommand, techDetail),
-            _ => new CheckResult(CheckStatus.Bad, $"Lost {lost} of {attempts} test packets - your connection is dropping frequently.", techCommand, techDetail),
-        };
+        var connectWorked = received.Count == 0 && InternetProbe.CanConnect();
+        return ReachabilityRules.JudgePacketLoss(attempts, received.Count, connectWorked) with { TechCommand = techCommand, TechDetail = techDetail };
     }
 
     public static CheckResult CheckDnsResolution()
@@ -166,11 +161,12 @@ public static class NetworkDiagnosticsService
     // ── Fixes ───────────────────────────────────────────────────────────────────────────────
 
     /// <summary>SafeAutoFix: clears the DNS resolver cache (<c>ipconfig /flushdns</c>). Only a client-side cache.</summary>
-    public static Task<bool> FlushDnsAsync() =>
-        Task.Run(() => ProcessRunner.Run("ipconfig", "/flushdns", ToolTimeout).Succeeded);
+    public static Task<bool> FlushDnsAsync() => !ElevationService.IsElevated
+        ? AdminAccess.FixAsync(AdminJobs.FlushDns)
+        : Task.Run(() => ProcessRunner.Run("ipconfig", "/flushdns", ToolTimeout).Succeeded);
 
     /// <summary>SafeAutoFix: asks for a fresh DHCP lease on the active adapter (<c>ipconfig /renew</c>). Worst case it gets the same lease back.</summary>
-    public static Task<bool> RenewIpAsync() => Task.Run(() =>
+    public static Task<bool> RenewIpAsync() => !ElevationService.IsElevated ? AdminAccess.FixAsync(AdminJobs.RenewIp) : Task.Run(() =>
     {
         var adapter = ActiveAdapter.Find();
         var arguments = adapter is null ? "/renew" : $"/renew \"{adapter.Name}\"";
@@ -251,23 +247,18 @@ public static class NetworkDiagnosticsService
         var loadTask = Task.Run(() => GenerateBriefLoad(stopLoad.Token));
         Thread.Sleep(400); // let the download ramp up first
 
-        var loadedAverage = PingProbe.AverageMilliseconds(PingProbe.Sample(ProbeHost, sampleCount, timeoutMilliseconds: 1500));
+        var loadedAverage = PingProbe.AverageMilliseconds(PingProbe.Sample(ProbeHost, sampleCount, timeoutMilliseconds: 1500, pauseMilliseconds: 100));
         stopLoad.Cancel();
         loadTask.Wait(TimeSpan.FromSeconds(2)); // best effort; GenerateBriefLoad never throws
 
         if (loadedAverage is null)
             return new CheckResult(CheckStatus.NotChecked, "Couldn't measure latency under load to test this.");
 
-        var increase = loadedAverage.Value - idleAverage.Value;
         var techCommand = $"Test-Connection {ProbeHost} -Count {sampleCount} (idle, then again during a background download)";
-        var techDetail = $"Idle avg: {idleAverage} ms. Under load avg: {loadedAverage} ms. Increase: {increase} ms.";
+        var bytesDownloaded = loadTask.IsCompletedSuccessfully ? loadTask.Result : 0;
+        var techDetail = $"Idle avg: {idleAverage} ms. Under load avg: {loadedAverage} ms. Downloaded during the test: {bytesDownloaded:N0} bytes.";
 
-        return increase switch
-        {
-            < 50 => new CheckResult(CheckStatus.Pass, $"Latency stays steady under load ({idleAverage} ms idle, {loadedAverage} ms while downloading) - no bufferbloat detected.", techCommand, techDetail),
-            < 150 => new CheckResult(CheckStatus.Warn, $"Latency rises under load ({idleAverage} ms idle → {loadedAverage} ms while downloading) - this can make video calls or games choppy when your connection is busy.", techCommand, techDetail),
-            _ => new CheckResult(CheckStatus.Bad, $"Latency spikes heavily under load ({idleAverage} ms idle → {loadedAverage} ms while downloading) - a classic sign of bufferbloat.", techCommand, techDetail),
-        };
+        return LatencyRules.JudgeUnderLoad(idleAverage.Value, loadedAverage.Value, bytesDownloaded) with { TechCommand = techCommand, TechDetail = techDetail };
     }
 
     /// <summary>Ping the router and a public host equally often. Loss to the router means the PC-to-router link is the problem; loss only beyond it means the modem or provider.</summary>
@@ -312,19 +303,29 @@ public static class NetworkDiagnosticsService
     private static string FormatRoundTrips(IEnumerable<long?> roundTrips) =>
         string.Join(", ", roundTrips.Select(roundTrip => roundTrip?.ToString() ?? "lost"));
 
-    private static void GenerateBriefLoad(CancellationToken cancellation)
+    private static long GenerateBriefLoad(CancellationToken cancellation)
     {
+        long total = 0;
         try
         {
             using var client = new HttpClient { Timeout = TimeSpan.FromSeconds(5) };
-            using var response = client.Send(new HttpRequestMessage(HttpMethod.Get, LoadDownloadUrl), cancellation);
-            using var stream = response.Content.ReadAsStream(cancellation);
             var buffer = new byte[81920];
-            while (!cancellation.IsCancellationRequested && stream.Read(buffer, 0, buffer.Length) > 0) { }
+            // Fetch again when one file finishes, so a fast line stays busy while it is being measured.
+            while (!cancellation.IsCancellationRequested && total < MostLoadBytes)
+            {
+                // Headers first: the default waits for the whole file, which leaves nothing to count.
+                using var response = client.Send(new HttpRequestMessage(HttpMethod.Get, LoadDownloadUrl), HttpCompletionOption.ResponseHeadersRead, cancellation);
+                if (!response.IsSuccessStatusCode) break;
+                using var stream = response.Content.ReadAsStream(cancellation);
+                int read;
+                while (!cancellation.IsCancellationRequested && (read = stream.Read(buffer, 0, buffer.Length)) > 0) total += read;
+            }
         }
         catch (Exception exception) when (exception is HttpRequestException or IOException or OperationCanceledException)
         {
             // The load simply stops early; the check still measures, against less load.
         }
+
+        return total;
     }
 }

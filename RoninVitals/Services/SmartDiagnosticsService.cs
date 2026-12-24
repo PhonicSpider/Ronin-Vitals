@@ -1,5 +1,6 @@
 using System.Management;
 using RoninVitals.Models;
+using RoninVitals.Services.Admin;
 
 namespace RoninVitals.Services;
 
@@ -15,7 +16,7 @@ public static class SmartDiagnosticsService
     {
         const string techCommand = "Get-CimInstance -Namespace root\\wmi -ClassName MSStorageDriver_FailurePredictStatus, MSStorageDriver_ATAPISmartData";
         if (!ElevationService.IsElevated)
-            return new CheckResult(CheckStatus.NotChecked, "Asking the drives about their own failure warnings needs administrator rights.", techCommand, "The app isn't running as administrator.");
+            return AdminAccess.Check(AdminJobs.FailurePrediction, new CheckResult(CheckStatus.NotChecked, "Asking the drives about their own failure warnings needs administrator rights.", techCommand));
 
         try
         {

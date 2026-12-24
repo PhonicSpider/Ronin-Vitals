@@ -1,6 +1,7 @@
 using System.IO;
 using CommunityToolkit.Mvvm.ComponentModel;
 using CommunityToolkit.Mvvm.Input;
+using Microsoft.Win32;
 using RoninVitals.Services;
 
 namespace RoninVitals.ViewModels;
@@ -20,6 +21,9 @@ public sealed partial class ReportPreviewViewModel : ObservableObject
         _createdAt = createdAt;
     }
 
+    /// <summary>Takes a suggested file name and a starting folder; returns the picked path, or null if cancelled. Tests replace it.</summary>
+    internal Func<string, string, string?> ChoosePath { get; set; } = ShowSaveDialog;
+
     public string Title { get; }
     public string Html { get; }
 
@@ -28,12 +32,6 @@ public sealed partial class ReportPreviewViewModel : ObservableObject
 
     [ObservableProperty]
     [NotifyPropertyChangedFor(nameof(SaveButtonLabel))]
-    [NotifyCanExecuteChangedFor(nameof(SaveCommand))]
-    private bool _isSaved;
-
-    [ObservableProperty]
-    [NotifyPropertyChangedFor(nameof(SaveButtonLabel))]
-    [NotifyCanExecuteChangedFor(nameof(SaveCommand))]
     private bool _isSaving;
 
     [ObservableProperty]
@@ -41,20 +39,26 @@ public sealed partial class ReportPreviewViewModel : ObservableObject
     private string _statusMessage = string.Empty;
 
     public bool HasStatusMessage => StatusMessage.Length > 0;
-    public string SaveButtonLabel => IsSaving ? "Saving…" : IsSaved ? "Saved" : "Save this Report";
+    public string SaveButtonLabel => IsSaving ? "Saving…" : "Save this Report";
 
-    private bool CanSave() => !IsSaved && !IsSaving;
-
-    [RelayCommand(CanExecute = nameof(CanSave))]
+    /// <summary>Stays enabled while it works and afterwards: focus stays put, and another copy can go elsewhere.</summary>
+    [RelayCommand(AllowConcurrentExecutions = true)]
     private async Task SaveAsync()
     {
-        if (!CanSave()) return; // ExecuteAsync skips CanExecute, so a second call must not make a second file
+        if (IsSaving) return;
         IsSaving = true;
         try
         {
-            var path = await Task.Run(() => ReportService.Save(Html, Title, _createdAt));
+            StatusMessage = string.Empty; // so a repeat of the same message is announced again
+            var path = ChoosePath(ReportService.FileName(Title, _createdAt), ReportService.SaveStartFolder);
+            if (path is null)
+            {
+                StatusMessage = "Nothing was saved.";
+                return;
+            }
+
+            await Task.Run(() => ReportService.SaveTo(Html, path));
             StatusMessage = $"Saved to {path}";
-            IsSaved = true;
         }
         catch (Exception exception) when (exception is IOException or UnauthorizedAccessException)
         {
@@ -64,6 +68,30 @@ public sealed partial class ReportPreviewViewModel : ObservableObject
         {
             IsSaving = false;
         }
+    }
+
+    private static string? ShowSaveDialog(string suggestedName, string startFolder)
+    {
+        var dialog = new SaveFileDialog
+        {
+            FileName = suggestedName,
+            DefaultExt = ".html",
+            Filter = "Web page (*.html)|*.html",
+            AddExtension = true,
+            OverwritePrompt = true,
+        };
+
+        // The dialog ignores a folder that doesn't exist, so make it; if it can't be made, the dialog picks its own.
+        try
+        {
+            Directory.CreateDirectory(startFolder);
+            dialog.InitialDirectory = startFolder;
+        }
+        catch (Exception exception) when (exception is IOException or UnauthorizedAccessException)
+        {
+        }
+
+        return dialog.ShowDialog() == true ? dialog.FileName : null;
     }
 
     [RelayCommand]

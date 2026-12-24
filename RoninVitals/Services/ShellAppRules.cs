@@ -30,6 +30,17 @@ public static class ShellAppRules
         windowsBuild >= FirstWindowsElevenBuild ? [.. WindowsTenAndElevenPackages, WindowsElevenPackage] : WindowsTenAndElevenPackages;
 
     /// <summary>Reads one "name|status|version" line the check script prints for each package it found.</summary>
+    /// <summary>
+    /// Lists the named packages as "name|status|version". <paramref name="userSid"/> is the signed-in person's when they are not
+    /// the account running Vitals, and null otherwise. It comes from Windows, never from input.
+    /// </summary>
+    public static string ListScript(IEnumerable<string> packageNames, string? userSid)
+    {
+        var names = string.Join(",", packageNames.Select(name => $"'{name}'"));
+        var user = userSid is null ? string.Empty : $" -User '{userSid}'";
+        return $"Get-AppxPackage{user} | Where-Object {{ $_.Name -in @({names}) }} | ForEach-Object {{ \"$($_.Name)|$($_.Status)|$($_.Version)\" }}";
+    }
+
     public static InstalledPackage? ParsePackageLine(string line)
     {
         var parts = line.Split('|', StringSplitOptions.TrimEntries);

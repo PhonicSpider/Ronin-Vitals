@@ -108,7 +108,9 @@ public partial class CheckItemViewModel : ObservableObject
     {
         try
         {
-            return await CheckCancellation.RunAsync(check, cancellation);
+            var troubles = PowerShellTroubleNote.Begin();
+            var result = await CheckCancellation.RunAsync(check, cancellation);
+            return WithReason(result, troubles.FirstOrDefault());
         }
         catch (Exception exception)
         {
@@ -116,6 +118,15 @@ public partial class CheckItemViewModel : ObservableObject
                 TechDetail: CheckText.DescribeException(exception));
         }
     }
+
+    /// <summary>A check PowerShell kept from running says why. One that found a real problem anyway keeps it.</summary>
+    private static CheckResult WithReason(CheckResult result, string? reason) => result.Status switch
+    {
+        _ when reason is null => result,
+        CheckStatus.NotChecked => result with { ResultText = $"Not checked on this system. {reason}" },
+        CheckStatus.Pass => result,
+        _ => result with { ResultText = $"{result.ResultText} {reason}" },
+    };
 
     /// <summary>Stays enabled while it works: a disabled button loses keyboard focus. The guard below stops a second press.</summary>
     [RelayCommand(AllowConcurrentExecutions = true)]

@@ -1,0 +1,63 @@
+<Project Sdk="Microsoft.NET.Sdk">
+
+  <!-- The only thing at the top of an installed copy. No WPF, so it stays small as a self-contained single file. -->
+  <PropertyGroup>
+    <OutputType>WinExe</OutputType>
+    <!-- Newer than the app: .NET 8 can't compile 32-bit programs to native code. It shares source with the app, not a runtime. -->
+    <TargetFramework>net10.0-windows</TargetFramework>
+    <!-- Native code, so its libraries are Windows' own from the moment it starts. The build needs Visual Studio's C++ tools. -->
+    <PublishAot>true</PublishAot>
+    <AllowUnsafeBlocks>true</AllowUnsafeBlocks>
+    <InvariantGlobalization>true</InvariantGlobalization>
+    <!-- The newer way to read a certificate doesn't read one out of a signed program. -->
+    <NoWarn>$(NoWarn);SYSLIB0057</NoWarn>
+    <!-- Older 10.0 packs have the Brotli flaw GHSA-p3jp-9v83-76w9. -->
+    <RuntimeFrameworkVersion>10.0.14</RuntimeFrameworkVersion>
+    <Nullable>enable</Nullable>
+    <ImplicitUsings>enable</ImplicitUsings>
+    <ApplicationManifest>app.manifest</ApplicationManifest>
+    <AssemblyName>RoninVitals.Launcher</AssemblyName>
+    <RootNamespace>RoninVitals.Launcher</RootNamespace>
+    <!-- Stops DOTNET_STARTUP_HOOKS from loading code into a program that runs as administrator. -->
+    <StartupHookSupport>false</StartupHookSupport>
+    <ApplicationIcon>..\RoninVitals\Assets\icon.ico</ApplicationIcon>
+    <Version>0.5.0</Version>
+    <Authors>Ronin Empire</Authors>
+    <Product>RoninVitals</Product>
+    <Description>Checks Ronin Vitals' files and starts it.</Description>
+    <Copyright>Copyright © 2026 Ronin Empire</Copyright>
+  </PropertyGroup>
+
+  <!-- Loads the libraries the program is linked against from System32 only. -->
+  <ItemGroup>
+    <LinkerArg Include="/DEPENDENTLOADFLAG:0x800" />
+  </ItemGroup>
+
+  <!-- The shared rules are compiled in rather than referenced, so the launcher loads nothing from the folder it checks. -->
+  <ItemGroup>
+    <Compile Include="..\RoninVitals\Services\InstallManifest.cs" Link="Shared\InstallManifest.cs" />
+    <Compile Include="..\RoninVitals\Services\FileGuard.cs" Link="Shared\FileGuard.cs" />
+    <Compile Include="..\RoninVitals\Services\AuthenticodeVerifier.cs" Link="Shared\AuthenticodeVerifier.cs" />
+    <Compile Include="..\RoninVitals\Services\FileSignature.cs" Link="Shared\FileSignature.cs" />
+    <Compile Include="..\RoninVitals\Services\AppLayout.cs" Link="Shared\AppLayout.cs" />
+    <Compile Include="..\RoninVitals\Services\AppUpdateService.cs" Link="Shared\AppUpdateService.cs" />
+    <Compile Include="..\RoninVitals\Services\AppUpdateRules.cs" Link="Shared\AppUpdateRules.cs" />
+    <Compile Include="..\RoninVitals\Services\SetupRules.cs" Link="Shared\SetupRules.cs" />
+    <Compile Include="..\RoninVitals\Services\UpdateFinisher.cs" Link="Shared\UpdateFinisher.cs" />
+    <Compile Include="..\RoninVitals\Services\FinishMachine.cs" Link="Shared\FinishMachine.cs" />
+    <Compile Include="..\RoninVitals\Services\DriveRootMove.cs" Link="Shared\DriveRootMove.cs" />
+    <Compile Include="..\RoninVitals\Services\Repair.cs" Link="Shared\Repair.cs" />
+    <Compile Include="..\RoninVitals\Services\UpdateLog.cs" Link="Shared\UpdateLog.cs" />
+    <Compile Include="..\RoninVitals\Services\PortableCopy.cs" Link="Shared\PortableCopy.cs" />
+    <Compile Include="..\RoninVitals\Services\ReleaseBuild.cs" Link="Shared\ReleaseBuild.cs" />
+    <Compile Include="..\RoninVitals\Services\StartGuard.cs" Link="Shared\StartGuard.cs" />
+    <Compile Include="..\RoninVitals\Services\Shortcut.cs" Link="Shared\Shortcut.cs" />
+    <Compile Include="..\RoninVitals\Services\InstalledVersion.cs" Link="Shared\InstalledVersion.cs" />
+  </ItemGroup>
+
+  <!-- Set by the release script: the list of the files it just published. -->
+  <ItemGroup Condition="'$(InstallManifest)' != ''">
+    <EmbeddedResource Include="$(InstallManifest)" LogicalName="install-manifest.json" />
+  </ItemGroup>
+
+</Project>

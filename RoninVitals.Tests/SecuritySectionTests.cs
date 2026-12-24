@@ -9,9 +9,9 @@ public class SecuritySectionTests
     private static Section Security => VitalsCatalog.GetSection(SectionKey.Security);
 
     [Fact]
-    public void Security_OffersDefenderFilesPortsAndTasksAndRunAll()
+    public void Security_OffersDefenderFilesPortsTasksProtectionsAndRunAll()
     {
-        Assert.Equal(new[] { "defender", "vitalsfiles", "portstasks", "scanall" }, Security.Symptoms.Select(symptom => symptom.Id));
+        Assert.Equal(new[] { "defender", "vitalsfiles", "portstasks", "protection", "scanall" }, Security.Symptoms.Select(symptom => symptom.Id));
     }
 
     [Fact]

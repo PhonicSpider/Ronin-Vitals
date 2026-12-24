@@ -10,7 +10,14 @@ public sealed record ReleaseAsset(string Name, string DownloadUrl, long SizeByte
 public sealed record ReleaseInfo(string Tag, string PageUrl, string Notes, bool IsPrerelease, bool IsDraft, IReadOnlyList<ReleaseAsset> Assets);
 
 /// <summary>A newer Ronin Vitals the updater can download, with the checksum its package must match.</summary>
-public sealed record AvailableUpdate(Version Version, string PageUrl, string Notes, string PackageUrl, long PackageSizeBytes, string Sha256);
+public sealed record AvailableUpdate(Version Version, string PageUrl, string Notes, string PackageUrl, long PackageSizeBytes, string Sha256)
+{
+    /// <summary>The package is the installer, to be run, rather than a zip holding the program.</summary>
+    public bool IsSetup { get; init; }
+
+    /// <summary>A single-file copy being offered the move to the installed layout.</summary>
+    public bool IsMove { get; init; }
+}
 
 /// <summary>
 /// Decides whether a GitHub release is a safe, newer version of Ronin Vitals. Only files from this project's own release downloads are
@@ -77,6 +84,10 @@ public static partial class AppUpdateRules
     public static string PackageName(Version version, string platform) =>
         $"RoninVitals-{version.Major}.{version.Minor}.{Math.Max(version.Build, 0)}-{platform}.zip";
 
+    /// <summary>A different name from the package above, so copies that only know how to swap one file never download it.</summary>
+    public static string SetupName(Version version, string platform) =>
+        $"RoninVitals-{version.Major}.{version.Minor}.{Math.Max(version.Build, 0)}-{platform}-setup.exe";
+
     public static string ChecksumName(Version version, string platform) => PackageName(version, platform) + ".sha256";
 
     /// <summary>Whether a download address is a file attached to one of this project's own GitHub releases, over HTTPS.</summary>
@@ -100,7 +111,8 @@ public static partial class AppUpdateRules
             var hash = Sha256Pattern().Match(line);
             if (!hash.Success) continue;
 
-            var namesAnotherFile = line.Contains(".zip", StringComparison.OrdinalIgnoreCase) && !line.Contains(packageName, StringComparison.OrdinalIgnoreCase);
+            var namesAnotherFile = (line.Contains(".zip", StringComparison.OrdinalIgnoreCase) || line.Contains(".exe", StringComparison.OrdinalIgnoreCase))
+                && !line.Contains(packageName, StringComparison.OrdinalIgnoreCase);
             if (!namesAnotherFile) return hash.Value.ToLowerInvariant();
         }
 
@@ -114,12 +126,23 @@ public static partial class AppUpdateRules
     /// The update to offer, or null when there is none: the release must be a published, newer version with a package from this
     /// project's releases and a checksum, and GitHub's own digest of the package (when it gives one) must agree with that checksum.
     /// </summary>
-    public static AvailableUpdate? FindUpdate(ReleaseInfo release, Version current, string? checksumText, string platform)
+    public static AvailableUpdate? FindUpdate(ReleaseInfo release, Version current, string? checksumText, string platform) =>
+        ParseVersion(release.Tag) is { } version && IsNewer(version, current)
+            ? Offer(release, version, PackageName(version, platform), checksumText)
+            : null;
+
+    /// <summary>The release's setup, under the same conditions. A move may be to the version already running, but never an older one.</summary>
+    public static AvailableUpdate? FindSetup(ReleaseInfo release, Version current, string? checksumText, string platform, bool move) =>
+        ParseVersion(release.Tag) is { } version && (IsNewer(version, current) || (move && version == Normalize(current)))
+            && Offer(release, version, SetupName(version, platform), checksumText) is { } offer
+            ? offer with { IsSetup = true, IsMove = move }
+            : null;
+
+    private static AvailableUpdate? Offer(ReleaseInfo release, Version version, string packageName, string? checksumText)
     {
         if (release.IsDraft || release.IsPrerelease) return null;
-        if (ParseVersion(release.Tag) is not { } version || !IsNewer(version, current)) return null;
 
-        var package = FindAsset(release, PackageName(version, platform));
+        var package = FindAsset(release, packageName);
         if (package is null || !IsTrustedDownloadUrl(package.DownloadUrl) || package.SizeBytes <= 0 || package.SizeBytes > MaxPackageBytes) return null;
 
         var checksum = ParseSha256(checksumText, package.Name);

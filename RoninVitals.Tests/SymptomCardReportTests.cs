@@ -132,7 +132,12 @@ public sealed class SymptomCardReportTests : IDisposable
         await card.RunDiagnosticCommand.ExecuteAsync(null);
         await card.ViewReportCommand.ExecuteAsync(null);
 
-        await shown!.SaveCommand.ExecuteAsync(null);
+        shown!.ChoosePath = (name, folder) =>
+        {
+            Directory.CreateDirectory(folder);
+            return Path.Combine(folder, name);
+        };
+        await shown.SaveCommand.ExecuteAsync(null);
 
         var file = Assert.Single(Directory.GetFiles(_folder, "*.html"));
         Assert.Equal(shown.Html, File.ReadAllText(file));

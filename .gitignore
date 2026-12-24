@@ -41,3 +41,7 @@ Ronin_Vitals.Pro/
 Thumbs.db
 .DS_Store
 desktop.ini
+
+# Design notes for work that is built but switched off; kept locally until it ships
+docs/superpowers/plans/2026-12-23-least-privilege-split.md
+docs/superpowers/specs/2026-12-23-least-privilege-split-design.md

@@ -19,14 +19,20 @@ public sealed partial class WindowsSpacePanel : AnalyzerPanelBase
     [ObservableProperty] private IReadOnlyList<WindowsSpaceRow> _rows = [];
     [ObservableProperty] private WindowsSpaceRow? _selectedRow;
 
-    public WindowsSpacePanel(AnalyzerContext context) : base(context, "Windows space") => Loading = RefreshAsync();
+    private readonly Func<string, long?>? _restorePointBytes;
+
+    public WindowsSpacePanel(AnalyzerContext context, Func<string, long?>? restorePointBytes = null) : base(context, "Windows space")
+    {
+        _restorePointBytes = restorePointBytes;
+        Loading = RefreshAsync();
+    }
 
     partial void OnSelectedRowChanged(WindowsSpaceRow? value)
     {
-        if (value is { WasFound: true }) Context.Select(value.Finding.Nodes[0]);
+        if (value is { Finding.Nodes.Count: > 0 }) Context.Select(value.Finding.Nodes[0]);
     }
 
-    private Task RefreshAsync() => ComputeAsync(_ => WindowsSpaceRules.Find(ScanRoot), findings =>
+    private Task RefreshAsync() => ComputeAsync(_ => WindowsSpaceRules.Find(ScanRoot, _restorePointBytes), findings =>
     {
         // Found places first, biggest first, then the ones this scan does not cover in their usual order.
         Rows = findings.Where(finding => finding.WasFound).OrderByDescending(finding => finding.SizeBytes)

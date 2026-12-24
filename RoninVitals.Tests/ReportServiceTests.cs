@@ -25,40 +25,15 @@ public sealed class ReportServiceTests : IDisposable
     private static IReadOnlyList<ReportEntry> OneEntry() => [new ReportEntry("Check", CheckStatus.Pass, "Fine.", null, null, null, [])];
 
     [Fact]
-    public void Save_CreatesTheFolderAndWritesTheHtmlWithADatedName()
+    public void SaveTo_WritesUtf8WithoutAByteOrderMark_AndLeavesNoTemporaryFile()
     {
-        var path = ReportService.Save("<html>hello</html>", "Security report", Moment);
+        Directory.CreateDirectory(_folder);
+        var path = Path.Combine(_folder, "report.html");
 
-        Assert.Equal(Path.Combine(_folder, "RoninVitals-security-report-2026-10-30-154207.html"), path);
-        Assert.Equal("<html>hello</html>", File.ReadAllText(path));
-    }
-
-    [Fact]
-    public void Save_WritesUtf8WithoutAByteOrderMark()
-    {
-        var path = ReportService.Save("é", "Security report", Moment);
+        ReportService.SaveTo("é", path);
 
         Assert.Equal([0xC3, 0xA9], File.ReadAllBytes(path));
-    }
-
-    [Fact]
-    public void Save_KeepsEarlierReportsByNumberingASecondOneMadeInTheSameSecond()
-    {
-        var first = ReportService.Save("one", "Security report", Moment);
-        var second = ReportService.Save("two", "Security report", Moment);
-
-        Assert.NotEqual(first, second);
-        Assert.EndsWith("-2.html", second);
-        Assert.Equal("one", File.ReadAllText(first));
-        Assert.Equal("two", File.ReadAllText(second));
-    }
-
-    [Fact]
-    public void Save_LeavesNoTemporaryFileBehind()
-    {
-        ReportService.Save("x", "Security report", Moment);
-
-        Assert.Empty(Directory.GetFiles(_folder, "*.tmp"));
+        Assert.Equal(path, Assert.Single(Directory.GetFiles(_folder)));
     }
 
     [Theory]

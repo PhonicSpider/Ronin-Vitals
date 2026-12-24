@@ -1,4 +1,6 @@
 using System.Collections.ObjectModel;
+using System.Windows;
+using System.IO;
 using System.Collections.Specialized;
 using System.Diagnostics;
 using System.Windows.Threading;
@@ -7,6 +9,7 @@ using CommunityToolkit.Mvvm.Input;
 using RoninVitals.Models;
 using RoninVitals.Modules;
 using RoninVitals.Services;
+using RoninVitals.Services.Admin;
 
 namespace RoninVitals.ViewModels;
 
@@ -16,6 +19,7 @@ public partial class ShellViewModel : ObservableObject
     private readonly DispatcherTimer _uptimeTimer;
     private readonly List<VitalMetricViewModel> _allVitals;
     private readonly SystemMetricsService _metrics = new();
+    private readonly GpuLoadSampler _gpu = new();
     private readonly IReadOnlyList<ModuleCard> _moduleCards;
 
     public ShellViewModel(IReadOnlyList<IFeatureModule>? discovered = null)
@@ -35,6 +39,8 @@ public partial class ShellViewModel : ObservableObject
         var cpu = new VitalMetricViewModel("CPU", "Vitals.Teal.Brush", _metrics.SampleCpu);
         var ram = new VitalMetricViewModel("RAM", "Vitals.Yellow.Brush", _metrics.SampleRam);
 
+        var gpu = new VitalMetricViewModel("GPU", "Vitals.Green.Brush", _gpu.Sample);
+
         var driveNames = _metrics.GetFixedDriveNames();
         if (driveNames.Count == 0) driveNames = new List<string> { "C:" };
         var drives = driveNames
@@ -45,10 +51,10 @@ public partial class ShellViewModel : ObservableObject
         HasMultipleDrives = drives.Count > 1;
 
         PrimaryVitals = HasMultipleDrives
-            ? new List<VitalMetricViewModel> { network, cpu, ram }
-            : new List<VitalMetricViewModel> { network, cpu, ram, drives[0] };
+            ? new List<VitalMetricViewModel> { network, cpu, ram, gpu }
+            : new List<VitalMetricViewModel> { network, cpu, ram, gpu, drives[0] };
 
-        _allVitals = new List<VitalMetricViewModel> { network, cpu, ram };
+        _allVitals = new List<VitalMetricViewModel> { network, cpu, ram, gpu };
         _allVitals.AddRange(drives);
 
         _vitalsTimer = new DispatcherTimer { Interval = TimeSpan.FromMilliseconds(700) };
@@ -56,6 +62,7 @@ public partial class ShellViewModel : ObservableObject
         _vitalsTimer.Tick += (_, _) =>
         {
             foreach (var vital in _allVitals) vital.Sample();
+            IsAdminOn = AdminAccess.Session.IsOn;
         };
         _vitalsTimer.Start();
 
@@ -70,7 +77,7 @@ public partial class ShellViewModel : ObservableObject
         CurrentView = CreateHome();
     }
 
-    /// <summary>Network/CPU/RAM, plus the single drive inline when there's only one.</summary>
+    /// <summary>Network/CPU/RAM/GPU, plus the single drive inline when there's only one.</summary>
     public IReadOnlyList<VitalMetricViewModel> PrimaryVitals { get; }
 
     /// <summary>Every detected fixed drive. Only rendered as its own row when there's more than one.</summary>
@@ -115,6 +122,13 @@ public partial class ShellViewModel : ObservableObject
     /// a vitals tile - it has no gauge). Refreshed by its own timer so the seconds tick evenly.</summary>
     [ObservableProperty] private string _uptimeText = string.Empty;
 
+    /// <summary>True while the elevated helper is running, which only happens when the app itself is not elevated.</summary>
+    [ObservableProperty] private bool _isAdminOn;
+
+    /// <summary>Off the window's thread: it waits for a running job to finish.</summary>
+    [RelayCommand]
+    private Task TurnAdminOff() => Task.Run(AdminAccess.Session.TurnOff);
+
     [RelayCommand]
     private async Task UndoEntry(ActionLogEntry entry) => await entry.UndoAsync();
 
@@ -127,7 +141,22 @@ public partial class ShellViewModel : ObservableObject
         CurrentView = CreateHome();
     }
 
-    private HomeViewModel CreateHome() => new(NavigateToSection, NavigateToDrivers, _moduleCards, OpenModuleCard, NavigateToDebloat, RestorePointService.DescribeRecentPointAsync, NavigateToAnalyzer);
+    private HomeViewModel CreateHome() => new(NavigateToSection, NavigateToDrivers, _moduleCards, OpenModuleCard, NavigateToDebloat, RestorePointService.DescribeRecentPointAsync, NavigateToAnalyzer,
+        ModuleHost.Problems, AppUpdateService.InstalledRoot is { } root ? () => CheckFiles(root) : null);
+
+    /// <summary>Closes and reopens through the launcher, which checks every file and offers to repair what is wrong.</summary>
+    private static void CheckFiles(string installedRoot)
+    {
+        try
+        {
+            new FinishMachine().Start(Path.Combine(installedRoot, AppLayout.LauncherName), "--check-files");
+            Application.Current.Shutdown();
+        }
+        catch (Exception exception) when (exception is System.ComponentModel.Win32Exception or InvalidOperationException)
+        {
+            MessageBox.Show($"The file check couldn't be started: {exception.Message}", "Ronin Vitals", MessageBoxButton.OK, MessageBoxImage.Warning);
+        }
+    }
 
     /// <summary>Initializes the discovered modules and gathers their cards in module order. Modules that fail are skipped.</summary>
     private IReadOnlyList<ModuleCard> InitializeModules(IReadOnlyList<IFeatureModule> discovered)

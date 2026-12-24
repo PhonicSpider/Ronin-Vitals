@@ -15,14 +15,14 @@ public static class DuplicateFinder
     {
         public int Count => Files.Count;
 
-        /// <summary>Space freed by keeping one copy and removing the rest.</summary>
-        public long WastedBytes => SizeBytes * (Count - 1);
+        /// <summary>Space freed by keeping the first copy and removing the rest: what the others take on disk.</summary>
+        public long WastedBytes => Files.Skip(1).Sum(file => file.SizeBytes);
     }
 
     /// <summary>Groups files that are not empty and at least <paramref name="minimumBytes"/> big by exact size, and keeps only the sizes shared by more than one file.</summary>
     public static List<List<DiskNode>> GroupBySizeCandidates(IEnumerable<DiskNode> files, long minimumBytes = 1) => files
-        .Where(file => !file.IsDirectory && file.SizeBytes > 0 && file.SizeBytes >= minimumBytes)
-        .GroupBy(file => file.SizeBytes)
+        .Where(file => !file.IsDirectory && file.LengthBytes > 0 && file.LengthBytes >= minimumBytes)
+        .GroupBy(file => file.LengthBytes)
         .Where(group => group.Count() > 1)
         .Select(group => group.ToList())
         .ToList();
@@ -35,7 +35,7 @@ public static class DuplicateFinder
     {
         var candidates = GroupBySizeCandidates(DiskAnalysis.EnumerateFiles(root), minimumBytes);
         var totalFiles = candidates.Sum(group => group.Count);
-        var totalBytes = candidates.Sum(group => group[0].SizeBytes * group.Count);
+        var totalBytes = candidates.Sum(group => group[0].LengthBytes * group.Count);
         var checkedFiles = 0;
         long checkedBytes = 0;
         var filesSinceReport = 0;
@@ -54,9 +54,9 @@ public static class DuplicateFinder
 
                 var content = TryHash(file, cancellationToken);
                 checkedFiles++;
-                checkedBytes += file.SizeBytes;
+                checkedBytes += file.LengthBytes;
                 filesSinceReport++;
-                bytesSinceReport += file.SizeBytes;
+                bytesSinceReport += file.LengthBytes;
                 if (DuplicateProgress.IsDue(filesSinceReport, bytesSinceReport))
                 {
                     progress?.Report(DuplicateProgress.Describe(checkedFiles, totalFiles, checkedBytes, totalBytes));
@@ -75,7 +75,7 @@ public static class DuplicateFinder
 
             groups.AddRange(filesByHash
                 .Where(pair => pair.Value.Count > 1)
-                .Select(pair => new DuplicateGroup(pair.Value[0].SizeBytes, pair.Key, pair.Value)));
+                .Select(pair => new DuplicateGroup(pair.Value[0].LengthBytes, pair.Key, pair.Value)));
         }
 
         return groups.OrderByDescending(group => group.WastedBytes).ToList();

@@ -4,6 +4,7 @@ using System.IO;
 using System.Runtime.InteropServices;
 using Microsoft.Win32;
 using RoninVitals.Models;
+using RoninVitals.Services.Admin;
 
 namespace RoninVitals.Services;
 
@@ -175,12 +176,22 @@ public static class BootDiagnosticsService
         return key?.GetValue(valueName) is int value ? value : null;
     }
 
-    /// <summary>Reading the boot configuration needs administrator rights, so an unelevated run reports "unknown" rather than guessing.</summary>
+    private const int SafeModeOff = 0;
+    private const int SafeModeSet = 1;
+    private const int SafeModeUnknown = 2;
+
+    /// <summary>Reading the boot configuration needs administrator rights, so without them it is asked of the helper; "unknown" when that isn't possible.</summary>
     private static bool? ReadSafeModeSetting()
     {
-        if (!ElevationService.IsElevated) return null;
+        var exitCode = ElevationService.IsElevated ? ReadSafeModeExitCode() : AdminAccess.Session.Run(AdminJobs.SafeMode).ExitCode;
+        return exitCode switch { SafeModeOff => false, SafeModeSet => true, _ => null };
+    }
+
+    internal static int ReadSafeModeExitCode()
+    {
         var run = ProcessRunner.Run("bcdedit.exe", ["/enum", "{current}"], BootConfigTimeout);
-        return run.Succeeded ? StartConfigurationRules.IsSafeBootSet(run.Output) : null;
+        if (!run.Succeeded) return SafeModeUnknown;
+        return StartConfigurationRules.IsSafeBootSet(run.Output) ? SafeModeSet : SafeModeOff;
     }
 
     /// <summary>Windows writes a log whenever Startup Repair runs. It exists only if Windows once couldn't start.</summary>
@@ -230,7 +241,7 @@ public static class BootDiagnosticsService
         if (OutputLanguage.NotReadableHere(techCommand) is { } notReadable) return notReadable;
 
         if (!ElevationService.IsElevated)
-            return new CheckResult(CheckStatus.NotChecked, "Reading the disk-check flag needs administrator rights.", techCommand, "The app isn't running as administrator.");
+            return AdminAccess.Check(AdminJobs.DiskFlags, new CheckResult(CheckStatus.NotChecked, "Reading the disk-check flag needs administrator rights.", techCommand));
 
         var drives = DriveInfo.GetDrives()
             .Where(drive => drive.DriveType == DriveType.Fixed && drive.IsReady)

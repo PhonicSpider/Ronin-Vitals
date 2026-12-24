@@ -77,6 +77,35 @@ public partial class AnalyzerView : UserControl
         if (!ToolTabs.IsKeyboardFocusWithin) ToolHeading.Focus();
     });
 
+    private const double NarrowToolPane = 340;
+
+    private void OnToolTabsResized(object sender, SizeChangedEventArgs args)
+    {
+        var isNarrow = args.NewSize.Width < NarrowToolPane;
+        ToolTabs.Tag = isNarrow ? "Compact" : null;
+        // The description is still the tab's tooltip and help text; here it only takes room from the list.
+        ToolDescription.Visibility = isNarrow ? Visibility.Collapsed : Visibility.Visible;
+    }
+
+    private void OnTreemapResized(object sender, SizeChangedEventArgs args) => _viewModel?.Treemap.Resize(args.NewSize.Width, args.NewSize.Height);
+
+    // Enter opens the picked folder's box and Backspace goes back up, as in Explorer.
+    private void OnTreemapKey(object sender, System.Windows.Input.KeyEventArgs args)
+    {
+        if (_viewModel?.Treemap is not { } treemap) return;
+
+        if (args.Key == System.Windows.Input.Key.Return) treemap.OpenCommand.Execute(treemap.SelectedBox);
+        else if (args.Key == System.Windows.Input.Key.Back && treemap.UpCommand.CanExecute(null)) treemap.UpCommand.Execute(null);
+        else return;
+
+        args.Handled = true;
+    }
+
+    private void OnTreemapDoubleClick(object sender, System.Windows.Input.MouseButtonEventArgs args)
+    {
+        if (args.OriginalSource is FrameworkElement { DataContext: TreemapBox box }) _viewModel?.Treemap.OpenCommand.Execute(box);
+    }
+
     private void OnToolPointed(object sender, RoutedEventArgs args) => _viewModel?.HoverTool((sender as FrameworkElement)?.DataContext is AnalyzerToolItem item ? item.Tool : null);
 
     private void OnToolLeft(object sender, RoutedEventArgs args) => _viewModel?.HoverTool(null);

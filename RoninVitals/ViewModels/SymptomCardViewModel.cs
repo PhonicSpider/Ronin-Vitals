@@ -3,6 +3,7 @@ using CommunityToolkit.Mvvm.ComponentModel;
 using CommunityToolkit.Mvvm.Input;
 using RoninVitals.Models;
 using RoninVitals.Services;
+using RoninVitals.Services.Admin;
 
 namespace RoninVitals.ViewModels;
 
@@ -148,6 +149,7 @@ public partial class SymptomCardViewModel : ObservableObject
         if (IsRunning) return;
         IsRunning = true;
         ShowSummary = false;
+        using var oneAdminRequest = AdminAccess.Session.OneRequest();
         foreach (var check in Checks) check.Reset();
 
         if (TechModeService.Instance.IsEnabled)

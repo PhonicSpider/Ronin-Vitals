@@ -22,7 +22,28 @@ public sealed class ReportPreviewViewModelTests : IDisposable
         if (Directory.Exists(_folder)) Directory.Delete(_folder, recursive: true);
     }
 
-    private static ReportPreviewViewModel MakePreview() => new("Security report", "<html>what was found</html>", CreatedAt);
+    /// <summary>A preview whose Save dialog answers with <paramref name="pick"/>; by default the suggested name in the suggested folder.</summary>
+    private static ReportPreviewViewModel MakePreview(Func<string, string, string?>? pick = null) =>
+        new("Security report", "<html>what was found</html>", CreatedAt)
+        {
+            ChoosePath = pick ?? ((name, folder) =>
+            {
+                Directory.CreateDirectory(folder);
+                return Path.Combine(folder, name);
+            }),
+        };
+
+    [Fact]
+    public void APortableCopy_OffersItsOwnDrive_AnInstalledOneTheUsualFolder()
+    {
+        var app = Path.Combine(_folder, "app");
+        Directory.CreateDirectory(app);
+        Assert.Null(PortableCopy.DataFolder(app));
+
+        File.WriteAllText(Path.Combine(app, "portable.txt"), "");
+
+        Assert.Equal(Path.Combine(app, "Data"), PortableCopy.DataFolder(app));
+    }
 
     [Fact]
     public void ShowingTheReport_SavesNothing()
@@ -33,11 +54,10 @@ public sealed class ReportPreviewViewModelTests : IDisposable
     }
 
     [Fact]
-    public void ItStartsUnsavedWithTheSaveButtonReady()
+    public void ItStartsWithTheSaveButtonReady()
     {
         var preview = MakePreview();
 
-        Assert.False(preview.IsSaved);
         Assert.Equal("Save this Report", preview.SaveButtonLabel);
         Assert.True(preview.SaveCommand.CanExecute(null));
         Assert.False(preview.HasStatusMessage);
@@ -56,53 +76,79 @@ public sealed class ReportPreviewViewModelTests : IDisposable
     }
 
     [Fact]
-    public async Task Save_TellsTheUserWhereTheFileWentAndMarksItSaved()
+    public async Task Save_OffersTheDatedNameInTheReportsFolder()
     {
-        var preview = MakePreview();
+        var asked = new List<(string Name, string Folder)>();
+        var preview = MakePreview((name, folder) =>
+        {
+            asked.Add((name, folder));
+            return null;
+        });
 
         await preview.SaveCommand.ExecuteAsync(null);
 
-        Assert.True(preview.IsSaved);
-        Assert.True(preview.HasStatusMessage);
-        Assert.StartsWith("Saved to ", preview.StatusMessage);
-        Assert.Contains(_folder, preview.StatusMessage);
-        Assert.Equal("Saved", preview.SaveButtonLabel);
+        Assert.Equal(("RoninVitals-security-report-2026-10-30-154207.html", _folder), Assert.Single(asked));
     }
 
     [Fact]
-    public async Task Save_CannotBeRunAgain_SoClickingTwiceDoesNotMakeASecondFile()
+    public async Task Save_WritesWhereThePersonPicked_ReplacingWhatTheyAgreedToReplace()
     {
-        var preview = MakePreview();
+        Directory.CreateDirectory(_folder);
+        var picked = Path.Combine(_folder, "picked.html");
+        File.WriteAllText(picked, "old");
+        var preview = MakePreview((_, _) => picked);
+
         await preview.SaveCommand.ExecuteAsync(null);
 
-        Assert.False(preview.SaveCommand.CanExecute(null));
-        await preview.SaveCommand.ExecuteAsync(null);
-
-        Assert.Single(Directory.GetFiles(_folder, "*.html"));
+        Assert.Equal("<html>what was found</html>", File.ReadAllText(picked));
+        Assert.Equal(picked, Assert.Single(Directory.GetFiles(_folder)));
+        Assert.Equal($"Saved to {picked}", preview.StatusMessage);
     }
 
     [Fact]
-    public async Task Save_SaysSoWhenTheFolderCannotBeWritten_AndLetsTheUserTryAgain()
+    public async Task Save_Cancelled_SavesNothing()
     {
-        // A file where the reports folder should be makes the folder impossible to create.
-        File.WriteAllText(_folder, "in the way");
-        var preview = MakePreview();
+        var preview = MakePreview((_, _) => null);
 
         await preview.SaveCommand.ExecuteAsync(null);
 
-        Assert.StartsWith("Couldn't save the report", preview.StatusMessage);
-        Assert.False(preview.IsSaved);
+        Assert.Equal("Nothing was saved.", preview.StatusMessage);
+        Assert.False(Directory.Exists(_folder));
+    }
+
+    /// <summary>The button stays usable, so a copy can also go somewhere else.</summary>
+    [Fact]
+    public async Task Save_CanBeUsedAgain()
+    {
+        var preview = MakePreview();
+        await preview.SaveCommand.ExecuteAsync(null);
+
         Assert.True(preview.SaveCommand.CanExecute(null));
         Assert.Equal("Save this Report", preview.SaveButtonLabel);
     }
 
     [Fact]
+    public async Task Save_SaysSoWhenThePlaceCannotBeWritten_AndLetsTheUserTryAgain()
+    {
+        var preview = MakePreview((name, _) => Path.Combine(_folder, "no-such-folder", name));
+
+        await preview.SaveCommand.ExecuteAsync(null);
+
+        Assert.StartsWith("Couldn't save the report:", preview.StatusMessage);
+        Assert.True(preview.SaveCommand.CanExecute(null));
+    }
+
+    [Fact]
     public async Task Save_ClearsTheOldErrorOnceItWorks()
     {
-        File.WriteAllText(_folder, "in the way");
-        var preview = MakePreview();
+        var works = false;
+        var preview = MakePreview((name, folder) =>
+        {
+            Directory.CreateDirectory(folder);
+            return works ? Path.Combine(folder, name) : Path.Combine(folder, "no-such-folder", name);
+        });
         await preview.SaveCommand.ExecuteAsync(null);
-        File.Delete(_folder);
+        works = true;
 
         await preview.SaveCommand.ExecuteAsync(null);
 

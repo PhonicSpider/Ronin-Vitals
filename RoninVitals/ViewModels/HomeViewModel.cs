@@ -21,8 +21,12 @@ public partial class HomeViewModel : ObservableObject
         Action<ModuleCard>? openModuleCard = null,
         Action? navigateToDebloat = null,
         Func<Task<string?>>? describeRecentRestorePoint = null,
-        Action? navigateToAnalyzer = null)
+        Action? navigateToAnalyzer = null,
+        IReadOnlyList<string>? addOnProblems = null,
+        Action? checkFiles = null)
     {
+        AddOnNotice = string.Join(" ", addOnProblems ?? []);
+        _checkFiles = checkFiles;
         _navigateToSection = navigateToSection;
         _navigateToDrivers = navigateToDrivers;
         _openModuleCard = openModuleCard ?? (_ => { });
@@ -37,6 +41,19 @@ public partial class HomeViewModel : ObservableObject
 
     private async Task LoadEarlierRestorePointNoticeAsync() =>
         EarlierRestorePointNotice = _describeRecentRestorePoint is null ? null : await _describeRecentRestorePoint();
+
+    /// <summary>Says why an add-on in the Plugins folder isn't showing. Empty when nothing was skipped.</summary>
+    public string AddOnNotice { get; }
+
+    public bool HasAddOnNotice => AddOnNotice.Length > 0;
+
+    private readonly Action? _checkFiles;
+
+    /// <summary>Only an installed or unzipped copy has a list of files to check against.</summary>
+    public bool CanCheckFiles => _checkFiles is not null;
+
+    [RelayCommand]
+    private void CheckFiles() => _checkFiles?.Invoke();
 
     /// <summary>Cards supplied by optional modules, shown after the built-in tiles. Empty when no module is installed.</summary>
     public IReadOnlyList<ModuleCard> ModuleCards { get; }

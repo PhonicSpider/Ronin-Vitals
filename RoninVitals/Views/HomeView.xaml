@@ -45,6 +45,9 @@
     <StackPanel MaxWidth="920" HorizontalAlignment="Stretch">
         <TextBlock Text="RONIN VITALS" Style="{StaticResource Vitals.Text.Eyebrow}" Margin="0,0,0,6"/>
         <TextBlock Text="What area would you like to check?" Style="{StaticResource Vitals.Text.Headline}" Margin="0,0,0,24"/>
+        <TextBlock Text="{Binding AddOnNotice}" Style="{StaticResource Vitals.Text.Body}" TextWrapping="Wrap" TextAlignment="Center"
+                   Margin="0,-12,0,16" views:LiveRegion.Announces="True"
+                   Visibility="{Binding HasAddOnNotice, Converter={StaticResource BoolToVis}}"/>
 
         <UniformGrid Columns="4" Rows="1" Margin="0,0,-12,0">
             <!-- Network -->
@@ -267,6 +270,11 @@
                 </DataTemplate>
             </ItemsControl.ItemTemplate>
         </ItemsControl>
+
+        <Button Content="Check and repair files" AutomationProperties.Name="Check and repair files" Command="{Binding CheckFilesCommand}" Style="{StaticResource Vitals.FixButton}"
+                HorizontalAlignment="Center" Padding="14,9" Margin="0,16,0,0" FontSize="13"
+                AutomationProperties.HelpText="Closes Ronin Vitals, checks every one of its files, repairs any that are wrong and opens it again."
+                Visibility="{Binding CanCheckFiles, Converter={StaticResource BoolToVis}}"/>
     </StackPanel>
     </ScrollViewer>
 </UserControl>

@@ -40,7 +40,7 @@ public sealed class ExportPanelTests : IDisposable
 
         await panel.SaveCommand.ExecuteAsync(null);
 
-        Assert.StartsWith("Path,Size (bytes),Last written (UTC)", await File.ReadAllTextAsync(target));
+        Assert.StartsWith("Path,Size on disk (bytes),Last written (UTC)", await File.ReadAllTextAsync(target));
     }
 
     [Fact]
@@ -105,5 +105,5 @@ public sealed class ExportPanelTests : IDisposable
 
         Assert.NotNull(panel.SelectedFormat);
         Assert.True(File.Exists(target));
-    }
+    }
 }

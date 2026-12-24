@@ -51,6 +51,9 @@ public static class GpuRules
     public static bool IsHardwareSlowdown(long reasons) => (reasons & HardwareSlowdownFlags) != 0;
 
     /// <summary>The worst finding across all cards. A card that reports no temperature isn't blamed for anything.</summary>
+    public static CheckResult NoReadingTool() => new(CheckStatus.NotChecked,
+        "Windows doesn't share this graphics card's temperature or fan speed, and Vitals can only read it from an NVIDIA driver. The card maker's own app (AMD Software, or the Intel graphics app) shows it.");
+
     public static CheckResult Judge(IReadOnlyList<GpuReading> gpus)
     {
         var judged = gpus.Select(JudgeOne).ToList();

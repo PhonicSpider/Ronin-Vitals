@@ -35,12 +35,12 @@
             <views:AnalyzerView/>
         </DataTemplate>
 
-        <!-- Network/CPU/RAM row - fixed-width pills in a WrapPanel. The Viewbox needs an
+        <!-- Network/CPU/RAM/GPU row - fixed-width pills in a WrapPanel. The Viewbox needs an
              explicit Width here: WrapPanel measures children with infinite available width,
              and an unconstrained Viewbox blows out to fill that instead of its intended size. -->
         <DataTemplate x:Key="VitalTileTemplate" DataType="{x:Type vm:VitalMetricViewModel}">
             <Border Background="{StaticResource Vitals.Surface.Brush}" BorderBrush="{StaticResource Vitals.Border.Brush}"
-                    BorderThickness="1" CornerRadius="10" Padding="12,8,12,7" Margin="0,0,10,10" Width="150"
+                    BorderThickness="1" CornerRadius="10" Padding="10,8,9,7" Margin="0,0,8,10" Width="118"
                     Effect="{StaticResource Vitals.CardShadow}">
                 <StackPanel>
                     <TextBlock Text="{Binding Label}" FontFamily="{StaticResource Vitals.Font.Body.SemiBold}" FontSize="11" FontWeight="SemiBold"
@@ -48,7 +48,7 @@
                                Foreground="{StaticResource Vitals.Muted.Brush}"/>
                     <TextBlock Text="{Binding ValueText}" FontFamily="{StaticResource Vitals.Font.Mono}"
                                FontSize="12.5" Foreground="{StaticResource Vitals.Text.Brush}" Margin="0,2,0,0"/>
-                    <Viewbox Width="126" Height="22" Stretch="Fill" Margin="0,4,0,0">
+                    <Viewbox Width="97" Height="22" Stretch="Fill" Margin="0,4,0,0">
                         <Canvas Width="64" Height="20">
                             <Polyline Points="{Binding Points}" Stroke="{Binding BrushKey, Converter={StaticResource BrushKey}}" StrokeThickness="1.6"
                                       StrokeLineJoin="Round"/>
@@ -101,8 +101,8 @@
             <Grid MaxWidth="920">
                 <Grid.ColumnDefinitions>
                     <ColumnDefinition Width="Auto"/>
-                    <ColumnDefinition Width="32"/>
                     <ColumnDefinition Width="*"/>
+                    <ColumnDefinition Width="Auto"/>
                 </Grid.ColumnDefinitions>
                 <Grid.RowDefinitions>
                     <RowDefinition Height="Auto"/>
@@ -125,11 +125,10 @@
                                FontSize="18" FontWeight="Bold" Foreground="{StaticResource Vitals.Text.Brush}"/>
                 </StackPanel>
 
-                <!-- Network / CPU / RAM, plus the single drive inline when there's only one.
-                     Spans the full topbar width and centers within it (rather than being
-                     confined to the column right of the logo), so it lines up with the full-width
-                     drive row below by sharing the same center rather than the same left edge. -->
-                <ItemsControl Grid.Row="0" Grid.Column="0" Grid.ColumnSpan="3" HorizontalAlignment="Center" ItemsSource="{Binding PrimaryVitals}" AutomationProperties.Name="Live readings"
+                <!-- Network / CPU / RAM / GPU, plus the single drive inline when there's only one.
+                     Sits between the logo and the uptime so it can never cover either: in a narrow
+                     window the last tile wraps to a second line instead. -->
+                <ItemsControl Grid.Row="0" Grid.Column="1" HorizontalAlignment="Center" ItemsSource="{Binding PrimaryVitals}" AutomationProperties.Name="Live readings"
                               ItemTemplate="{StaticResource VitalTileTemplate}">
                     <ItemsControl.ItemsPanel>
                         <ItemsPanelTemplate><WrapPanel/></ItemsPanelTemplate>
@@ -140,11 +139,18 @@
                      deliberately no card/background, since unlike the tiles it has no gauge. Sits in
                      the star column so it stays clear of the logo; the bottom margin matches the
                      tiles' own bottom margin so it centers on them vertically. -->
-                <StackPanel Grid.Row="0" Grid.Column="2" HorizontalAlignment="Right" VerticalAlignment="Center" Margin="0,0,40,10">
+                <StackPanel Grid.Row="0" Grid.Column="2" HorizontalAlignment="Right" VerticalAlignment="Center" Margin="8,0,0,10">
                     <TextBlock Text="System Uptime:" HorizontalAlignment="Center" FontFamily="{StaticResource Vitals.Font.Body.SemiBold}" FontSize="16" FontWeight="SemiBold"
                                Foreground="{StaticResource Vitals.MutedDim.Brush}"/>
                     <TextBlock Text="{Binding UptimeText}" HorizontalAlignment="Center" FontFamily="{StaticResource Vitals.Font.Mono}" FontSize="20"
                                Foreground="{StaticResource Vitals.Teal.Brush}" Margin="0,3,0,0"/>
+                    <StackPanel Orientation="Horizontal" HorizontalAlignment="Center" Margin="0,6,0,0"
+                                Visibility="{Binding IsAdminOn, Converter={StaticResource BoolToVis}}">
+                        <TextBlock Text="Admin rights on" VerticalAlignment="Center" FontSize="11" Margin="0,0,8,0"
+                                   Foreground="{StaticResource Vitals.Yellow.Brush}"/>
+                        <Button Content="Turn off" Style="{StaticResource Vitals.FixButton}" Command="{Binding TurnAdminOffCommand}"
+                                AutomationProperties.Name="Turn off administrator rights"/>
+                    </StackPanel>
                 </StackPanel>
 
                 <!-- Every detected drive, one pill each, side by side - only shown once there's

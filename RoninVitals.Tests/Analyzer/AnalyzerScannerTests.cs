@@ -224,7 +224,7 @@ public class AnalyzerScannerTests(ITestOutputHelper output)
         var forceWalk = string.Equals(Environment.GetEnvironmentVariable("ANALYZER_MEASURE_ENGINE"), "walk", StringComparison.OrdinalIgnoreCase);
         var scanner = forceWalk
             ? new AnalyzerScanner(new NtfsVolumeScanner().ScanAsync, new DirectoryWalkScanner().ScanAsync, _ => "FAT32")
-            : new AnalyzerScanner();
+            : new AnalyzerScanner(useFastScan: true);
 
         var outcome = await scanner.ScanAsync(target, line => { log.Add(line); output.WriteLine(line); }, null, CancellationToken.None);
 

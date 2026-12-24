@@ -13,6 +13,6 @@ public class DriveFragmentationServiceTests
     [InlineData("C:\\")]
     [InlineData("CC:")]
     [InlineData("C:' OR DriveLetter LIKE '%")]
-    public void RunElevatedAnalyze_RejectsAnythingThatIsNotABareDriveLetter(string driveLetter) =>
-        Assert.Equal(ExitUnknown, DriveFragmentationService.RunElevatedAnalyze(driveLetter));
+    public void AnalyzeDrive_RejectsAnythingThatIsNotABareDriveLetter(string driveLetter) =>
+        Assert.Equal(ExitUnknown, DriveFragmentationService.AnalyzeDrive(driveLetter));
 }

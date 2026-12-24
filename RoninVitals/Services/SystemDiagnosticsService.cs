@@ -224,12 +224,7 @@ public static class SystemDiagnosticsService
 
             const string techCommand = "Get-ChildItem C:\\Windows\\SoftwareDistribution\\Download -Recurse | Measure-Object Length -Sum";
             var detail = $"{path}: {sizeInGigabytes:0.00} GB.";
-            return sizeInGigabytes switch
-            {
-                < 1 => new CheckResult(CheckStatus.Pass, "No significant leftover update files found.", techCommand, detail),
-                < 3 => new CheckResult(CheckStatus.Warn, $"{sizeInGigabytes:0.#} GB of leftover update files found - may be worth clearing.", techCommand, detail),
-                _ => new CheckResult(CheckStatus.Bad, $"{sizeInGigabytes:0.#} GB of leftover update files found - likely causing issues.", techCommand, detail),
-            };
+            return UpdateRules.JudgeLeftoverFiles(sizeInGigabytes) with { TechCommand = techCommand, TechDetail = detail };
         }
         catch (Exception exception) when (exception is IOException or UnauthorizedAccessException)
         {

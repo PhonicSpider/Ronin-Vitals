@@ -1,7 +1,11 @@
 namespace RoninVitals.Analyzer;
 
 /// <summary>One rectangle in a treemap: the folder or file it stands for and where it sits.</summary>
-public sealed record TreemapTile(DiskNode Node, double X, double Y, double Width, double Height);
+public sealed record TreemapTile(DiskNode Node, double X, double Y, double Width, double Height)
+{
+    /// <summary>True for the one tile that stands for every item too small to have its own. Its node is not a real file or folder.</summary>
+    public bool IsRest { get; init; }
+}
 
 /// <summary>
 /// Squarified treemap: sizes become rectangles whose areas match, kept as close to square as it can so small items stay visible.
@@ -22,16 +26,24 @@ public static class TreemapLayout
         var children = root.Children
             .Where(child => child.SizeBytes > 0)
             .OrderByDescending(child => child.SizeBytes)
-            .Take(MaxTiles)
             .ToList();
         if (children.Count == 0) return [];
+
+        // Past the limit, the last tile stands for everything else, so the others keep their true share of the space.
+        DiskNode? rest = null;
+        if (children.Count > MaxTiles)
+        {
+            var others = children.Skip(MaxTiles - 1).ToList();
+            rest = new DiskNode { Name = $"{others.Count.ToString("N0", System.Globalization.CultureInfo.InvariantCulture)} smaller items", SizeBytes = others.Sum(child => child.SizeBytes) };
+            children = [.. children.Take(MaxTiles - 1), rest];
+        }
 
         var totalBytes = children.Sum(child => (double)child.SizeBytes);
         var items = children.Select(child => new Item(child, child.SizeBytes / totalBytes * width * height)).ToList();
 
         var tiles = new List<TreemapTile>(items.Count);
         Squarify(items, new Region(0, 0, width, height), tiles);
-        return tiles;
+        return rest is null ? tiles : tiles.Select(tile => tile.Node == rest ? tile with { IsRest = true } : tile).ToList();
     }
 
     // Repeatedly takes the next strip of items whose shapes stay closest to square, lays it along the short side, and carries on

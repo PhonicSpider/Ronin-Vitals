@@ -3,6 +3,7 @@ using System.Text;
 using CommunityToolkit.Mvvm.ComponentModel;
 using CommunityToolkit.Mvvm.Input;
 using Microsoft.Win32;
+using RoninVitals.Services;
 
 namespace RoninVitals.Analyzer.Tools;
 
@@ -18,6 +19,7 @@ public sealed partial class ExportPanel : AnalyzerPanelBase
     private const int FileListCount = 1_000;
     private readonly Func<string, ExportFormat, string?> _choosePath;
     private readonly Func<DateTimeOffset> _now;
+    private readonly Func<string, long?>? _restorePointBytes;
     private bool _isSaving;
 
     [ObservableProperty] private ExportFormat _selectedFormat;
@@ -26,14 +28,16 @@ public sealed partial class ExportPanel : AnalyzerPanelBase
     [ObservableProperty] private string _resultMessage = string.Empty;
 
     /// <param name="choosePath">Asks the person where to save, given a suggested file name and the format. Returns null when they cancel.</param>
-    public ExportPanel(AnalyzerContext context, Func<string, ExportFormat, string?> choosePath, Func<DateTimeOffset>? now = null) : base(context, "Export")
+    public ExportPanel(AnalyzerContext context, Func<string, ExportFormat, string?> choosePath, Func<DateTimeOffset>? now = null, Func<string, long?>? restorePointBytes = null) : base(context, "Export")
     {
+        _restorePointBytes = restorePointBytes;
         _choosePath = choosePath;
         _now = now ?? (() => DateTimeOffset.Now);
         FormatChoices =
         [
             new("Report (text)", "A readable summary: the biggest folders and files, the file types, and where Windows keeps space.", ".txt", "Text report (*.txt)|*.txt", "Disk report"),
             new("File list (spreadsheet)", $"The {FileListCount:N0} biggest files with their sizes and dates, as a CSV file that opens in a spreadsheet.", ".csv", "Spreadsheet file (*.csv)|*.csv", "Largest files"),
+            new("Report (web page)", "The same summary as a page that opens in any web browser.", ".html", "Web page (*.html)|*.html", "Disk report"),
         ];
         _selectedFormat = FormatChoices[0];
     }
@@ -56,7 +60,7 @@ public sealed partial class ExportPanel : AnalyzerPanelBase
             Filter = format.FileFilter,
             AddExtension = true,
             OverwritePrompt = true,
-            InitialDirectory = Environment.GetFolderPath(Environment.SpecialFolder.MyDocuments),
+            InitialDirectory = UserLocations.SaveDocumentsFolder(),
         };
         return dialog.ShowDialog() == true ? dialog.FileName : null;
     }
@@ -93,7 +97,12 @@ public sealed partial class ExportPanel : AnalyzerPanelBase
         try
         {
             var root = ScanRoot;
-            var content = await Task.Run(() => format.Extension == ".csv" ? ScanReport.BuildFileListCsv(root, FileListCount) : ScanReport.BuildText(root, made), Context.CancellationToken);
+            var content = await Task.Run(() => format.Extension switch
+            {
+                ".csv" => ScanReport.BuildFileListCsv(root, FileListCount),
+                ".html" => ScanReportHtml.Build(root, made, _restorePointBytes),
+                _ => ScanReport.BuildText(root, made, restorePointBytes: _restorePointBytes),
+            }, Context.CancellationToken);
             // A byte order mark lets a spreadsheet read file names with accents correctly.
             await File.WriteAllTextAsync(path, content, new UTF8Encoding(encoderShouldEmitUTF8Identifier: true), Context.CancellationToken);
             ResultMessage = $"Saved to {path}";

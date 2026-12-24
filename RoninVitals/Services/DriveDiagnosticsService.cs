@@ -1,6 +1,7 @@
 using System.IO;
 using System.Text.Json;
 using RoninVitals.Models;
+using RoninVitals.Services.Admin;
 
 namespace RoninVitals.Services;
 
@@ -48,9 +49,6 @@ public static class DriveDiagnosticsService
             "[pscustomobject]@{ Name = $_.FriendlyName; Wear = $counter.Wear; Temperature = $counter.Temperature; PowerOnHours = $counter.PowerOnHours; ReadErrorsUncorrected = $counter.ReadErrorsUncorrected; WriteErrorsUncorrected = $counter.WriteErrorsUncorrected } }); " +
             "ConvertTo-Json -InputObject $disks -Compress";
 
-        if (!ElevationService.IsElevated)
-            return new ReliabilityReading(null, new CheckResult(CheckStatus.NotChecked, "Reading drive wear and temperature needs administrator rights.", ReliabilityCommand, "The app isn't running as administrator."));
-
         var run = PowerShellRunner.Run(script, ReliabilityTimeout);
         if (!run.Succeeded)
             return new ReliabilityReading(null, new CheckResult(CheckStatus.NotChecked, "Couldn't read wear and temperature from your drives.", ReliabilityCommand, run.TimedOut ? "Timed out." : run.Error));
@@ -65,8 +63,13 @@ public static class DriveDiagnosticsService
         }
     }
 
+    private static CheckResult NeedsAdmin() =>
+        new(CheckStatus.NotChecked, "Reading drive wear and temperature needs administrator rights.", ReliabilityCommand);
+
     public static CheckResult CheckDriveWear()
     {
+        if (!ElevationService.IsElevated) return AdminAccess.Check(AdminJobs.DriveWear, NeedsAdmin());
+
         var reading = ReadReliability();
         if (reading.Failure is { } failure) return failure;
 
@@ -78,6 +81,8 @@ public static class DriveDiagnosticsService
     /// <summary>The same counters as the wear check, asked a different question: are the drives running hot?</summary>
     public static CheckResult CheckDriveTemperature()
     {
+        if (!ElevationService.IsElevated) return AdminAccess.Check(AdminJobs.DriveTemperature, NeedsAdmin());
+
         var reading = ReadReliability();
         if (reading.Failure is { } failure) return failure;
 

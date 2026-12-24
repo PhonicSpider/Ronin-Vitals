@@ -5,6 +5,7 @@ namespace RoninVitals.Analyzer;
 /// <summary>
 /// Walks a folder tree one directory at a time. Used for drives that are not NTFS and when the fast scan can't run.
 /// File sizes come back with each directory listing, so no file is opened.
+/// See <see cref="SizeOnDisk"/> for the few files that are asked about again.
 /// </summary>
 internal sealed class DirectoryWalkScanner
 {
@@ -69,16 +70,18 @@ internal sealed class DirectoryWalkScanner
             switch (entry)
             {
                 case FileInfo file:
+                    var onDisk = SizeOnDisk.Of(file.FullName, file.Length, file.Attributes);
                     folder.Children.Add(new DiskNode
                     {
                         Name = file.Name,
                         FullPath = file.FullName,
-                        SizeBytes = file.Length,
+                        SizeBytes = onDisk,
+                        LengthBytes = file.Length,
                         LastWriteUtc = file.LastWriteTimeUtc,
                         Attributes = file.Attributes,
                         Parent = folder,
                     });
-                    tally.Bytes += file.Length;
+                    tally.Bytes += onDisk;
                     break;
 
                 // A junction or symbolic link is listed but never entered: it could loop, or count space that lives elsewhere.

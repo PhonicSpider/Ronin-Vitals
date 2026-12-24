@@ -46,7 +46,8 @@ internal static class CrashReportRules
 /// </summary>
 internal static class CrashLog
 {
-    public static string Folder { get; } = Path.Combine(Environment.GetFolderPath(Environment.SpecialFolder.LocalApplicationData), "Ronin Vitals", "Crash reports");
+    public static string Folder { get; } = PortableCopy.Place(
+        Path.Combine(Environment.GetFolderPath(Environment.SpecialFolder.LocalApplicationData), "Ronin Vitals", "Crash reports"), "Crash reports");
 
     /// <summary>Saves the report and returns its path, or null when it couldn't be saved.</summary>
     public static string? Write(Exception exception, Version appVersion, string operatingSystem, string processArchitecture) =>

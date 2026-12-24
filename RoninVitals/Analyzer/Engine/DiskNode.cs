@@ -18,10 +18,20 @@ public sealed class DiskNode
     /// <summary>A folder Windows would not let the scan read, so what is inside it is unknown.</summary>
     public bool WasUnreadable { get; set; }
 
-    /// <summary>A folder with no rows under it that still has something in it, such as files that are hard links to files listed elsewhere.</summary>
+    /// <summary>A folder with no rows under it that still has something in it, such as a subfolder the fast scan's file table did not list.</summary>
     public bool HasUnlistedContents { get; set; }
 
+    /// <summary>The space the file or folder takes on this PC.</summary>
     public long SizeBytes { get; set; }
+
+    private long? _lengthBytes;
+
+    /// <summary>A file's full length. Longer than <see cref="SizeBytes"/> for online-only, compressed and sparse files.</summary>
+    public long LengthBytes
+    {
+        get => _lengthBytes ?? SizeBytes;
+        set => _lengthBytes = value == SizeBytes ? null : value;
+    }
 
     /// <summary>When a file was last written, in UTC. Not set for folders or when Windows won't say.</summary>
     public DateTime LastWriteUtc { get; set; }

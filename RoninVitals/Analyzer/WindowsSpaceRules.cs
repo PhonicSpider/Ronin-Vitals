@@ -3,18 +3,27 @@ using System.IO;
 namespace RoninVitals.Analyzer;
 
 /// <summary>A place where Windows keeps a lot of space, with what it is and what to do about it. The path is relative to the drive root; a * stands for any folder.</summary>
-public sealed record WindowsSpaceLocation(string Id, string Title, string RelativePath, string Explanation, string Advice);
+public sealed record WindowsSpaceLocation(string Id, string Title, string RelativePath, string Explanation, string Advice)
+{
+    /// <summary>True when the scan can't see this space, so its size has to be asked of Windows instead.</summary>
+    public bool IsMeasuredByWindows { get; init; }
+}
 
 /// <summary>What a scan found for one location: the matching files or folders, or none when the scan does not cover it.</summary>
 public sealed record WindowsSpaceFinding(WindowsSpaceLocation Location, IReadOnlyList<DiskNode> Nodes)
 {
-    public bool WasFound => Nodes.Count > 0;
-    public long SizeBytes => Nodes.Sum(node => node.SizeBytes);
+    /// <summary>The size Windows reported, for a place the scan can't read. Null when the scan's own nodes are the answer.</summary>
+    public long? MeasuredBytes { get; init; }
+
+    public bool WasFound => Nodes.Count > 0 || MeasuredBytes is not null;
+    public long SizeBytes => MeasuredBytes ?? Nodes.Sum(node => node.SizeBytes);
 }
 
 /// <summary>Looks up the usual space hogs inside a finished scan. Read-only: it only reads sizes the scan already has.</summary>
 public static class WindowsSpaceRules
 {
+    public const string RestorePointsId = "restore-points";
+
     private const string Wildcard = "*";
 
     public static IReadOnlyList<WindowsSpaceLocation> Locations { get; } =
@@ -58,14 +67,44 @@ public static class WindowsSpaceRules
         new("installer-cache", "Installer cache", @"Windows\Installer",
             "Files Windows needs to repair or remove programs.",
             "Do not delete. Programs can fail to repair or uninstall without it."),
+        new(RestorePointsId, "Restore points", "System Volume Information",
+            "Copies Windows keeps so it can put system files back, and earlier versions of files. Windows does not let the scan read them, so this size is what Windows itself reports.",
+            "Don't delete these by hand. To shrink them, open System Protection, pick the drive, then Configure, and lower the maximum usage.")
+        { IsMeasuredByWindows = true },
+        new("upgrade-files", "Windows upgrade files", "$WINDOWS.~BT",
+            "Files left from downloading or installing a new version of Windows.",
+            "Leave them while an upgrade is waiting. Afterwards, Disk Cleanup (Clean up system files) removes them."),
+        new("upgrade-media", "Windows installation media files", "$Windows.~WS",
+            "Files the Media Creation Tool or an upgrade downloaded.",
+            "Disk Cleanup (Clean up system files) removes them once no upgrade is running."),
+        new("search-index", "Windows search index", @"ProgramData\Microsoft\Search\Data\Applications\Windows",
+            "The databases that make searching files and mail fast.",
+            "Don't delete by hand. If it has grown very large, rebuild it from Indexing Options, Advanced."),
+        new("delivery-optimization", "Delivery Optimization cache", @"Windows\ServiceProfiles\NetworkService\AppData\Local\Microsoft\Windows\DeliveryOptimization\Cache",
+            "Update and Store downloads kept to share with other PCs.",
+            "Clear it from Disk Cleanup (Delivery Optimization Files). Windows also trims it by itself."),
+        new("driver-store", "Driver store", @"Windows\System32\DriverStore\FileRepository",
+            "Every driver package Windows has installed, including old versions.",
+            "Don't delete files from it by hand: devices can stop working. pnputil /delete-driver removes one old package safely, for someone who knows which."),
+        new("package-cache", "Program installer packages", @"ProgramData\Package Cache",
+            "Setup files that Visual Studio, Visual C++ and other installers keep for repair and uninstall.",
+            "Don't delete by hand. Programs can fail to update, repair or uninstall without them."),
+        new("servicing-logs", "Windows servicing logs", @"Windows\Logs\CBS",
+            "Records of updates and repairs. They can grow large when something keeps failing.",
+            "Old logs can be removed. A very large one can mean an update is failing, so look into that first."),
     ];
 
     /// <summary>One finding per location, in the order of <see cref="Locations"/>. A location the scan does not cover has no nodes.</summary>
-    public static List<WindowsSpaceFinding> Find(DiskNode scanRoot)
+    /// <param name="restorePointBytes">
+    /// Asks Windows how much the restore points on a drive take, or null when it won't say. Only asked for a whole drive.
+    /// </param>
+    public static List<WindowsSpaceFinding> Find(DiskNode scanRoot, Func<string, long?>? restorePointBytes = null)
     {
         var driveRoot = Path.GetPathRoot(scanRoot.FullPath) ?? string.Empty;
         var scanSegments = Segments(scanRoot.FullPath[driveRoot.Length..]);
-        return Locations.Select(location => new WindowsSpaceFinding(location, Resolve(scanRoot, scanSegments, Segments(location.RelativePath)))).ToList();
+        return Locations.Select(location => location.IsMeasuredByWindows
+            ? new WindowsSpaceFinding(location, []) { MeasuredBytes = scanSegments.Length == 0 && driveRoot.Length > 0 ? restorePointBytes?.Invoke(driveRoot) : null }
+            : new WindowsSpaceFinding(location, Resolve(scanRoot, scanSegments, Segments(location.RelativePath)))).ToList();
     }
 
     private static string[] Segments(string path) => path.Split('\\', StringSplitOptions.RemoveEmptyEntries);

@@ -4,6 +4,7 @@ using System.Net.Http;
 using System.Net.Sockets;
 using System.Text.Json;
 using RoninVitals.Models;
+using RoninVitals.Services.Admin;
 using static RoninVitals.Services.CheckText;
 using static RoninVitals.Services.WebAccessRules;
 
@@ -189,7 +190,7 @@ public static class WebAccessDiagnosticsService
     }
 
     /// <summary>Firewalls other than Windows' own that Security Center knows about (an optional extra; not every PC has the class).</summary>
-    private static List<string> FindOtherFirewalls()
+    internal static List<string> FindOtherFirewalls()
     {
         var names = new List<string>();
         try
@@ -306,8 +307,9 @@ public static class WebAccessDiagnosticsService
     }
 
     /// <summary>SafeAutoFix: asks Windows to re-sync with its time server (<c>w32tm /resync</c>). It only corrects the clock.</summary>
-    public static Task<bool> SyncClockAsync() =>
-        Task.Run(() => ProcessRunner.Run("w32tm", "/resync /force", ClockSyncTimeout).Succeeded);
+    public static Task<bool> SyncClockAsync() => !ElevationService.IsElevated
+        ? AdminAccess.FixAsync(AdminJobs.SyncClock)
+        : Task.Run(() => ProcessRunner.Run("w32tm", "/resync /force", ClockSyncTimeout).Succeeded);
 
     // ── Browser caches ──────────────────────────────────────────────────────────────────────
 

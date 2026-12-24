@@ -323,4 +323,104 @@
             </StackPanel>
         </ScrollViewer>
     </DataTemplate>
+    <!-- A name with an amount, then a second line about it. Used by the lists that are not only files. -->
+    <DataTemplate x:Key="ItemRowTemplate" DataType="{x:Type tools:ItemRow}">
+        <StackPanel>
+            <Grid>
+                <Grid.ColumnDefinitions>
+                    <ColumnDefinition Width="*"/>
+                    <ColumnDefinition Width="Auto"/>
+                </Grid.ColumnDefinitions>
+                <TextBlock Text="{Binding Name}" Foreground="{StaticResource Vitals.Text.Brush}" FontFamily="{StaticResource Vitals.Font.Body}" FontSize="12.5" TextTrimming="CharacterEllipsis"/>
+                <TextBlock Grid.Column="1" Text="{Binding Amount}" Margin="10,0,0,0" FontFamily="{StaticResource Vitals.Font.Mono}" FontSize="11.5" Foreground="{StaticResource Vitals.Muted.Brush}"/>
+            </Grid>
+            <TextBlock Text="{Binding Detail}" Foreground="{StaticResource Vitals.Muted.Brush}" FontFamily="{StaticResource Vitals.Font.Body}" FontSize="11"
+                       TextTrimming="CharacterEllipsis" ToolTip="{Binding Detail}"/>
+        </StackPanel>
+    </DataTemplate>
+
+    <DataTemplate DataType="{x:Type tools:MostFilesPanel}">
+        <Grid>
+            <Grid.RowDefinitions>
+                <RowDefinition Height="Auto"/>
+                <RowDefinition Height="Auto"/>
+                <RowDefinition Height="*"/>
+            </Grid.RowDefinitions>
+            <ListBox Style="{StaticResource ChoiceChips}" ItemsSource="{Binding CountingChoices}" SelectedItem="{Binding SelectedCounting}"
+                     AutomationProperties.Name="Which files to count"/>
+            <TextBlock Grid.Row="1" Text="{Binding SummaryText}" Style="{StaticResource PanelSummary}"/>
+            <ListBox Grid.Row="2" Style="{StaticResource ResultList}" ItemsSource="{Binding Rows}" SelectedItem="{Binding SelectedRow}"
+                     ItemTemplate="{StaticResource ItemRowTemplate}" AutomationProperties.Name="Folders with the most files"/>
+        </Grid>
+    </DataTemplate>
+
+    <DataTemplate DataType="{x:Type tools:ScanCoveragePanel}">
+        <Grid>
+            <Grid.RowDefinitions>
+                <RowDefinition Height="Auto"/>
+                <RowDefinition Height="*"/>
+                <RowDefinition Height="Auto"/>
+            </Grid.RowDefinitions>
+            <TextBlock Text="{Binding SummaryText}" Style="{StaticResource PanelSummary}" Margin="0,0,0,8"/>
+            <ListBox Grid.Row="1" Style="{StaticResource ResultList}" ItemsSource="{Binding Rows}" SelectedItem="{Binding SelectedRow}"
+                     ItemTemplate="{StaticResource ItemRowTemplate}" AutomationProperties.Name="What the scan skipped"/>
+            <TextBlock Grid.Row="2" Text="{Binding Note}" Style="{StaticResource Vitals.Text.Body}" TextAlignment="Left" FontSize="11" Margin="0,8,0,0"/>
+        </Grid>
+    </DataTemplate>
+
+    <DataTemplate DataType="{x:Type tools:ProgramsPanel}">
+        <Grid>
+            <Grid.RowDefinitions>
+                <RowDefinition Height="Auto"/>
+                <RowDefinition Height="*"/>
+                <RowDefinition Height="Auto"/>
+            </Grid.RowDefinitions>
+            <TextBlock Text="{Binding SummaryText}" Style="{StaticResource PanelSummary}" Margin="0,0,0,8"/>
+            <ListBox Grid.Row="1" Style="{StaticResource ResultList}" ItemsSource="{Binding Rows}" SelectedItem="{Binding SelectedRow}"
+                     ItemTemplate="{StaticResource ItemRowTemplate}" AutomationProperties.Name="Installed programs by size"/>
+            <TextBlock Grid.Row="2" Text="{Binding Note}" Style="{StaticResource Vitals.Text.Body}" TextAlignment="Left" FontSize="11" Margin="0,8,0,0"/>
+        </Grid>
+    </DataTemplate>
+
+    <DataTemplate DataType="{x:Type tools:DownloadsPanel}">
+        <Grid>
+            <Grid.RowDefinitions>
+                <RowDefinition Height="Auto"/>
+                <RowDefinition Height="Auto"/>
+                <RowDefinition Height="*"/>
+            </Grid.RowDefinitions>
+            <ListBox Style="{StaticResource ChoiceChips}" ItemsSource="{Binding KindChoices}" SelectedItem="{Binding SelectedKind}"
+                     AutomationProperties.Name="Which downloads to list"/>
+            <TextBlock Grid.Row="1" Text="{Binding SummaryText}" Style="{StaticResource PanelSummary}"/>
+            <ListBox Grid.Row="2" Style="{StaticResource ResultList}" ItemsSource="{Binding Rows}" SelectedItem="{Binding SelectedRow}"
+                     ItemTemplate="{StaticResource ItemRowTemplate}" AutomationProperties.Name="Old downloads"/>
+        </Grid>
+    </DataTemplate>
+
+    <DataTemplate DataType="{x:Type tools:BigStoresPanel}">
+        <Grid>
+            <Grid.RowDefinitions>
+                <RowDefinition Height="Auto"/>
+                <RowDefinition Height="*"/>
+                <RowDefinition Height="Auto"/>
+            </Grid.RowDefinitions>
+            <TextBlock Text="{Binding SummaryText}" Style="{StaticResource PanelSummary}" Margin="0,0,0,8"/>
+            <ListBox Grid.Row="1" Style="{StaticResource ResultList}" ItemsSource="{Binding Rows}" SelectedItem="{Binding SelectedRow}"
+                     ItemTemplate="{StaticResource ItemRowTemplate}" AutomationProperties.Name="Big stores"/>
+            <TextBlock Grid.Row="2" Text="{Binding Advice}" Style="{StaticResource Vitals.Text.Body}" TextAlignment="Left" FontSize="11" Margin="0,8,0,0"
+                       views:LiveRegion.Announces="True"/>
+        </Grid>
+    </DataTemplate>
+
+    <DataTemplate DataType="{x:Type tools:CleanUpPanel}">
+        <Grid>
+            <Grid.RowDefinitions>
+                <RowDefinition Height="Auto"/>
+                <RowDefinition Height="*"/>
+            </Grid.RowDefinitions>
+            <ListBox Style="{StaticResource ChoiceChips}" ItemsSource="{Binding Views}" SelectedItem="{Binding SelectedView}"
+                     AutomationProperties.Name="Where to look"/>
+            <ContentControl Grid.Row="1" Content="{Binding CurrentPanel}" IsTabStop="False"/>
+        </Grid>
+    </DataTemplate>
 </ResourceDictionary>

@@ -63,6 +63,7 @@ public class NtfsSizeFillTests
     }
 
     // The file table gives a file with several hard links one folder only, so its other folders have no records under them.
+    // They get their rows from the listing.
     [Fact]
     public void AFolderHoldingOnlyHardLinksIsNotCalledEmpty()
     {
@@ -72,6 +73,34 @@ public class NtfsSizeFillTests
         Fill(root, path => path == linked.FullPath ? [Listed("shared.dll", 4_096)] : []);
 
         Assert.Empty(DiskAnalysis.FindEmptyFolders(root));
+    }
+
+    [Fact]
+    public void AFileTheFileTableListedElsewhereGetsARowHereToo()
+    {
+        var root = Folder(@"C:\Data");
+        var linked = Folder(@"C:\Data\Linked", root);
+        AddFile(linked, "own.txt");
+
+        Fill(root, path => path == linked.FullPath ? [Listed("own.txt", 10), Listed("shared.dll", 4_096)] : []);
+        MftTreeBuilder.AggregateSizes(root);
+
+        var shared = Assert.Single(linked.Children, child => child.Name == "shared.dll");
+        Assert.Equal(@"C:\Data\Linked\shared.dll", shared.FullPath);
+        Assert.Same(linked, shared.Parent);
+        Assert.Equal(new DateTime(2024, 1, 2, 0, 0, 0, DateTimeKind.Utc), shared.LastWriteUtc);
+        Assert.Equal(4_106, root.SizeBytes);
+    }
+
+    [Fact]
+    public void AFolderTheFileTableDidNotListIsNotAddedAsAFile()
+    {
+        var root = Folder(@"C:\Data");
+
+        Fill(root, _ => [new ListedItem("New", IsDirectory: true, 0, default, FileAttributes.Directory)]);
+
+        Assert.Empty(root.Children);
+        Assert.True(root.HasUnlistedContents);
     }
 
     [Fact]

@@ -1,3 +1,4 @@
+using System.IO;
 using System.Diagnostics;
 using System.Net.Http;
 using System.Runtime.InteropServices;
@@ -18,25 +19,27 @@ public partial class App : Application
 
     protected override async void OnStartup(StartupEventArgs e)
     {
-        // Elevated helper mode: relaunched by ElevatedHelperLauncher to do one admin-only job. Exits without showing a window.
-        if (e.Args.Length >= 2 && e.Args[0] == RestorePointService.ElevatedArg)
-        {
-            Environment.Exit(RestorePointService.RunElevatedCreateRestorePoint(e.Args[1]));
-            return;
-        }
-
-        if (e.Args.Length >= 2 && e.Args[0] == DriveFragmentationService.ElevatedArg)
-        {
-            Environment.Exit(DriveFragmentationService.RunElevatedAnalyze(e.Args[1]));
-            return;
-        }
-
-        // After the helper modes above: a hidden helper must never sit waiting behind a message box.
         WatchForUnexpectedErrors();
 
+        // A copy of a single-file app sent ahead to run setup and open whatever results. It shows no window of its own.
+        if (FinishPlan.Parse(e.Args) is { } finish)
+        {
+            UpdateFinisher.Run(finish, new FinishMachine());
+            Shutdown();
+            return;
+        }
+
+        if (!PassesStartCheck(e.Args))
+        {
+            Shutdown();
+            return;
+        }
+
+        // Finds the PowerShell this PC can use while the window is still opening.
+        _ = Task.Run(() => PowerShellHost.Current);
         ActionLogService.StartSaving(ActionLogStore.ForThisPc());
 
-        ModuleHost.Load(AppContext.BaseDirectory);
+        ModuleHost.Load(ModuleHost.FoldersFor(AppUpdateService.InstalledRoot, AppContext.BaseDirectory));
         MergeModuleResources();
 
         base.OnStartup(e);
@@ -58,6 +61,43 @@ public partial class App : Application
         await ShowWhatsNewIfNewAsync(e.Args, updateCheck.RunningVersionNotes, mainWindow);
     }
 
+    /// <summary>See <see cref="StartGuard"/>. False when this copy must not go on starting.</summary>
+    private static bool PassesStartCheck(string[] args)
+    {
+        var folder = Path.GetDirectoryName(Environment.ProcessPath);
+        if (folder is null || !StartGuard.IsFolderBuild(folder, ReleaseBuild.IsSingleFile)) return true;
+
+        var launcher = Path.Combine(Path.GetDirectoryName(folder)!, AppLayout.LauncherName);
+        var own = FileSignatures.Read(Environment.ProcessPath!);
+        var trusted = File.Exists(launcher) && (!own.IsValid || PublisherRules.IsSamePublisher(own, FileSignatures.Read(launcher)));
+
+        switch (StartGuard.Judge(isFolderBuild: true, trusted ? launcher : null, args, ProgramOfProcess))
+        {
+            case StartVerdict.Run:
+                return true;
+            case StartVerdict.StartThroughLauncher:
+                new FinishMachine().Start(launcher, args);
+                return false;
+            default:
+                MessageBox.Show("Ronin Vitals' own files are missing or have been changed, so it will not start. Install it again, or unzip a fresh copy.",
+                    "Ronin Vitals", MessageBoxButton.OK, MessageBoxImage.Error);
+                return false;
+        }
+    }
+
+    private static string? ProgramOfProcess(int processId)
+    {
+        try
+        {
+            using var process = Process.GetProcessById(processId);
+            return process.MainModule?.FileName;
+        }
+        catch (Exception exception) when (exception is ArgumentException or InvalidOperationException or System.ComponentModel.Win32Exception)
+        {
+            return null;
+        }
+    }
+
     /// <summary>
     /// Shows what changed in this version the first time it runs, once the app is up so the window never delays starting. The update
     /// check usually has the notes already; otherwise they are fetched, unless the same switch that turns the update check off is set.
@@ -65,7 +105,7 @@ public partial class App : Application
     /// </summary>
     private static async Task ShowWhatsNewIfNewAsync(string[] args, string? notesAlreadyFetched, Window owner)
     {
-        if (!AppUpdateService.CanUpdateInPlace) return;
+        if (!AppUpdateService.CanUpdateInPlace && AppUpdateService.InstalledRoot is null) return;
 
         try
         {
@@ -130,7 +170,8 @@ public partial class App : Application
     private static async Task<UpdateCheckOutcome> CheckForUpdateAsync(string[] args)
     {
         var launchApp = new UpdateCheckOutcome(StartupOutcome.LaunchApp);
-        if (!AppUpdateService.CanUpdateInPlace) return launchApp;
+        var installedRoot = AppUpdateService.InstalledRoot;
+        if (!AppUpdateService.CanUpdateInPlace && installedRoot is null) return launchApp;
 
         try
         {
@@ -140,7 +181,11 @@ public partial class App : Application
             if (AppUpdateRules.PlatformFor(RuntimeInformation.ProcessArchitecture) is not { } platform) return launchApp;
 
             using var http = new HttpClient { Timeout = TimeSpan.FromMinutes(10) };
-            var updater = new AppUpdateService(http, AppUpdateService.CurrentVersion, platform);
+            // An installed copy updates with setup, in place. A single-file copy is also offered the move to an installed one.
+            var target = installedRoot is null
+                ? new SetupTarget(null, Portable: false, AddOnFolder: Path.GetDirectoryName(Environment.ProcessPath))
+                : new SetupTarget(installedRoot, PortableCopy.DataFolder(installedRoot) is not null, AddOnFolder: null);
+            var updater = new AppUpdateService(http, AppUpdateService.CurrentVersion, platform) { Setup = target };
             var flow = new StartupUpdateFlow(updater, viewModel => new StartupWindow(viewModel), ShowLoadingScreenAfter);
             var outcome = await flow.RunAsync();
             return new UpdateCheckOutcome(outcome, flow.RunningVersionNotes);

@@ -241,7 +241,7 @@ public static class HtmlReportWriter
 
     // ── Look and feel: the app's own colours (Resources/Colors.xaml) ────────────────────────
 
-    private const string Stylesheet = """
+    internal const string Stylesheet = """
         :root {
           --bg: #161212; --bg-glow: #420202;
           --surface: #0e0e0e; --surface-2: #171111; --surface-3: #201818;

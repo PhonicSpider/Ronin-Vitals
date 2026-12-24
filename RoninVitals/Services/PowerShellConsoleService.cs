@@ -25,9 +25,12 @@ public sealed class PowerShellConsoleService : IDisposable
 
     public static Task<PowerShellConsoleService> CreateAsync()
     {
+        var host = PowerShellHost.Current;
+        if (!host.CanRun) throw new InvalidOperationException(PowerShellRules.Explain(host.Trouble));
+
         var startInfo = new ProcessStartInfo
         {
-            FileName = SystemTools.Resolve("powershell.exe"),
+            FileName = PowerShellHost.ProgramPath,
             Arguments = "-NoLogo -NoProfile",
             UseShellExecute = false,
             RedirectStandardInput = true,
@@ -37,7 +40,7 @@ public sealed class PowerShellConsoleService : IDisposable
         };
 
         // Only the system's own module folders: a module dropped in the user's Documents must not run as administrator.
-        startInfo.Environment["PSModulePath"] = PowerShellRunner.SystemModulePath();
+        startInfo.Environment["PSModulePath"] = PowerShellRunner.ModulePathFor(host);
 
         var process = Process.Start(startInfo) ?? throw new InvalidOperationException("Couldn't start PowerShell.");
 

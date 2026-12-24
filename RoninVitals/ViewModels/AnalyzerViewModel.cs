@@ -7,6 +7,7 @@ using RoninVitals.Analyzer;
 using RoninVitals.Models;
 using RoninVitals.Modules;
 using RoninVitals.Services;
+using RoninVitals.Services.Admin;
 
 namespace RoninVitals.ViewModels;
 
@@ -20,14 +21,18 @@ public sealed partial class AnalyzerViewModel : ObservableObject, ICanLeave
 {
     private readonly Action _navigateHome;
     private readonly IAnalyzerScanner _scanner;
+    private readonly IAnalyzerScanner _fastScanner;
     private readonly Action<string> _copyText;
     private readonly Func<string?, Task<AnalyzerPathResult>> _resolvePath;
+    private readonly string? _downloadsFolder;
     private bool _isCheckingPath;
     private CancellationTokenSource? _scanCancellation;
     private int _currentRun;
 
     public AnalyzerViewModel(Action navigateHome)
-        : this(navigateHome, new AnalyzerScanner(), () => DriveChoiceRules.Choose(DriveInfo.GetDrives()), FindUserFolders, CopyToClipboard, OnTheWindowThread)
+        // While the app runs as administrator the fast scan needs no extra permission, so Scan uses it wherever it works.
+        : this(navigateHome, new AnalyzerScanner(useFastScan: ElevationService.IsElevated), () => DriveChoiceRules.Choose(DriveInfo.GetDrives()), FindUserFolders, CopyToClipboard, OnTheWindowThread,
+            fastScanner: new AnalyzerScanner(useFastScan: true))
     {
     }
 
@@ -41,8 +46,10 @@ public sealed partial class AnalyzerViewModel : ObservableObject, ICanLeave
         IReadOnlyList<AnalyzerTool>? tools = null,
         Func<string?, Task<AnalyzerPathResult>>? resolvePath = null,
         Action<string>? revealInExplorer = null,
-        Func<DiskNode, IReadOnlySet<DiskNode>>? findEmptyFolders = null)
+        Func<DiskNode, IReadOnlySet<DiskNode>>? findEmptyFolders = null,
+        IAnalyzerScanner? fastScanner = null)
     {
+        _fastScanner = fastScanner ?? scanner;
         _findEmptyFolders = findEmptyFolders ?? EmptyFolderFilter.Build;
         _navigateHome = navigateHome;
         _scanner = scanner;
@@ -50,13 +57,24 @@ public sealed partial class AnalyzerViewModel : ObservableObject, ICanLeave
         _resolvePath = resolvePath ?? (text => ResolveInBackground(text, AnalyzerPathRules.Resolve));
         _revealInExplorer = revealInExplorer ?? RevealInExplorer;
         Log = new ActivityLog(runOnWindowThread);
-        Choices = BuildChoices(listDrives(), listUserFolders());
+        var userFolders = listUserFolders();
+        _downloadsFolder = userFolders?.Downloads;
+        Choices = BuildChoices(listDrives(), userFolders);
         ToolItems = (tools ?? AnalyzerToolCatalog.All).Select(tool => new AnalyzerToolItem(tool, isAvailable: !tool.NeedsScan)).ToList();
+        Treemap = new TreemapViewModel(SelectNode);
         ActionItems = BuildActionItems();
         RefreshActionAvailability();
     }
 
     public ActivityLog Log { get; }
+
+    /// <summary>A separate Fast scan button is only for a copy running without administrator rights.</summary>
+    public bool ShowFastScan => AdminSplit.IsOn && !ElevationService.IsElevated;
+
+    /// <summary>The boxes shown in place of the tree while the Treemap button is on.</summary>
+    public TreemapViewModel Treemap { get; }
+
+    [ObservableProperty] private bool _isTreemapShown;
 
     /// <summary>The drives and the signed-in person's folders offered in the drop-down.</summary>
     public IReadOnlyList<PathChoice> Choices { get; }
@@ -154,7 +172,13 @@ public sealed partial class AnalyzerViewModel : ObservableObject, ICanLeave
 
     /// <summary>Stays enabled while it works, so keyboard focus is not thrown out of the button. A second press does nothing.</summary>
     [RelayCommand(AllowConcurrentExecutions = true)]
-    private async Task Scan()
+    private Task Scan() => ScanWith(_scanner);
+
+    /// <summary>Reads the drive's file table, which needs administrator rights. Declining the prompt gives the ordinary scan.</summary>
+    [RelayCommand(AllowConcurrentExecutions = true)]
+    private Task FastScan() => ScanWith(_fastScanner);
+
+    private async Task ScanWith(IAnalyzerScanner scanner)
     {
         if (State == AnalyzerState.Scanning || _isCheckingPath) return;
 
@@ -181,7 +205,7 @@ public sealed partial class AnalyzerViewModel : ObservableObject, ICanLeave
             return;
         }
 
-        await RunScanAsync(target);
+        await RunScanAsync(target, scanner);
     }
 
     internal static Task<AnalyzerPathResult> ResolveInBackground(string? text, Func<string?, AnalyzerPathResult> resolve) => Task.Run(() => resolve(text));
@@ -200,7 +224,7 @@ public sealed partial class AnalyzerViewModel : ObservableObject, ICanLeave
         }
     }
 
-    private async Task RunScanAsync(AnalyzerTarget target)
+    private async Task RunScanAsync(AnalyzerTarget target, IAnalyzerScanner scanner)
     {
         var run = ++_currentRun;
         _scanCancellation = new CancellationTokenSource();
@@ -220,7 +244,7 @@ public sealed partial class AnalyzerViewModel : ObservableObject, ICanLeave
 
         try
         {
-            var outcome = await _scanner.ScanAsync(target, Write, progress, cancellationToken);
+            var outcome = await scanner.ScanAsync(target, Write, progress, cancellationToken);
             if (run != _currentRun) return;
 
             ResetViewChoices();
@@ -296,7 +320,7 @@ public sealed partial class AnalyzerViewModel : ObservableObject, ICanLeave
         var cancellation = new CancellationTokenSource();
         try
         {
-            ToolPanel = tool.CreatePanel(new AnalyzerContext(Root?.Node, SelectNode, Log, cancellation.Token));
+            ToolPanel = tool.CreatePanel(new AnalyzerContext(Root?.Node, SelectNode, Log, cancellation.Token) { DownloadsFolder = _downloadsFolder });
         }
         catch (Exception exception)
         {

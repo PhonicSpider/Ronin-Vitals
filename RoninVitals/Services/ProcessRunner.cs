@@ -9,6 +9,9 @@ namespace RoninVitals.Services;
 internal sealed record ToolResult(int ExitCode, string Output, string Error, bool TimedOut, bool Cancelled = false)
 {
     public bool Succeeded => ExitCode == 0 && !TimedOut;
+
+    /// <summary>The Windows error number when the program couldn't be started at all.</summary>
+    public int StartError { get; init; }
 }
 
 /// <summary>
@@ -69,7 +72,7 @@ internal static class ProcessRunner
         }
         catch (Win32Exception exception)
         {
-            return new ToolResult(-1, string.Empty, exception.Message, TimedOut: false);
+            return new ToolResult(-1, string.Empty, exception.Message, TimedOut: false) { StartError = exception.NativeErrorCode };
         }
     }
 

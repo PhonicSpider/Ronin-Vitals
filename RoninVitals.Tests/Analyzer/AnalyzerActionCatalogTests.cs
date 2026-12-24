@@ -20,10 +20,10 @@ public class AnalyzerActionCatalogTests
         Assert.Equal(AnalyzerActionCatalog.All.Count, AnalyzerActionCatalog.All.Select(action => action.Id).Distinct(StringComparer.OrdinalIgnoreCase).Count());
 
     [Fact]
-    public void TheFirstBatchIsOfferedInTheAgreedOrderAndOnlySortAndEmptyFoldersAreToggles()
+    public void TheActionsAreOfferedInTheAgreedOrderAndOnlyTheViewSwitchesAreToggles()
     {
-        Assert.Equal(["Copy path", "Show in Explorer", "Sort by name", "Empty folders", "Collapse all", "Show duplicates"], AnalyzerActionCatalog.All.Select(action => action.Title));
-        Assert.Equal(["sort-by-name", "empty-folders"], AnalyzerActionCatalog.All.Where(action => action.IsToggle).Select(action => action.Id));
+        Assert.Equal(["Copy path", "Show in Explorer", "Sort by name", "Empty folders", "Collapse all", "Show duplicates", "Treemap"], AnalyzerActionCatalog.All.Select(action => action.Title));
+        Assert.Equal(["sort-by-name", "empty-folders", "treemap"], AnalyzerActionCatalog.All.Where(action => action.IsToggle).Select(action => action.Id));
     }
 
     [Fact]

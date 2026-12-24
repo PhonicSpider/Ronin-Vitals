@@ -39,6 +39,7 @@ public sealed partial class AnalyzerViewModel
         AnalyzerActionCatalog.SortByName => new AnalyzerActionItem(action, () => { }, SortByNameAsync),
         AnalyzerActionCatalog.EmptyFolders => new AnalyzerActionItem(action, () => { }, ShowOnlyEmptyFoldersAsync),
         AnalyzerActionCatalog.CollapseAll => new AnalyzerActionItem(action, CollapseAll),
+        AnalyzerActionCatalog.Treemap => new AnalyzerActionItem(action, () => { }, ShowTreemapAsync),
         _ => new AnalyzerActionItem(action, () => OpenToolFor(action)),
     }).ToList();
 
@@ -61,6 +62,14 @@ public sealed partial class AnalyzerViewModel
 
         Write($"[{action.Title}] Opening the {item.Title} tab.");
         SelectTool(item.Tool);
+    }
+
+    private Task ShowTreemapAsync(bool on)
+    {
+        IsTreemapShown = on;
+        if (on && Root?.Node is { } rootNode) Treemap.Show(rootNode);
+        Write(on ? "[Treemap] Showing the results as boxes sized by space." : "[Treemap] Showing the tree again.");
+        return Task.CompletedTask;
     }
 
     private void CollapseAll()
@@ -252,6 +261,8 @@ public sealed partial class AnalyzerViewModel
         _treeIsFiltered = false;
         _openFolders = [];
         _selectedRow = null;
+        IsTreemapShown = false;
+        Treemap.Clear();
         foreach (var item in ActionItems.Where(item => item.IsToggle)) item.ResetToOff();
         OnPropertyChanged(nameof(SelectedNode));
     }

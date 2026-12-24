@@ -9,6 +9,7 @@ public static class AnalyzerActionCatalog
     public const string EmptyFolders = "empty-folders";
     public const string CollapseAll = "collapse-all";
     public const string ShowDuplicates = "show-duplicates";
+    public const string Treemap = "treemap";
 
     public static IReadOnlyList<AnalyzerAction> All { get; } =
     [
@@ -24,5 +25,7 @@ public static class AnalyzerActionCatalog
             AnalyzerIcons.Collapse, AnalyzerActionNeeds.Scan),
         new(ShowDuplicates, "Show duplicates", "Opens the Duplicates tab to look for files with the same contents.",
             AnalyzerIcons.Duplicate, AnalyzerActionNeeds.Scan, OpensToolId: "duplicates"),
+        new(Treemap, "Treemap", "Shows the results as boxes sized by space, instead of a tree. Open a folder's box to look inside.",
+            AnalyzerIcons.Treemap, AnalyzerActionNeeds.Scan, IsToggle: true),
     ];
 }

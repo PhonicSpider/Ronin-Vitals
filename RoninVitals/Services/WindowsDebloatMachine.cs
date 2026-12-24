@@ -1,6 +1,7 @@
 using System.Text.RegularExpressions;
 using Microsoft.Win32;
 using RoninVitals.Models;
+using RoninVitals.Services.Admin;
 
 namespace RoninVitals.Services;
 
@@ -40,6 +41,8 @@ internal sealed partial class WindowsDebloatMachine : IDebloatMachine
 
     public void WriteValue(RegistryRoot root, string keyPath, string valueName, object value)
     {
+        if (ChangedByHelper(root, keyPath, valueName, value)) return;
+
         using var hive = OpenHive(root);
         using var key = hive.CreateSubKey(keyPath);
         key.SetValue(valueName, value);
@@ -47,14 +50,29 @@ internal sealed partial class WindowsDebloatMachine : IDebloatMachine
 
     public void DeleteValue(RegistryRoot root, string keyPath, string valueName)
     {
+        if (ChangedByHelper(root, keyPath, valueName, value: null)) return;
+
         using var hive = OpenHive(root);
         using var key = hive.OpenSubKey(keyPath, writable: true);
         key?.DeleteValue(valueName, throwOnMissingValue: false);
     }
 
+    /// <summary>True when the helper made the change. A refusal is thrown the way Windows' own refusal would be, so callers roll back.</summary>
+    private static bool ChangedByHelper(RegistryRoot root, string keyPath, string valueName, object? value)
+    {
+        if (ElevationService.IsElevated || !DebloatAdminRules.NeedsAdmin(root, keyPath)) return false;
+
+        var argument = DebloatAdminRules.Encode(root, keyPath, valueName, value)
+            ?? throw new UnauthorizedAccessException("This change isn't on the list the administrator helper accepts.");
+        var reply = AdminAccess.Session.Run(AdminJobs.MachineSetting, argument);
+        if (reply.ExitCode == 0) return true;
+
+        throw new UnauthorizedAccessException(reply.Error == AdminReply.Declined ? AdminAccess.DeclinedChange : reply.Error);
+    }
+
     public IReadOnlyList<string>? GetInstalledAppNames()
     {
-        var result = PowerShellRunner.Run(HideProgress + $"Get-AppxPackage{UserOption()} | ForEach-Object {{ $_.Name }}", ListTimeout);
+        var result = PowerShellRunner.Run(HideProgress + $"Get-AppxPackage{UserOption()} | ForEach-Object {{ $_.Name }}", ListTimeout, ScriptNeeds.WindowsPowerShellOnly);
         var names = result.Output.Split('\n', StringSplitOptions.RemoveEmptyEntries | StringSplitOptions.TrimEntries);
 
         // Every Windows PC has Store apps, so an empty list means the question failed.
@@ -68,7 +86,7 @@ internal sealed partial class WindowsDebloatMachine : IDebloatMachine
         if (unsafeName is not null) throw new ArgumentException($"Not a package name: {unsafeName}", nameof(packagePatterns));
 
         var commands = packagePatterns.Select(pattern => $"Get-AppxPackage{UserOption()} -Name '{pattern}' | Remove-AppxPackage{UserOption()}");
-        var result = PowerShellRunner.Run(HideProgress + string.Join("; ", commands), RemoveTimeout);
+        var result = PowerShellRunner.Run(HideProgress + string.Join("; ", commands), RemoveTimeout, ScriptNeeds.WindowsPowerShellOnly);
 
         if (result.TimedOut) return "Windows took too long to answer.";
         return result.Succeeded ? null : result.Error.Split('\n')[0].Trim();

@@ -49,7 +49,7 @@ public class ScanReportTests
 
         var lines = ScanReport.BuildFileListCsv(root, count: 10).Split("\r\n", StringSplitOptions.RemoveEmptyEntries);
 
-        Assert.Equal("Path,Size (bytes),Last written (UTC)", lines[0]);
+        Assert.Equal("Path,Size on disk (bytes),Last written (UTC)", lines[0]);
         Assert.Equal(@"C:\big.iso,900,", lines[1]);
         Assert.Equal(@"C:\small.txt,10,2020-01-02 03:04:05", lines[2]);
     }

@@ -2,6 +2,7 @@ using System.Diagnostics.Eventing.Reader;
 using System.Text;
 using Microsoft.Win32;
 using RoninVitals.Models;
+using RoninVitals.Services.Admin;
 
 namespace RoninVitals.Services;
 
@@ -19,7 +20,7 @@ public static class SystemIntegrityService
         if (OutputLanguage.NotReadableHere(techCommand) is { } notReadable) return notReadable;
 
         if (!ElevationService.IsElevated)
-            return new CheckResult(CheckStatus.NotChecked, "Verifying system files needs administrator rights.", techCommand, "The app isn't running as administrator.");
+            return AdminAccess.Check(AdminJobs.SystemFiles, new CheckResult(CheckStatus.NotChecked, "Verifying system files needs administrator rights.", techCommand));
 
         // sfc writes UTF-16 text, unlike most tools.
         var run = ProcessRunner.Run("sfc.exe", "/verifyonly", SystemFileScanTimeout, Encoding.Unicode);

@@ -13,8 +13,13 @@ namespace RoninVitals.Services;
 /// </summary>
 public static partial class ReportService
 {
-    public static string ReportsFolder { get; set; } =
-        Path.Combine(Environment.GetFolderPath(Environment.SpecialFolder.MyDocuments), "Ronin Vitals", "Reports");
+    public static string ReportsFolder
+    {
+        get => _reportsFolder ??= Path.Combine(UserLocations.SaveDocumentsFolder(), "Ronin Vitals", "Reports");
+        set => _reportsFolder = value;
+    }
+
+    private static string? _reportsFolder;
 
     [GeneratedRegex("[^a-z0-9]+")]
     private static partial Regex NonAlphanumeric();
@@ -23,20 +28,27 @@ public static partial class ReportService
     public static string BuildHtml(string title, string subtitle, IReadOnlyList<ReportEntry> entries, DateTimeOffset now) =>
         HtmlReportWriter.Render(new ReportDocument(title, subtitle, now, DescribeThisPc(), entries, ReportFonts.BuildFontFaceCss()));
 
-    /// <summary>Saves under a unique name so earlier reports are kept. Written to a temporary file first so a half-written report never appears.
+    /// <summary>Where the Save dialog opens: the drive for a portable copy, otherwise <see cref="ReportsFolder"/>.</summary>
+    public static string SaveStartFolder => PortableCopy.Place(ReportsFolder, "Reports");
+
+    /// <summary>The name the Save dialog suggests.</summary>
+    public static string FileName(string title, DateTimeOffset now) =>
+        $"RoninVitals-{Slug(title)}-{now.ToString("yyyy-MM-dd-HHmmss", CultureInfo.InvariantCulture)}.html";
+
+    /// <summary>Saves to the file the person picked, replacing it only once the new one is complete.
     /// Throws <see cref="IOException"/> or <see cref="UnauthorizedAccessException"/> when it can't be saved.</summary>
-    public static string Save(string html, string title, DateTimeOffset now)
+    public static void SaveTo(string html, string path)
     {
-        Directory.CreateDirectory(ReportsFolder);
-
-        var baseName = $"RoninVitals-{Slug(title)}-{now.ToString("yyyy-MM-dd-HHmmss", CultureInfo.InvariantCulture)}";
-        var finalPath = Path.Combine(ReportsFolder, baseName + ".html");
-        for (var copy = 2; File.Exists(finalPath); copy++) finalPath = Path.Combine(ReportsFolder, $"{baseName}-{copy}.html");
-
-        var temporaryPath = finalPath + ".tmp";
+        var temporaryPath = $"{path}.{Guid.NewGuid():N}.tmp";
         File.WriteAllText(temporaryPath, html, new UTF8Encoding(encoderShouldEmitUTF8Identifier: false));
-        File.Move(temporaryPath, finalPath);
-        return finalPath;
+        try
+        {
+            File.Move(temporaryPath, path, overwrite: true);
+        }
+        finally
+        {
+            if (File.Exists(temporaryPath)) File.Delete(temporaryPath);
+        }
     }
 
     public static string Slug(string title)

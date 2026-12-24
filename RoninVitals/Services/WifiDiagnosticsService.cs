@@ -2,6 +2,7 @@ using System.Globalization;
 using System.Net.NetworkInformation;
 using System.Text.RegularExpressions;
 using RoninVitals.Models;
+using RoninVitals.Services.Admin;
 
 namespace RoninVitals.Services;
 
@@ -200,9 +201,18 @@ public static class WifiDiagnosticsService
     public static Task<bool> DisableWirelessPowerSavingAsync() => Task.Run(() =>
     {
         _modesBeforeFix = ReadPowerSavingModes(out _);
-        return SetPowerSavingModes(new PowerSavingModes(PluggedIn: 0, OnBattery: 0));
+        return ChangePowerSavingAsync(new PowerSavingModes(PluggedIn: 0, OnBattery: 0));
     });
 
     public static Task<bool> RestoreWirelessPowerSavingAsync() => Task.Run(() =>
-        _modesBeforeFix is { } previousModes && SetPowerSavingModes(previousModes));
+        _modesBeforeFix is { } previousModes ? ChangePowerSavingAsync(previousModes) : Task.FromResult(false));
+
+    /// <summary>The person reads their own setting; only writing it may need the helper, which is told just the two numbers.</summary>
+    private static Task<bool> ChangePowerSavingAsync(PowerSavingModes modes) => ElevationService.IsElevated
+        ? Task.FromResult(SetPowerSavingModes(modes))
+        : AdminAccess.FixAsync(AdminJobs.WifiPower, $"{modes.PluggedIn},{modes.OnBattery}");
+
+    /// <summary>The helper's side: "plugged in,on battery", already checked to be two numbers from 0 to 3.</summary>
+    internal static Task<bool> SetPowerSavingAsync(string modes) =>
+        Task.FromResult(SetPowerSavingModes(new PowerSavingModes(modes[0] - '0', modes[2] - '0')));
 }

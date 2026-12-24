@@ -26,12 +26,12 @@ public class AnalyzerToolCatalogTests
         Assert.Equal("Largest files", new AnalyzerTool("big", "Largest files", "Lists the biggest files.", "M0,0", NeedsScan: true, _ => new object()).ToString());
 
     [Fact]
-    public void TheFirstBatchOfToolsIsOfferedInTheAgreedOrder() =>
-        Assert.Equal(["Largest files", "Old and unused", "File types", "Windows space", "Duplicates", "Export"], AnalyzerToolCatalog.All.Select(tool => tool.Title));
+    public void TheToolsAreOfferedInTheAgreedOrder() =>
+        Assert.Equal(["Largest files", "Most files", "Old and unused", "File types", "Clean-up", "Programs", "Coverage", "Duplicates", "Export"], AnalyzerToolCatalog.All.Select(tool => tool.Title));
 
     [Fact]
-    public void EveryToolWorksOnAFinishedScanSoNoneOpensWithoutOne() =>
-        Assert.All(AnalyzerToolCatalog.All, tool => Assert.True(tool.NeedsScan, $"{tool.Id} should need a scan"));
+    public void OnlyTheProgramsListOpensWithoutAScan() =>
+        Assert.Equal(["programs"], AnalyzerToolCatalog.All.Where(tool => !tool.NeedsScan).Select(tool => tool.Id));
 
     [Fact]
     public async Task EveryToolBuildsItsOwnKindOfPanelFromAScan()
@@ -40,7 +40,8 @@ public class AnalyzerToolCatalogTests
         var expected = new Dictionary<string, Type>
         {
             ["largest-files"] = typeof(LargestFilesPanel), ["old-and-unused"] = typeof(OldAndUnusedPanel), ["file-types"] = typeof(FileTypesPanel),
-            ["windows-space"] = typeof(WindowsSpacePanel), ["duplicates"] = typeof(DuplicatesPanel), ["export"] = typeof(ExportPanel),
+            ["clean-up"] = typeof(CleanUpPanel), ["duplicates"] = typeof(DuplicatesPanel), ["export"] = typeof(ExportPanel),
+            ["most-files"] = typeof(MostFilesPanel), ["programs"] = typeof(ProgramsPanel), ["coverage"] = typeof(ScanCoveragePanel),
         };
 
         foreach (var tool in AnalyzerToolCatalog.All)

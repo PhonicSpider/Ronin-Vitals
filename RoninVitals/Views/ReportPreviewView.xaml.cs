@@ -1,3 +1,4 @@
+using RoninVitals.Services;
 using System.IO;
 using System.Runtime.InteropServices;
 using System.Text;
@@ -20,8 +21,8 @@ public partial class ReportPreviewView : UserControl
     private const string ReportFilter = ReportAddress;
     private const string BlankPage = "about:blank";
 
-    private static readonly string UserDataFolder =
-        Path.Combine(Environment.GetFolderPath(Environment.SpecialFolder.LocalApplicationData), "Ronin Vitals", "WebView2");
+    private static readonly string UserDataFolder = PortableCopy.Place(
+        Path.Combine(Environment.GetFolderPath(Environment.SpecialFolder.LocalApplicationData), "Ronin Vitals", "WebView2"), "WebView2");
 
     private bool _started;
 

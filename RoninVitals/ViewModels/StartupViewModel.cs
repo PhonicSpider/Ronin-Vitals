@@ -51,6 +51,12 @@ public sealed partial class StartupViewModel : ObservableObject
         var notes = AppUpdateRules.SummarizeNotes(update.Notes);
         var size = AppUpdateRules.DescribeSize(update.PackageSizeBytes);
         Detail = notes.Length == 0 ? $"A download of {size}. You are on {FormatVersion(AppUpdateService.CurrentVersion)}." : $"{notes}{Environment.NewLine}{Environment.NewLine}A download of {size}. You are on {FormatVersion(AppUpdateService.CurrentVersion)}.";
+        if (update.IsMove)
+        {
+            Headline = "Ronin Vitals now installs as a folder";
+            Detail = $"You can choose where it goes, including a portable drive. A download of {size}. This copy keeps working if you choose not to.";
+        }
+
         Stage = StartupStage.UpdateAvailable;
     }
 

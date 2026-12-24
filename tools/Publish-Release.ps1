@@ -20,7 +20,11 @@
 #>
 param(
     [string]$ArtifactsPath,
+    # Where to put the packages instead of publish\<version>, which is emptied first.
+    [string]$OutputPath,
     [switch]$Sign,
+    [switch]$Folder,
+    [switch]$Installer,
     [switch]$DownloadSigningClientOnly,
     [string[]]$Platforms = @('win-x64', 'win-x86')
 )
@@ -57,7 +61,8 @@ function Get-SigningClientFolder {
     $folder
 }
 
-function Sign-Executable([string]$Path) {
+# Everything SignTool needs before the file to sign.
+function Get-SigningArguments {
     $settingsPath = Join-Path $PSScriptRoot 'signing.local.json'
     if (-not (Test-Path $settingsPath)) { throw "Missing $settingsPath. Copy signing.local.example.json and fill it in." }
     if (-not (Get-Command az -ErrorAction SilentlyContinue)) { throw 'The Azure CLI (az) is needed for signing. Install it, then run: az login' }
@@ -69,9 +74,18 @@ function Sign-Executable([string]$Path) {
     $metadataPath = Join-Path $PSScriptRoot '.signing\metadata.json'
     Copy-Item $settingsPath $metadataPath -Force
 
-    & $signTool sign /v /fd SHA256 /tr $timestampServer /td SHA256 /dlib $dlib /dmdf $metadataPath $Path
-    if ($LASTEXITCODE -ne 0) { throw 'SignTool failed to sign RoninVitals.exe' }
-    & $signTool verify /pa /v $Path
+    @{ SignTool = $signTool; Dlib = $dlib; Metadata = $metadataPath }
+}
+
+function Sign-Executable([string]$Path) {
+    $signing = Get-SigningArguments
+    & $signing.SignTool sign /v /fd SHA256 /tr $timestampServer /td SHA256 /dlib $signing.Dlib /dmdf $signing.Metadata $Path
+    if ($LASTEXITCODE -ne 0) { throw "SignTool failed to sign $Path" }
+    Confirm-Signature $signing.SignTool $Path
+}
+
+function Confirm-Signature([string]$SignTool, [string]$Path) {
+    & $SignTool verify /pa /v $Path
     if ($LASTEXITCODE -ne 0) { throw 'The signature did not verify' }
 
     $signature = Get-AuthenticodeSignature $Path
@@ -90,9 +104,21 @@ $project = Join-Path $root 'RoninVitals\RoninVitals.csproj'
 $version = ([xml](Get-Content $project)).Project.PropertyGroup.Version | Where-Object { $_ } | Select-Object -First 1
 if (-not $version) { throw "No <Version> found in $project" }
 
-$outputFolder = Join-Path $root "publish\$version"
-if (Test-Path $outputFolder) { Remove-Item $outputFolder -Recurse -Force }
-New-Item -ItemType Directory -Path $outputFolder | Out-Null
+# The app, its launcher and its helper ship as one version, so they must say the same one.
+foreach ($other in 'RoninVitals.Launcher\RoninVitals.Launcher.csproj', 'RoninVitals.Admin\RoninVitals.Admin.csproj') {
+    $otherVersion = ([xml](Get-Content (Join-Path $root $other))).Project.PropertyGroup.Version | Where-Object { $_ } | Select-Object -First 1
+    if ($otherVersion -ne $version) { throw "$other says version $otherVersion, but the app says $version. Make them match." }
+}
+
+# A version that has been released, or already built, is never written over. Raise <Version> instead.
+if (-not $OutputPath) {
+    if (git -C $root tag --list "v$version") { throw "Version $version is already released (tag v$version). Raise <Version> before building." }
+}
+$outputFolder = if ($OutputPath) { $OutputPath } else { Join-Path $root "publish\$version" }
+if ((Test-Path $outputFolder) -and (Get-ChildItem $outputFolder -Force)) {
+    throw "$outputFolder already has files in it. Raise <Version>, or move that folder away first."
+}
+New-Item -ItemType Directory -Path $outputFolder -Force | Out-Null
 
 function Build-Package([string]$platform) {
     $stagingFolder = Join-Path $outputFolder "staging-$platform"
@@ -128,5 +154,83 @@ function Build-Package([string]$platform) {
     "SHA-256: $hash"
 }
 
+# The folder layout: RoninVitals.exe (the launcher) on top, the app's files in app\. The launcher carries the list of those files,
+# so they are published and signed first and the launcher is built from what is really there. The zip is a portable copy, with
+# everything inside a "Ronin Vitals" folder so unzipping at the top of a drive doesn't scatter it.
+function Build-FolderPackage([string]$platform) {
+    $zipRoot = Join-Path $outputFolder "folder-$platform"
+    $stagingFolder = Join-Path $zipRoot 'Ronin Vitals'
+    $appFolder = Join-Path $stagingFolder 'app'
+    $launcherOutput = Join-Path $outputFolder "launcher-$platform"
+
+    dotnet publish $project -c Release -r $platform --self-contained -p:DebugType=None -o $appFolder
+    if ($LASTEXITCODE -ne 0) { throw "dotnet publish failed for the $platform app folder" }
+    if ($Sign) { 'RoninVitals.exe', 'RoninVitals.dll' | ForEach-Object { Sign-Executable (Join-Path $appFolder $_) } }
+
+    $files = Get-ChildItem $appFolder -Recurse -File | ForEach-Object {
+        @{
+            Path   = $_.FullName.Substring($appFolder.Length + 1).Replace('\', '/')
+            Size   = $_.Length
+            Sha256 = (Get-FileHash $_.FullName -Algorithm SHA256).Hash.ToLowerInvariant()
+        }
+    }
+    $listPath = Join-Path $outputFolder "files-$platform.json"
+    @{ Version = "$version"; Files = @($files) } | ConvertTo-Json -Depth 4 | Set-Content -Path $listPath -Encoding utf8
+
+    # The launcher is compiled to native code. That uses Visual Studio's C++ tools, found through vswhere.
+    $installerFolder = Join-Path ${env:ProgramFiles(x86)} 'Microsoft Visual Studio\Installer'
+    if (-not (Test-Path (Join-Path $installerFolder 'vswhere.exe'))) { throw "Visual Studio's C++ build tools are needed to build the launcher." }
+    if ($env:PATH -notlike "*$installerFolder*") { $env:PATH = "$env:PATH;$installerFolder" }
+    $launcherProject = Join-Path $root 'RoninVitals.Launcher\RoninVitals.Launcher.csproj'
+    dotnet publish $launcherProject -c Release -r $platform -p:DebugType=None "-p:InstallManifest=$listPath" -o $launcherOutput
+    if ($LASTEXITCODE -ne 0) { throw "dotnet publish failed for the $platform launcher" }
+
+    $launcher = Join-Path $stagingFolder 'RoninVitals.exe'
+    Copy-Item (Join-Path $launcherOutput 'RoninVitals.Launcher.exe') $launcher
+    if ($Sign) { Sign-Executable $launcher }
+
+    $verify = Start-Process -FilePath $launcher -ArgumentList '--verify-only' -PassThru -Wait
+    if ($verify.ExitCode -ne 0) { throw "The $platform launcher does not accept the files it was built with" }
+
+    New-Item -ItemType Directory -Path (Join-Path $stagingFolder 'Plugins') | Out-Null
+    Set-Content -Path (Join-Path $stagingFolder 'portable.txt') -Value 'This copy keeps its data in the Data folder beside this file.' -Encoding ascii
+
+    $packageName = "RoninVitals-$version-$platform-portable.zip"
+    $packagePath = Join-Path $outputFolder $packageName
+    Compress-Archive -Path $stagingFolder -DestinationPath $packagePath -CompressionLevel Optimal
+    $hash = (Get-FileHash $packagePath -Algorithm SHA256).Hash.ToLowerInvariant()
+    "$hash  $packageName" | Set-Content -Path "$packagePath.sha256" -Encoding ascii -NoNewline
+    Remove-Item $launcherOutput -Recurse -Force
+    Remove-Item $listPath
+    "{0}  ({1:N1} MB)" -f $packagePath, ((Get-Item $packagePath).Length / 1MB)
+    "SHA-256: $hash"
+
+    if ($Installer) { Build-Installer $platform $stagingFolder }
+    Remove-Item $zipRoot -Recurse -Force
+}
+
+function Build-Installer([string]$platform, [string]$stagingFolder) {
+    $compiler = "${env:ProgramFiles(x86)}\Inno Setup 6\ISCC.exe", "$env:ProgramFiles\Inno Setup 6\ISCC.exe", "$env:LOCALAPPDATA\Programs\Inno Setup 6\ISCC.exe" |
+        Where-Object { Test-Path $_ } | Select-Object -First 1
+    if (-not $compiler) { throw 'Inno Setup 6 is needed to build the installer. Install it, or leave out -Installer.' }
+
+    $compilerArguments = @("/DAppVersion=$version", "/DPlatform=$platform", "/DSource=$stagingFolder", "/DOutput=$outputFolder")
+    if ($Sign) {
+        # Inno Setup signs setup and its uninstaller itself. In its command, $q is a quote and $f the file.
+        $signing = Get-SigningArguments
+        $command = "`$q$($signing.SignTool)`$q sign /fd SHA256 /tr $timestampServer /td SHA256 /dlib `$q$($signing.Dlib)`$q /dmdf `$q$($signing.Metadata)`$q `$f"
+        $compilerArguments += @('/DSigned', "/Svitals=$command")
+    }
+    & $compiler @compilerArguments (Join-Path $PSScriptRoot 'installer.iss')
+    if ($LASTEXITCODE -ne 0) { throw "The $platform installer did not build" }
+
+    $setup = Join-Path $outputFolder "RoninVitals-$version-$platform-setup.exe"
+    if ($Sign) { Confirm-Signature (Get-SigningArguments).SignTool $setup }
+    $hash = (Get-FileHash $setup -Algorithm SHA256).Hash.ToLowerInvariant()
+    "$hash  $(Split-Path $setup -Leaf)" | Set-Content -Path "$setup.sha256" -Encoding ascii -NoNewline
+    "{0}  ({1:N1} MB)" -f $setup, ((Get-Item $setup).Length / 1MB)
+}
+
 # 64-bit is the normal build; 32-bit is for the few PCs still running 32-bit Windows 10.
 foreach ($platform in $Platforms) { Build-Package $platform }
+if ($Folder -or $Installer) { foreach ($platform in $Platforms) { Build-FolderPackage $platform } }

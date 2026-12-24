@@ -300,6 +300,8 @@ public static class VitalsCatalog
                         new() { Label = "Checking how this PC is connected", ScriptedStatus = CheckStatus.Pass, ResultText = "Connected through Ethernet at 1 Gbps.", RealCheck = ConnectionDiagnosticsService.CheckConnectionSummary },
                         new() { Label = "Checking network adapter status", ScriptedStatus = CheckStatus.Pass, ResultText = "Your adapter is enabled and connected.", FixLabel = "See what to check", RealCheck = NetworkDiagnosticsService.CheckAdapterStatus,
                             FixInfoText = "If an adapter shows as turned off, open Network Connections (press Win+R, type ncpa.cpl, press Enter) and right-click it to Enable. If it's enabled but not connected, check that an Ethernet cable is firmly plugged in at both ends, or that Wi-Fi is turned on and connected to a network. If no adapter shows up at all, the network driver may be missing or the hardware may have failed. A technician can check Device Manager and reinstall drivers or test the hardware." },
+                        new() { Label = "Checking the Windows networking services", ScriptedStatus = CheckStatus.Pass, ResultText = "The networking services are running.", FixLabel = "How to start them", RealCheck = ServiceHealthService.CheckNetworkServices,
+                            FixInfoText = "Restart the PC. If a service is still off, press Win+R, type services.msc, set DHCP Client and DNS Client to Automatic and start them." },
                         new() { Label = "Checking the network driver", ScriptedStatus = CheckStatus.Pass, ResultText = "Network drivers are reasonably current.", FixLabel = "See how to update it", RealCheck = ConnectionDiagnosticsService.CheckNetworkDrivers, FixInfoText = AdapterDriverGuidance },
                         new() { Label = "Checking the Wi-Fi switch and Airplane mode", ScriptedStatus = CheckStatus.Pass, ResultText = "The Wi-Fi radio is switched on.", FixLabel = "See where to switch it on", RealCheck = WifiDiagnosticsService.CheckWifiRadio, FixInfoText = WifiRadioGuidance },
                         new() { Label = "Checking IP address assignment", ScriptedStatus = CheckStatus.Bad, ResultText = "Your computer doesn't have a valid IP address.", FixLabel = "Renew IP address", RealCheck = NetworkDiagnosticsService.CheckIpAddress, Tier = FixTier.SafeAutoFix, ApplyFix = NetworkDiagnosticsService.RenewIpAsync, FixInfoText = IpAddressGuidance },
@@ -325,6 +327,8 @@ public static class VitalsCatalog
                     {
                         new() { Label = "Checking how this PC is connected", ScriptedStatus = CheckStatus.Pass, ResultText = "Connected through Wi-Fi at 866 Mbps.", RealCheck = ConnectionDiagnosticsService.CheckConnectionSummary },
                         new() { Label = "Checking the Wi-Fi switch and Airplane mode", ScriptedStatus = CheckStatus.Pass, ResultText = "The Wi-Fi radio is switched on.", FixLabel = "See where to switch it on", RealCheck = WifiDiagnosticsService.CheckWifiRadio, FixInfoText = WifiRadioGuidance },
+                        new() { Label = "Checking the Windows Wi-Fi services", ScriptedStatus = CheckStatus.Pass, ResultText = "The Wi-Fi services are running.", FixLabel = "How to start them", RealCheck = ServiceHealthService.CheckWifiServices,
+                            FixInfoText = "Press Win+R, type services.msc, set WLAN AutoConfig and DHCP Client to Automatic and start them." },
                         new() { Label = "Measuring signal strength", ScriptedStatus = CheckStatus.Warn, ResultText = "Signal is weaker than expected for this room.", FixLabel = "Show placement tips", RealCheck = WifiDiagnosticsService.CheckSignalStrength, FixInfoText = WifiSignalGuidance },
                         new() { Label = "Checking the Wi-Fi band and speed", ScriptedStatus = CheckStatus.Pass, ResultText = "Connected on 5 GHz at a good speed.", FixLabel = "See how to get a faster link", RealCheck = WifiDiagnosticsService.CheckLinkQuality, FixInfoText = BandGuidance },
                         new() { Label = "Checking how the network is secured", ScriptedStatus = CheckStatus.Pass, ResultText = "This Wi-Fi network is secured with WPA2-Personal.", FixLabel = "See how to secure it", RealCheck = WifiDiagnosticsService.CheckSecurity, FixInfoText = WifiSecurityGuidance },
@@ -439,6 +443,158 @@ public static class VitalsCatalog
                         new() { Label = "Checking whether Windows wants to scan a drive", ScriptedStatus = CheckStatus.Pass, ResultText = "No drive is flagged as needing a disk check.", FixLabel = "How to scan a drive", RealCheck = BootDiagnosticsService.CheckDiskFlags,
                             FixInfoText = "Windows sets this flag when a drive wasn't shut down cleanly or when it found errors it couldn't fix on its own. Back up what matters first. Then open File Explorer, right-click the flagged drive > Properties > Tools > Check > Scan drive. For a full repair, open Terminal as administrator and run chkdsk with the drive letter and /f; Windows may ask to run it at the next restart, which is normal." },
                         new() { Label = "Checking free space", ScriptedStatus = CheckStatus.Pass, ResultText = "Plenty of free space available.", FixLabel = "Clean temporary files", RealCheck = SystemDiagnosticsService.CheckFreeDiskSpace, Tier = FixTier.SafeAutoFix, ApplyFix = SystemDiagnosticsService.CleanTempFilesAsync, FixInfoText = FreeSpaceGuidance },
+                    }
+                },
+                new Symptom
+                {
+                    Id = "games", Title = "Games stutter or run slowly", ReportTitle = "Games report",
+                    Subtitle = "Check heat, drivers, screen settings and what else is running.",
+                    Checks = new List<CheckDefinition>
+                    {
+                        new() { Label = "Checking how hard the CPU is working", ScriptedStatus = CheckStatus.Pass, ResultText = "CPU usage is normal.", FixLabel = "What to do", RealCheck = SystemDiagnosticsService.CheckCpuLoad,
+                            FixInfoText = "Run this with the game open. Close launchers, browsers and recorders you don't need." },
+                        new() { Label = "Checking what is keeping the CPU busy", ScriptedStatus = CheckStatus.Pass, ResultText = "Nothing unusual is running.", FixLabel = "What to do", RealCheck = SystemDiagnosticsService.CheckTopCpuConsumer,
+                            FixInfoText = "Close the named program before playing, or set it not to start with Windows." },
+                        new() { Label = "Checking memory usage", ScriptedStatus = CheckStatus.Pass, ResultText = "Memory use is normal.", FixLabel = "What to do", RealCheck = SystemDiagnosticsService.CheckMemoryUsage,
+                            FixInfoText = "Close programs you aren't using, especially browser tabs, before starting a game or a heavy program." },
+                        new() { Label = "Checking the graphics card", ScriptedStatus = CheckStatus.Pass, ResultText = "The graphics card's temperature is fine.", FixLabel = "Show cooling tips", RealCheck = GpuDiagnosticsService.CheckGraphicsCard,
+                            FixInfoText = "Clear dust from the card's fans and the case, and make sure air can get in and out." },
+                        new() { Label = "Checking temperatures", ScriptedStatus = CheckStatus.Pass, ResultText = "Temperature looks fine.", FixLabel = "Show cooling tips", RealCheck = ThermalDiagnosticsService.CheckTemperature,
+                            FixInfoText = "Clear dust from vents and fans, keep the vents uncovered, and use a hard flat surface for a laptop." },
+                        new() { Label = "Checking whether the CPU is being slowed down", ScriptedStatus = CheckStatus.Pass, ResultText = "The CPU isn't being slowed down.", FixLabel = "What to do", RealCheck = ThermalDiagnosticsService.CheckThermalThrottling,
+                            FixInfoText = "Slowing down usually means heat or a weak power supply. Clear dust, check the cooler, and plug a laptop into its own charger." },
+                        new() { Label = "Checking your power plan", ScriptedStatus = CheckStatus.Pass, ResultText = "Your power plan doesn't hold back performance.", FixLabel = "How to change it", RealCheck = ThermalDiagnosticsService.CheckPowerPlanForSpeed,
+                            FixInfoText = "Open Control Panel, Power Options, and choose Balanced or High performance. On a laptop, play plugged in." },
+                        new() { Label = "Checking your screen's refresh rate", ScriptedStatus = CheckStatus.Pass, ResultText = "Your screen is at its highest refresh rate.", FixLabel = "How to change it", RealCheck = DisplayDiagnosticsService.CheckRefreshRate,
+                            FixInfoText = "Open Settings, System, Display, Advanced display, and pick the highest refresh rate. If the number you expect is missing, check the cable (DisplayPort or a newer HDMI cable) and the screen's own menu." },
+                        new() { Label = "Checking the graphics driver", ScriptedStatus = CheckStatus.Pass, ResultText = "The graphics driver is reasonably current.", FixLabel = "Where to get a driver", RealCheck = DisplayDiagnosticsService.CheckGraphicsDriver,
+                            FixInfoText = "Get the newest driver from NVIDIA, AMD or Intel, or from your PC maker on a laptop. Restart after installing." },
+                        new() { Label = "Checking for graphics driver crashes", ScriptedStatus = CheckStatus.Pass, ResultText = "The graphics driver hasn't had to restart.", FixLabel = "What to do", RealCheck = EventLogDiagnosticsService.CheckGraphicsResets,
+                            FixInfoText = "Update the graphics driver, remove any overclock, and check the card isn't running hot." },
+                        new() { Label = "Checking disk activity", ScriptedStatus = CheckStatus.Pass, ResultText = "Disk activity is normal.", FixLabel = "What to do", RealCheck = SystemDiagnosticsService.CheckDiskActivity,
+                            FixInfoText = "Pause downloads, updates and virus scans while playing." },
+                        new() { Label = "Testing connection stability", ScriptedStatus = CheckStatus.Pass, ResultText = "The connection held steady.", FixLabel = "What to do", RealCheck = NetworkDiagnosticsService.CheckLinkStability,
+                            FixInfoText = "If the drops are between your PC and the router, use a cable or move closer. If they are past the router, contact your provider." },
+                        new() { Label = "Checking free disk space", ScriptedStatus = CheckStatus.Pass, ResultText = "There is plenty of free space.", FixLabel = "How to free space", RealCheck = SystemDiagnosticsService.CheckFreeDiskSpace,
+                            FixInfoText = "Use the Analyzer in Vitals to see what takes the room, and Windows' Settings, System, Storage to clear it." },
+                    }
+                },
+                new Symptom
+                {
+                    Id = "freeze", Title = "The PC freezes or restarts on its own", ReportTitle = "Freezing and restarts report",
+                    Subtitle = "Look for crashes, heat, memory and drive faults Windows recorded.",
+                    Checks = new List<CheckDefinition>
+                    {
+                        new() { Label = "Checking for unexpected shutdowns and blue screens", ScriptedStatus = CheckStatus.Pass, ResultText = "Windows hasn't recorded unexpected shutdowns.", FixLabel = "What to do", RealCheck = BootDiagnosticsService.CheckUnexpectedShutdowns,
+                            FixInfoText = "Note any stop code shown. Remove recently added hardware or drivers, and check the items below." },
+                        new() { Label = "Checking for crashes caused by a drive", ScriptedStatus = CheckStatus.Pass, ResultText = "No drive-related crashes are recorded.", FixLabel = "What to do", RealCheck = EventLogDiagnosticsService.CheckStorageCrashes,
+                            FixInfoText = "Back up your files first, then have the drive tested." },
+                        new() { Label = "Checking for hardware errors Windows logged", ScriptedStatus = CheckStatus.Pass, ResultText = "Windows hasn't logged any hardware errors.", FixLabel = "What to do", RealCheck = EventLogDiagnosticsService.CheckHardwareErrors,
+                            FixInfoText = "Remove any overclock (including memory profiles) in the BIOS. If errors keep appearing, a technician should test the part named." },
+                        new() { Label = "Checking the last memory test", ScriptedStatus = CheckStatus.Pass, ResultText = "The last memory test found no errors.", FixLabel = "How to test memory", RealCheck = EventLogDiagnosticsService.CheckMemoryTestResults,
+                            FixInfoText = "Press the Windows key, type \"Windows Memory Diagnostic\", and choose to restart and check for problems. Run this check again afterwards." },
+                        new() { Label = "Checking temperatures", ScriptedStatus = CheckStatus.Pass, ResultText = "Temperature looks fine.", FixLabel = "Show cooling tips", RealCheck = ThermalDiagnosticsService.CheckTemperature,
+                            FixInfoText = "Clear dust from vents and fans, keep the vents uncovered, and use a hard flat surface for a laptop." },
+                        new() { Label = "Checking whether the CPU is being slowed down", ScriptedStatus = CheckStatus.Pass, ResultText = "The CPU isn't being slowed down.", FixLabel = "What to do", RealCheck = ThermalDiagnosticsService.CheckThermalThrottling,
+                            FixInfoText = "Slowing down usually means heat or a weak power supply. Clear dust, check the cooler, and plug a laptop into its own charger." },
+                        new() { Label = "Reading drive health status", ScriptedStatus = CheckStatus.Pass, ResultText = "Your drives report they are healthy.", FixLabel = "What to do", RealCheck = DriveDiagnosticsService.CheckDriveHealth,
+                            FixInfoText = "Back up your files to another drive or the cloud now, then plan to replace the drive." },
+                        new() { Label = "Checking for read/write errors", ScriptedStatus = CheckStatus.Pass, ResultText = "Windows hasn't logged drive errors.", FixLabel = "What to do", RealCheck = EventLogDiagnosticsService.CheckDiskErrors,
+                            FixInfoText = "Back up your files, check the drive's cable if it is a desktop, and run the drive maker's test tool." },
+                        new() { Label = "Checking for graphics driver crashes", ScriptedStatus = CheckStatus.Pass, ResultText = "The graphics driver hasn't had to restart.", FixLabel = "What to do", RealCheck = EventLogDiagnosticsService.CheckGraphicsResets,
+                            FixInfoText = "Update the graphics driver, remove any overclock, and check the card isn't running hot." },
+                        new() { Label = "Checking for devices with problems", ScriptedStatus = CheckStatus.Pass, ResultText = "Device Manager shows no problems.", FixLabel = "What to do", RealCheck = HardwareDiagnosticsService.CheckDeviceProblems,
+                            FixInfoText = "Open Device Manager (right-click Start), find the device with a warning sign, and choose Update driver. If that finds nothing, get the driver from the maker's website, or uninstall the device and restart so Windows sets it up again." },
+                        new() { Label = "Checking whether Windows is waiting for a restart", ScriptedStatus = CheckStatus.Pass, ResultText = "Nothing is waiting for a restart.", FixLabel = "What to do", RealCheck = WindowsUpdateDiagnosticsService.CheckPendingRestart,
+                            FixInfoText = "Restart the PC from the Start menu (Restart, not Shut down, which keeps part of Windows running when Fast Startup is on)." },
+                    }
+                },
+                new Symptom
+                {
+                    Id = "sound", Title = "There's no sound", ReportTitle = "Sound report",
+                    Subtitle = "Check where Windows is sending sound, and the services and devices behind it.",
+                    Checks = new List<CheckDefinition>
+                    {
+                        new() { Label = "Checking where sound is going and how loud", ScriptedStatus = CheckStatus.Pass, ResultText = "Sound is going to your speakers.", FixLabel = "How to change it", RealCheck = AudioDiagnosticsService.CheckDefaultOutput,
+                            FixInfoText = "Click the speaker icon on the taskbar, raise the volume, and pick your speakers or headphones from the list of outputs. Right-click the icon and open Volume mixer to see that the program itself isn't muted." },
+                        new() { Label = "Checking the Windows sound services", ScriptedStatus = CheckStatus.Pass, ResultText = "The sound services are running.", FixLabel = "How to start them", RealCheck = ServiceHealthService.CheckSoundServices,
+                            FixInfoText = "Press Win+R, type services.msc, find Windows Audio and Windows Audio Endpoint Builder, set them to Automatic and start them, or restart the PC." },
+                        new() { Label = "Checking for devices with problems", ScriptedStatus = CheckStatus.Pass, ResultText = "Device Manager shows no problems.", FixLabel = "What to do", RealCheck = HardwareDiagnosticsService.CheckDeviceProblems,
+                            FixInfoText = "Open Device Manager (right-click Start), find the device with a warning sign, and choose Update driver. If that finds nothing, get the driver from the maker's website, or uninstall the device and restart so Windows sets it up again." },
+                        new() { Label = "Checking whether Windows is waiting for a restart", ScriptedStatus = CheckStatus.Pass, ResultText = "Nothing is waiting for a restart.", FixLabel = "What to do", RealCheck = WindowsUpdateDiagnosticsService.CheckPendingRestart,
+                            FixInfoText = "Restart the PC from the Start menu (Restart, not Shut down, which keeps part of Windows running when Fast Startup is on)." },
+                    }
+                },
+                new Symptom
+                {
+                    Id = "printer", Title = "My printer won't print", ReportTitle = "Printer report",
+                    Subtitle = "Check the printer, the print queue and the service that runs it.",
+                    Checks = new List<CheckDefinition>
+                    {
+                        new() { Label = "Checking your printers", ScriptedStatus = CheckStatus.Pass, ResultText = "Your default printer reports no problem.", FixLabel = "What to check", RealCheck = PrinterDiagnosticsService.CheckPrinters,
+                            FixInfoText = "Check the printer is switched on, on the same network or plugged in, and has paper and ink. Set the right one as default in Settings, Bluetooth & devices, Printers & scanners." },
+                        new() { Label = "Checking for stuck print jobs", ScriptedStatus = CheckStatus.Pass, ResultText = "No print jobs are stuck.", FixLabel = "How to clear the queue", RealCheck = PrinterDiagnosticsService.CheckPrintQueue,
+                            FixInfoText = "Open Settings, Bluetooth & devices, Printers & scanners, pick the printer, open the print queue and cancel the old jobs. If they won't go, restart the Print Spooler in services.msc." },
+                        new() { Label = "Checking the print service", ScriptedStatus = CheckStatus.Pass, ResultText = "The print service is running.", FixLabel = "How to start it", RealCheck = ServiceHealthService.CheckPrintService,
+                            FixInfoText = "Press Win+R, type services.msc, find Print Spooler, set it to Automatic and start it." },
+                        new() { Label = "Checking for devices with problems", ScriptedStatus = CheckStatus.Pass, ResultText = "Device Manager shows no problems.", FixLabel = "What to do", RealCheck = HardwareDiagnosticsService.CheckDeviceProblems,
+                            FixInfoText = "Open Device Manager (right-click Start), find the device with a warning sign, and choose Update driver. If that finds nothing, get the driver from the maker's website, or uninstall the device and restart so Windows sets it up again." },
+                        new() { Label = "Checking whether Windows is waiting for a restart", ScriptedStatus = CheckStatus.Pass, ResultText = "Nothing is waiting for a restart.", FixLabel = "What to do", RealCheck = WindowsUpdateDiagnosticsService.CheckPendingRestart,
+                            FixInfoText = "Restart the PC from the Start menu (Restart, not Shut down, which keeps part of Windows running when Fast Startup is on)." },
+                    }
+                },
+                new Symptom
+                {
+                    Id = "devices", Title = "A USB or Bluetooth device isn't working", ReportTitle = "USB and Bluetooth report",
+                    Subtitle = "Check the Bluetooth adapter, device warnings and power saving.",
+                    Checks = new List<CheckDefinition>
+                    {
+                        new() { Label = "Checking for devices with problems", ScriptedStatus = CheckStatus.Pass, ResultText = "Device Manager shows no problems.", FixLabel = "What to do", RealCheck = HardwareDiagnosticsService.CheckDeviceProblems,
+                            FixInfoText = "Open Device Manager (right-click Start), find the device with a warning sign, and choose Update driver. If that finds nothing, get the driver from the maker's website, or uninstall the device and restart so Windows sets it up again." },
+                        new() { Label = "Checking the Bluetooth adapter", ScriptedStatus = CheckStatus.Pass, ResultText = "The Bluetooth adapter is working.", FixLabel = "What to do", RealCheck = ConnectedDeviceDiagnosticsService.CheckBluetoothAdapter,
+                            FixInfoText = "Check Bluetooth is on in Settings, Bluetooth & devices. In Device Manager, right-click a turned-off adapter and choose Enable. Remove the gadget and pair it again." },
+                        new() { Label = "Checking the Bluetooth service", ScriptedStatus = CheckStatus.Pass, ResultText = "The Bluetooth service is allowed to run.", FixLabel = "How to switch it on", RealCheck = ServiceHealthService.CheckBluetoothService,
+                            FixInfoText = "Press Win+R, type services.msc, find Bluetooth Support Service and set it to Manual." },
+                        new() { Label = "Checking USB power saving", ScriptedStatus = CheckStatus.Pass, ResultText = "Windows' USB power saving is at its normal setting.", FixLabel = "How to change it", RealCheck = ConnectedDeviceDiagnosticsService.CheckUsbPowerSaving,
+                            FixInfoText = "Open Control Panel, Power Options, Change plan settings, Change advanced power settings, USB settings, and set USB selective suspend to Disabled." },
+                        new() { Label = "Checking whether Windows is waiting for a restart", ScriptedStatus = CheckStatus.Pass, ResultText = "Nothing is waiting for a restart.", FixLabel = "What to do", RealCheck = WindowsUpdateDiagnosticsService.CheckPendingRestart,
+                            FixInfoText = "Restart the PC from the Start menu (Restart, not Shut down, which keeps part of Windows running when Fast Startup is on)." },
+                    }
+                },
+                new Symptom
+                {
+                    Id = "display", Title = "The screen flickers or looks wrong", ReportTitle = "Screen report",
+                    Subtitle = "Check the refresh rate, the graphics driver and the card.",
+                    Checks = new List<CheckDefinition>
+                    {
+                        new() { Label = "Checking your screen's refresh rate", ScriptedStatus = CheckStatus.Pass, ResultText = "Your screen is at its highest refresh rate.", FixLabel = "How to change it", RealCheck = DisplayDiagnosticsService.CheckRefreshRate,
+                            FixInfoText = "Open Settings, System, Display, Advanced display, and pick the highest refresh rate. If the number you expect is missing, check the cable (DisplayPort or a newer HDMI cable) and the screen's own menu." },
+                        new() { Label = "Checking the graphics driver", ScriptedStatus = CheckStatus.Pass, ResultText = "The graphics driver is reasonably current.", FixLabel = "Where to get a driver", RealCheck = DisplayDiagnosticsService.CheckGraphicsDriver,
+                            FixInfoText = "Get the newest driver from NVIDIA, AMD or Intel, or from your PC maker on a laptop. Restart after installing." },
+                        new() { Label = "Checking for graphics driver crashes", ScriptedStatus = CheckStatus.Pass, ResultText = "The graphics driver hasn't had to restart.", FixLabel = "What to do", RealCheck = EventLogDiagnosticsService.CheckGraphicsResets,
+                            FixInfoText = "Update the graphics driver, remove any overclock, and check the card isn't running hot." },
+                        new() { Label = "Checking the graphics card", ScriptedStatus = CheckStatus.Pass, ResultText = "The graphics card's temperature is fine.", FixLabel = "Show cooling tips", RealCheck = GpuDiagnosticsService.CheckGraphicsCard,
+                            FixInfoText = "Clear dust from the card's fans and the case, and make sure air can get in and out." },
+                        new() { Label = "Checking for devices with problems", ScriptedStatus = CheckStatus.Pass, ResultText = "Device Manager shows no problems.", FixLabel = "What to do", RealCheck = HardwareDiagnosticsService.CheckDeviceProblems,
+                            FixInfoText = "Open Device Manager (right-click Start), find the device with a warning sign, and choose Update driver. If that finds nothing, get the driver from the maker's website, or uninstall the device and restart so Windows sets it up again." },
+                        new() { Label = "Checking whether Windows is waiting for a restart", ScriptedStatus = CheckStatus.Pass, ResultText = "Nothing is waiting for a restart.", FixLabel = "What to do", RealCheck = WindowsUpdateDiagnosticsService.CheckPendingRestart,
+                            FixInfoText = "Restart the PC from the Start menu (Restart, not Shut down, which keeps part of Windows running when Fast Startup is on)." },
+                    }
+                },
+                new Symptom
+                {
+                    Id = "sleep", Title = "Won't sleep, or wakes by itself", ReportTitle = "Sleep and wake report",
+                    Subtitle = "See what keeps the PC awake and what has been waking it.",
+                    Checks = new List<CheckDefinition>
+                    {
+                        new() { Label = "Checking what is keeping the PC awake", ScriptedStatus = CheckStatus.Pass, ResultText = "Nothing is asking Windows to stay awake.", FixLabel = "What to do", RealCheck = SleepDiagnosticsService.CheckSleepBlockers,
+                            FixInfoText = "Close the named program, or stop whatever it is playing or downloading." },
+                        new() { Label = "Checking which devices can wake the PC", ScriptedStatus = CheckStatus.Pass, ResultText = "No device is likely to wake the PC by itself.", FixLabel = "How to stop one", RealCheck = SleepDiagnosticsService.CheckWakeDevices,
+                            FixInfoText = "Open Device Manager, open the device, and on the Power Management tab clear \"Allow this device to wake the computer\"." },
+                        new() { Label = "Checking what has woken the PC", ScriptedStatus = CheckStatus.Pass, ResultText = "Windows hasn't recorded any wakes.", FixLabel = "What to do", RealCheck = SleepDiagnosticsService.CheckRecentWakes,
+                            FixInfoText = "If a timer is the cause, open Power Options, advanced settings, Sleep, and set Allow wake timers to Disable." },
+                        new() { Label = "Checking whether Windows is waiting for a restart", ScriptedStatus = CheckStatus.Pass, ResultText = "Nothing is waiting for a restart.", FixLabel = "What to do", RealCheck = WindowsUpdateDiagnosticsService.CheckPendingRestart,
+                            FixInfoText = "Restart the PC from the Start menu (Restart, not Shut down, which keeps part of Windows running when Fast Startup is on)." },
                     }
                 },
                 new Symptom
@@ -673,6 +829,20 @@ public static class VitalsCatalog
                             FixInfoText = "A scheduled task is a job that Windows or a program set up to run by itself at a time or event: updaters, backups, clean-up, sign-in helpers. Most are routine, and the report shows each one's description, what it runs, when it starts and stops, and when it last ran. Be wary of one that starts a program from a Temp or Downloads folder, or hides what it runs behind an encoded command. To look closer, press Win+R, type taskschd.msc and open Task Scheduler Library. To stop one, right-click it and choose Disable, which you can undo, rather than deleting it. Then run the Microsoft Defender scan, and if a task keeps coming back, a technician should look." },
                     }
                 },
+                new Symptom
+                {
+                    Id = "protection", Title = "Check Windows' built-in protections", ReportTitle = SecurityReportTitle,
+                    Subtitle = "Firewall, administrator prompts and Remote Desktop.",
+                    Checks = new List<CheckDefinition>
+                    {
+                        new() { Label = "Checking Windows Firewall is on", ScriptedStatus = CheckStatus.Pass, ResultText = "Windows Firewall is on.", FixLabel = "How to turn it on", RealCheck = ProtectionDiagnosticsService.CheckFirewallOn,
+                            FixInfoText = "Open Windows Security, Firewall & network protection, and turn it on for each network." },
+                        new() { Label = "Checking administrator prompts", ScriptedStatus = CheckStatus.Pass, ResultText = "Windows asks before administrator changes.", FixLabel = "How to set it back", RealCheck = ProtectionDiagnosticsService.CheckAdminPrompts,
+                            FixInfoText = "Press the Windows key, type UAC, open Change User Account Control settings, and move the slider to the second notch from the top." },
+                        new() { Label = "Checking Remote Desktop", ScriptedStatus = CheckStatus.Pass, ResultText = "Remote Desktop is off.", FixLabel = "How to change it", RealCheck = ProtectionDiagnosticsService.CheckRemoteDesktop,
+                            FixInfoText = "Open Settings, System, Remote Desktop and turn it off unless you use it." },
+                    }
+                }
             })
         },
     };
@@ -689,7 +859,7 @@ public static class VitalsCatalog
         scans.Add(new Symptom
         {
             Id = "scanall", Title = "Run every check", ReportTitle = SecurityReportTitle,
-            Subtitle = "Defender, Vitals' file checks, open ports and scheduled tasks, one after the other, then one report.",
+            Subtitle = "Defender, Vitals' file checks, open ports, scheduled tasks and Windows' built-in protections, one after the other, then one report.",
             Checks = scans.SelectMany(scan => scan.Checks).ToList(),
         });
         return scans;
