@@ -25,6 +25,16 @@ public partial class CheckItemViewModel : ObservableObject
     /// anything.</summary>
     public bool IsRealFix => _definition.ApplyFix is not null;
 
+    /// <summary>Whether pressing the fix brings up the administrator prompt.</summary>
+    public bool FixNeedsAdmin => _definition.ApplyFix is { } fix && AdminFixes.Contains(fix.Method.Name);
+
+    private static readonly HashSet<string> AdminFixes =
+    [
+        nameof(NetworkDiagnosticsService.RenewIpAsync), nameof(NetworkDiagnosticsService.FlushDnsAsync),
+        nameof(WifiDiagnosticsService.DisableWirelessPowerSavingAsync), nameof(WebAccessDiagnosticsService.SyncClockAsync),
+        nameof(SecurityScanService.UpdateDefenderDefinitionsAsync),
+    ];
+
     [ObservableProperty]
     [NotifyPropertyChangedFor(nameof(AccessibleName))]
     private CheckStatus _status = CheckStatus.Pending;

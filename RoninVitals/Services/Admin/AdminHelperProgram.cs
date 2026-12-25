@@ -16,11 +16,12 @@ internal static partial class AdminHelperProgram
     [GeneratedRegex("^RoninVitals-admin-[0-9a-f]{32}$")]
     private static partial Regex PipeNamePattern();
 
-    public static int Run(string[] arguments)
+    /// <param name="appPath">The only program the helper answers; by default the app beside it.</param>
+    public static int Run(string[] arguments, string? appPath = null)
     {
         if (arguments is not [var pipeName, var idText] || !PipeNamePattern().IsMatch(pipeName) || !int.TryParse(idText, out var appId)) return BadArguments;
         if (Path.GetDirectoryName(Environment.ProcessPath) is not { } folder) return BadArguments;
-        var appPath = Path.Combine(folder, "RoninVitals.exe");
+        appPath ??= Path.Combine(folder, "RoninVitals.exe");
 
         // Unelevated it could do nothing, and its jobs would go looking for another helper.
         if (!ElevationService.IsElevated) return BadArguments;
@@ -39,7 +40,7 @@ internal static partial class AdminHelperProgram
             if (app.HasExited) return 0;
 
             var pipe = AdminHelperServer.Create(pipeName);
-            AdminHelperServer.ServeAsync(pipe, AdminJobs.ForThisPc(),
+            AdminHelperServer.ServeAsync(pipe, AdminJobs.ForThisPc().Behind(InstalledFiles.ProblemHere),
                 clientId => clientId == appId && appPath.Equals(ProcessImagePath.Find(clientId), StringComparison.OrdinalIgnoreCase),
                 stop.Token).GetAwaiter().GetResult();
             return 0;

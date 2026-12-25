@@ -1,6 +1,8 @@
 using System.Globalization;
 using System.IO;
+using System.Runtime.InteropServices;
 using System.Text;
+using Microsoft.Win32.SafeHandles;
 
 namespace RoninVitals.Services;
 
@@ -42,7 +44,7 @@ internal static class CrashReportRules
 
 /// <summary>
 /// Writes crash reports to a folder under the person's local application data. It never throws, because it runs while the app is
-/// already failing, and it won't write through a folder link, because the app is elevated and the folder is the user's to change.
+/// already failing, and it won't write through a folder link, because the app may be running as administrator and the folder is the user's to change.
 /// </summary>
 internal static class CrashLog
 {
@@ -58,10 +60,14 @@ internal static class CrashLog
         try
         {
             Directory.CreateDirectory(folder);
-            if (IsLinkOrInsideLink(folder)) return null;
+            var name = CrashReportRules.FileName(when);
+            // Held open until the old reports are pruned, so the folder can't be swapped for a link in the meantime.
+            using var report = CrashReportFile.TryCreate(folder, name);
+            if (report is null) return null;
 
-            var path = Path.Combine(folder, CrashReportRules.FileName(when));
-            File.WriteAllText(path, CrashReportRules.BuildText(exception, appVersion, when, operatingSystem, processArchitecture), Encoding.UTF8);
+            using var writer = new StreamWriter(report, Encoding.UTF8);
+            writer.Write(CrashReportRules.BuildText(exception, appVersion, when, operatingSystem, processArchitecture));
+            writer.Flush();
 
             foreach (var oldReport in CrashReportRules.ReportsToDelete(Directory.EnumerateFiles(folder).Select(Path.GetFileName)!))
             {
@@ -69,19 +75,82 @@ internal static class CrashLog
                 catch (Exception deleteFailure) when (deleteFailure is IOException or UnauthorizedAccessException) { /* an old report that can't be removed is harmless */ }
             }
 
-            return path;
+            return Path.Combine(folder, name);
         }
         catch (Exception)
         {
             return null;
         }
     }
+}
 
-    /// <summary>True when the folder, or the one holding it, is a link (a junction or symbolic link) that could lead the write somewhere else.</summary>
+/// <summary>
+/// Creates a crash report that is certain to be inside its folder. While it is open, Windows won't let that folder or any
+/// folder above it be renamed, and a folder with a file in it can't be turned into a link, so the checks made here stay true.
+/// </summary>
+internal static class CrashReportFile
+{
+    private const uint GenericWrite = 0x40000000;
+    private const uint DeleteAccess = 0x00010000;
+    private const uint ShareAll = 0x00000007;
+    private const uint ShareRead = 0x00000001;
+    private const uint CreateNew = 1;
+    private const uint OpenExisting = 3;
+    private const uint BackupSemantics = 0x02000000;
+    private const uint OpenReparsePoint = 0x00200000;
+    private const int FileDispositionInfo = 4;
+
+    /// <summary>
+    /// A new, empty report open for writing. Null when the name is already taken (by a file or a planted link), or when the
+    /// folder, or the one holding it, is a link that would put the report somewhere else.
+    /// </summary>
+    public static FileStream? TryCreate(string folder, string fileName)
+    {
+        // OpenReparsePoint makes a link already sitting at this name count as taken, instead of being followed.
+        var handle = CreateFile(Path.Combine(folder, fileName), GenericWrite | DeleteAccess, ShareRead, IntPtr.Zero, CreateNew, OpenReparsePoint, IntPtr.Zero);
+        if (handle.IsInvalid)
+        {
+            handle.Dispose();
+            return null;
+        }
+
+        if (IsInside(handle, folder, fileName) && !IsLinkOrInsideLink(folder)) return new FileStream(handle, FileAccess.Write);
+
+        // Still empty: remove it by its handle, which is sure to be the file just made whatever its path now leads to.
+        byte delete = 1;
+        SetFileInformationByHandle(handle, FileDispositionInfo, ref delete, sizeof(byte));
+        handle.Dispose();
+        return null;
+    }
+
+    private static bool IsInside(SafeFileHandle file, string folder, string fileName)
+    {
+        using var folderHandle = CreateFile(folder, 0, ShareAll, IntPtr.Zero, OpenExisting, BackupSemantics, IntPtr.Zero);
+        return !folderHandle.IsInvalid
+               && FinalPath(folderHandle) is { } folderPath
+               && string.Equals(FinalPath(file), Path.Combine(folderPath, fileName), StringComparison.OrdinalIgnoreCase);
+    }
+
+    private static string? FinalPath(SafeFileHandle handle)
+    {
+        var path = new char[short.MaxValue];
+        var length = GetFinalPathNameByHandle(handle, path, (uint)path.Length, 0);
+        return length > 0 && length < path.Length ? new string(path, 0, (int)length) : null;
+    }
+
     private static bool IsLinkOrInsideLink(string folder)
     {
         var folderInfo = new DirectoryInfo(folder);
         return folderInfo.Attributes.HasFlag(FileAttributes.ReparsePoint)
                || (folderInfo.Parent?.Attributes.HasFlag(FileAttributes.ReparsePoint) ?? false);
     }
+
+    [DllImport("kernel32.dll", SetLastError = true, CharSet = CharSet.Unicode)]
+    private static extern SafeFileHandle CreateFile(string fileName, uint desiredAccess, uint shareMode, IntPtr securityAttributes, uint creationDisposition, uint flagsAndAttributes, IntPtr templateFile);
+
+    [DllImport("kernel32.dll", SetLastError = true, CharSet = CharSet.Unicode)]
+    private static extern uint GetFinalPathNameByHandle(SafeFileHandle file, [Out] char[] path, uint pathLength, uint flags);
+
+    [DllImport("kernel32.dll", SetLastError = true)]
+    private static extern bool SetFileInformationByHandle(SafeFileHandle file, int informationClass, ref byte information, int informationSize);
 }

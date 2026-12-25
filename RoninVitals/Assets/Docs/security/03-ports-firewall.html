@@ -1,0 +1,16 @@
+<h1>Open ports, firewall and remote access</h1><div class="box"><p><b>What Vitals looks at.</b> Listening programs, the firewall, administrator prompts and Remote Desktop.</p></div>
+<h2>Open ports</h2><ol><li>Press the Windows key, type <b>Resource Monitor</b>.</li><li><b>Network</b> tab, open <b>Listening Ports</b>.</li></ol>
+<figure><img src="img:resmon" alt="Resource Monitor. Choose the Network tab (program list blanked here)."><figcaption>Resource Monitor. Choose the Network tab (program list blanked here).</figcaption></figure>
+<h2>Firewall</h2><ol><li>Windows Security, <b>Firewall &amp; network protection</b>: each network should be on.</li></ol>
+<figure><img src="img:firewall" alt="Each profile should say the firewall is on."><figcaption>Each profile should say the firewall is on.</figcaption></figure>
+<h2>Administrator prompts</h2><ol><li>Press the Windows key, type <b>UAC</b>. The second notch from the top is the normal setting.</li></ol>
+<h2>Remote Desktop</h2><ol><li>Settings, <b>System</b>, <b>Remote Desktop</b>: off unless you use it.</li></ol>
+<h2>Worked example</h2>
+<p>Lines from <code>netstat -ano</code>. The names and numbers are made up.</p>
+<pre class="sample">  Proto  Local Address      Foreign Address     State        PID
+  TCP    0.0.0.0:135        0.0.0.0:0           LISTENING    1024
+  TCP    127.0.0.1:5354     0.0.0.0:0           LISTENING    4120
+  TCP    0.0.0.0:3389       0.0.0.0:0           LISTENING    1388</pre>
+<div class="wrap"><table><tr><th>Part</th><th>What it tells you</th></tr><tr><td>0.0.0.0:port</td><td>Open to the network, if the firewall allows it.</td></tr><tr><td>127.0.0.1:port</td><td>Only programs on this PC can reach it.</td></tr><tr><td>LISTENING</td><td>Waiting for connections.</td></tr><tr><td>PID</td><td>The process. Find it in Task Manager, Details.</td></tr></table></div>
+<div class="box"><p><b>Reading it.</b> 135 is normal Windows. 5354 is private to the PC. 3389 is Remote Desktop: if you do not use it, turn it off.</p></div>
+<h2>By command</h2><p>Right-click Start and choose <b>Terminal</b>, then type <code>cmd</code> and press Enter. Type this and press Enter:</p><pre><code>netstat -ano</code></pre><div class="wrap"><table><tr><th>Part</th><th>What it does</th></tr><tr><td><code>netstat</code></td><td>Lists network connections.</td></tr><tr><td><code>-a</code></td><td>Include listening ports.</td></tr><tr><td><code>-n</code></td><td>Show numbers, not names.</td></tr><tr><td><code>-o</code></td><td>Show the process ID. Match it in Task Manager's Details tab.</td></tr></table></div>

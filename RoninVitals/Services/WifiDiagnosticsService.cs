@@ -86,6 +86,10 @@ public static class WifiDiagnosticsService
         return string.Join(", ", details);
     }
 
+    private static bool IsOnCable() => ActiveAdapter.Find() is { NetworkInterfaceType: not NetworkInterfaceType.Wireless80211 };
+
+    internal static CheckResult SoftenOnCable(CheckResult result) => WifiRules.SoftenOnCable(result, result.Status == CheckStatus.Warn && IsOnCable());
+
     /// <summary>For checks that only make sense on Wi-Fi: a result explaining why, when the active connection is wired.</summary>
     private static CheckResult? ExplainWhenNotOnWifi(string subject)
     {
@@ -100,7 +104,7 @@ public static class WifiDiagnosticsService
     // ── Signal, speed and security ──────────────────────────────────────────────────────────
 
     public static CheckResult CheckSignalStrength() =>
-        JudgeLink("signal strength", InterfacesCommand, WifiRules.JudgeSignal);
+        SoftenOnCable(JudgeLink("signal strength", InterfacesCommand, WifiRules.JudgeSignal));
 
     /// <summary>Signal strength for cards that are not about Wi-Fi: says "doesn't apply" on a wired connection instead of warning about Wi-Fi.</summary>
     public static CheckResult CheckSignalStrengthIfActive() =>
@@ -141,7 +145,7 @@ public static class WifiDiagnosticsService
     /// still have a Wi-Fi problem. When Windows hides the scan, the result says why instead of passing.
     /// </summary>
     public static CheckResult CheckChannelInterference() =>
-        JudgeLink("which channel you're on", $"{InterfacesCommand}; {NetworksCommand}", link =>
+        SoftenOnCable(JudgeLink("which channel you're on", $"{InterfacesCommand}; {NetworksCommand}", link =>
         {
             if (!link.IsConnected) return WifiRules.JudgeInterference(link, []);
 
@@ -154,7 +158,7 @@ public static class WifiDiagnosticsService
                 TechDetail = $"{DescribeLink(link)}. Access points seen: {scan.Networks.Count}.",
                 Tables = WifiRules.BuildChannelTables(link, scan.Networks),
             };
-        });
+        }));
 
     // ── Power saving ────────────────────────────────────────────────────────────────────────
 
@@ -178,7 +182,9 @@ public static class WifiDiagnosticsService
             && ProcessRunner.Run("powercfg", "/setactive SCHEME_CURRENT", ToolTimeout).Succeeded;
     }
 
-    public static CheckResult CheckPowerSaving()
+    public static CheckResult CheckPowerSaving() => SoftenOnCable(JudgePowerSaving());
+
+    private static CheckResult JudgePowerSaving()
     {
         var techCommand = $"powercfg /query SCHEME_CURRENT {WirelessSubgroup} {WirelessPowerSetting}";
         if (OutputLanguage.NotReadableHere(techCommand) is { } notReadable) return notReadable;

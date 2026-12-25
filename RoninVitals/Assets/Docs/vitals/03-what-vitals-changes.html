@@ -1,0 +1,27 @@
+<h1>What Vitals changes</h1>
+<p>Checks only read. Something changes only when you press a button for it, and it is written to the action log.</p>
+
+<h2>Fix buttons</h2>
+<table>
+<tr><th>Button</th><th>What it runs or does</th></tr>
+<tr><td>Flush DNS cache</td><td><code>ipconfig /flushdns</code>. Forgets saved website addresses so they are looked up again.</td></tr>
+<tr><td>Renew IP address</td><td><code>ipconfig /renew</code> on the network adapter in use. The connection can drop for a moment.</td></tr>
+<tr><td>Re-sync the clock</td><td><code>w32tm /resync /force</code>.</td></tr>
+<tr><td>Turn off Wi-Fi power saving</td><td>Sets the wireless adapter to maximum performance in the current power plan. It can be undone from the action log until you close Vitals.</td></tr>
+<tr><td>Clean temporary files, Free up disk space</td><td>Deletes files older than 24 hours from your Temp folder. Files in use are left.</td></tr>
+<tr><td>Clear browser caches</td><td>Empties the cache folders of Edge, Chrome, Firefox, Brave and Opera. Passwords, cookies and history are not touched. Close the browsers first.</td></tr>
+<tr><td>Update virus definitions</td><td><code>Update-MpSignature</code>, Defender's own update.</td></tr>
+</table>
+
+<h2>Safety checkpoint</h2>
+<p>"Create safety checkpoint" makes a Windows System Restore point. It needs System Restore to be turned on, and Windows may refuse a second one made soon after the first.</p>
+
+<h2>Tech Mode console</h2>
+<p>Tech Mode shows the commands behind each check, and its console runs whatever you type, with administrator rights. Only type or paste a command you understand.</p>
+
+<h2>Check and repair files</h2>
+<p>In Settings, under Maintenance. It closes Vitals, compares every program file with what this version shipped, and offers to download a fresh copy of the same version if any is missing or changed.</p>
+
+<h2>Debloat Windows</h2>
+<p>Nothing is chosen for you. Each item you tick is removed or switched off after you confirm, with a restore point made first.</p>
+<!--debloat-->

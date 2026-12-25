@@ -1,5 +1,4 @@
 using System.IO;
-using System.Runtime.CompilerServices;
 using System.Runtime.InteropServices;
 
 namespace RoninVitals.Services;
@@ -16,8 +15,7 @@ internal static class ExtractedLibraryGuard
     // Held for the life of the program, so a checked library can't be replaced before it is loaded.
     private static readonly List<FileStream> HeldFiles = [];
 
-    /// <summary>Runs before any other code in the app. Does nothing for a developer build, which has nothing unpacked.</summary>
-    [ModuleInitializer]
+    /// <summary>Runs before any other code in the app (see <see cref="SystemLibraryResolver"/>). Does nothing for a developer build, which has nothing unpacked.</summary>
     internal static void CheckBeforeAnythingLoads()
     {
         if (!ReleaseBuild.IsSingleFile) return;

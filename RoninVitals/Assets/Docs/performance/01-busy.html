@@ -1,0 +1,14 @@
+<h1>Find what is slowing the PC</h1><div class="box"><p><b>What Vitals looks at.</b> Processor, memory and disk use, and the programs using the most.</p></div>
+<h2>Task Manager</h2><ol><li>Press <b>Ctrl+Shift+Esc</b>.</li><li>On <b>Processes</b>, click the <b>CPU</b>, <b>Memory</b> or <b>Disk</b> column to sort.</li><li><b>Performance</b> shows each one over time.</li></ol>
+<figure><img src="img:taskmgr" alt="Task Manager: click a column heading to sort."><figcaption>Task Manager: click a column heading to sort.</figcaption></figure>
+<h2>For more detail: Resource Monitor</h2><ol><li>Press the Windows key, type <b>Resource Monitor</b>.</li><li>The CPU, Memory, Disk and Network tabs show each program's share.</li></ol>
+<figure><img src="img:resmon" alt="Resource Monitor (program list blanked here)."><figcaption>Resource Monitor (program list blanked here).</figcaption></figure>
+<h2>Worked example</h2>
+<p>Task Manager sorted by Memory on a slow 8 GB PC. The names and numbers are made up.</p>
+<pre class="sample">Name                 CPU     Memory      Disk        (totals: CPU 34%, Memory 93%, Disk 100%)
+Example Browser (41)  6%    4,120 MB    0.4 MB/s
+Example Antivirus    21%      610 MB   48.0 MB/s
+Example Chat          1%      890 MB    0.1 MB/s</pre>
+<div class="wrap"><table><tr><th>Part</th><th>What it tells you</th></tr><tr><td>(41)</td><td>One program running 41 processes, such as browser tabs.</td></tr><tr><td>Totals at the top</td><td>How full the whole PC is.</td></tr><tr><td>Memory 93%</td><td>Little room left, so Windows uses the disk instead.</td></tr><tr><td>Disk 100%</td><td>The drive is busy all the time.</td></tr></table></div>
+<div class="box"><p><b>Reading it.</b> The browser fills the memory and the antivirus is busy on the disk, probably scanning. Let the scan finish and close tabs. If memory is this full every day, add more.</p></div>
+<h2>What it means</h2><div class="wrap"><table><tr><th>You see</th><th>It means</th></tr><tr><td>Memory over about 85 percent</td><td>Close programs, or add memory.</td></tr><tr><td>Disk at 100 percent with little else</td><td>A slow or failing drive, or a scan running.</td></tr><tr><td>High CPU for a few minutes after start</td><td>Often normal: updates and scans.</td></tr></table></div>

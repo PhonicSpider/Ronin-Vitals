@@ -1,0 +1,13 @@
+<h1>See what the PC is made of</h1><div class="box"><p><b>What Vitals looks at.</b> Processor, graphics, motherboard, BIOS and memory sticks.</p></div>
+<h2>System Information</h2><ol><li>Press <b>Windows+R</b>, type <code>msinfo32</code>, press Enter.</li><li><b>System Summary</b> shows processor, memory, BIOS version and Secure Boot.</li><li>Open <b>Components</b> for displays, network and storage.</li></ol>
+<figure><img src="img:sysinfo" alt="System Information: the tree on the left, the answers on the right."><figcaption>System Information: the tree on the left, the answers on the right.</figcaption></figure>
+<h2>Memory sticks</h2><ol><li>Right-click Start, <b>Task Manager</b>, <b>Performance</b>, <b>Memory</b>.</li><li>Read <b>Speed</b> and <b>Slots used</b>.</li><li>To test memory: press the Windows key, type <b>Windows Memory Diagnostic</b>, restart when asked.</li><li>The result appears in the System log from source <b>MemoryDiagnostics-Results</b>.</li></ol>
+<h2>Worked example</h2>
+<p>Lines from System Information and the Memory page of Task Manager. The names and numbers are made up.</p>
+<pre class="sample">Processor                 Example CPU @ 3.60GHz, 6 Cores, 12 Logical
+BIOS Version/Date         Example Inc. 1.40, 5/2/2023
+Secure Boot State         On
+
+Memory: 16.0 GB    Speed: 2133 MT/s    Slots used: 2 of 4</pre>
+<div class="wrap"><table><tr><th>Part</th><th>What it tells you</th></tr><tr><td>Cores and Logical</td><td>6 real cores that handle 12 things at once.</td></tr><tr><td>BIOS Version/Date</td><td>Compare with the motherboard maker's page.</td></tr><tr><td>Secure Boot State</td><td>On is what Windows 11 expects.</td></tr><tr><td>Speed</td><td>How fast the memory is running now.</td></tr><tr><td>Slots used</td><td>Room to add more.</td></tr></table></div>
+<div class="box"><p><b>Reading it.</b> If the sticks are sold as 3200 but run at 2133, the faster profile (XMP or EXPO) is probably off in the BIOS. That is normal from the factory, and changing it is optional.</p></div>

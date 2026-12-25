@@ -1,0 +1,68 @@
+<Window x:Class="RoninVitals.Views.DocumentsWindow"
+        xmlns="http://schemas.microsoft.com/winfx/2006/xaml/presentation"
+        xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
+        xmlns:wv2="clr-namespace:Microsoft.Web.WebView2.Wpf;assembly=Microsoft.Web.WebView2.Wpf"
+        Title="Ronin Vitals Documents" Icon="/Assets/icon.ico" Width="1180" Height="800" MinWidth="860" MinHeight="520"
+        WindowStartupLocation="CenterOwner" Background="{StaticResource Vitals.Surface.Brush}">
+
+    <Window.InputBindings>
+        <KeyBinding Key="Escape" Command="ApplicationCommands.Close"/>
+    </Window.InputBindings>
+    <Window.CommandBindings>
+        <CommandBinding Command="ApplicationCommands.Close" Executed="OnClose"/>
+    </Window.CommandBindings>
+
+    <Window.Resources>
+        <Style x:Key="DocumentRow" TargetType="ListBoxItem">
+            <Setter Property="Cursor" Value="Hand"/>
+            <Setter Property="Foreground" Value="{StaticResource Vitals.Text.Brush}"/>
+            <Setter Property="FontFamily" Value="{StaticResource Vitals.Font.Body}"/>
+            <Setter Property="FontSize" Value="13"/>
+            <Setter Property="FocusVisualStyle" Value="{StaticResource Vitals.FocusVisual}"/>
+            <Setter Property="Template">
+                <Setter.Value>
+                    <ControlTemplate TargetType="ListBoxItem">
+                        <Border x:Name="Row" Background="Transparent" CornerRadius="8" Padding="12,9" Margin="0,0,0,3">
+                            <ContentPresenter/>
+                        </Border>
+                        <ControlTemplate.Triggers>
+                            <Trigger Property="IsMouseOver" Value="True">
+                                <Setter TargetName="Row" Property="Background" Value="{StaticResource Vitals.Surface2.Brush}"/>
+                            </Trigger>
+                            <Trigger Property="IsSelected" Value="True">
+                                <Setter TargetName="Row" Property="Background" Value="{StaticResource Vitals.Surface3.Brush}"/>
+                                <Setter Property="Foreground" Value="{StaticResource Vitals.Teal.Brush}"/>
+                            </Trigger>
+                        </ControlTemplate.Triggers>
+                    </ControlTemplate>
+                </Setter.Value>
+            </Setter>
+        </Style>
+        <DataTemplate x:Key="Name">
+            <TextBlock Text="{Binding Title}" TextWrapping="Wrap"/>
+        </DataTemplate>
+    </Window.Resources>
+
+    <Grid Margin="12">
+        <Grid.ColumnDefinitions>
+            <ColumnDefinition Width="210"/>
+            <ColumnDefinition Width="250"/>
+            <ColumnDefinition Width="*"/>
+        </Grid.ColumnDefinitions>
+
+        <ListBox ItemsSource="{Binding Categories}" SelectedItem="{Binding SelectedCategory}" ItemTemplate="{StaticResource Name}"
+                 ItemContainerStyle="{StaticResource DocumentRow}" AutomationProperties.Name="Categories"
+                 Background="Transparent" BorderThickness="0" ScrollViewer.HorizontalScrollBarVisibility="Disabled" Margin="0,0,10,0"/>
+        <ListBox Grid.Column="1" ItemsSource="{Binding SelectedCategory.Documents}" SelectedItem="{Binding SelectedDocument}"
+                 ItemTemplate="{StaticResource Name}" ItemContainerStyle="{StaticResource DocumentRow}" AutomationProperties.Name="Documents"
+                 Background="Transparent" BorderThickness="0" ScrollViewer.HorizontalScrollBarVisibility="Disabled" Margin="0,0,10,0"/>
+
+        <Border Grid.Column="2" BorderBrush="{StaticResource Vitals.Border.Brush}" BorderThickness="1" CornerRadius="6">
+            <Grid>
+                <TextBlock x:Name="ProblemText" Style="{StaticResource Vitals.Text.Body}" Margin="24" TextWrapping="Wrap"
+                           TextAlignment="Center" HorizontalAlignment="Center" VerticalAlignment="Center"/>
+                <wv2:WebView2 x:Name="Browser"/>
+            </Grid>
+        </Border>
+    </Grid>
+</Window>

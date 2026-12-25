@@ -23,10 +23,14 @@ public partial class HomeViewModel : ObservableObject
         Func<Task<string?>>? describeRecentRestorePoint = null,
         Action? navigateToAnalyzer = null,
         IReadOnlyList<string>? addOnProblems = null,
-        Action? checkFiles = null)
+        Action? openSettings = null,
+        Action? openDocuments = null,
+        Action? openWidget = null)
     {
+        _openWidget = openWidget ?? (() => { });
         AddOnNotice = string.Join(" ", addOnProblems ?? []);
-        _checkFiles = checkFiles;
+        _openSettings = openSettings ?? (() => { });
+        _openDocuments = openDocuments ?? (() => { });
         _navigateToSection = navigateToSection;
         _navigateToDrivers = navigateToDrivers;
         _openModuleCard = openModuleCard ?? (_ => { });
@@ -47,13 +51,21 @@ public partial class HomeViewModel : ObservableObject
 
     public bool HasAddOnNotice => AddOnNotice.Length > 0;
 
-    private readonly Action? _checkFiles;
+    private readonly Action _openSettings;
+    private readonly Action _openDocuments;
 
-    /// <summary>Only an installed or unzipped copy has a list of files to check against.</summary>
-    public bool CanCheckFiles => _checkFiles is not null;
+    private readonly Action _openWidget;
 
     [RelayCommand]
-    private void CheckFiles() => _checkFiles?.Invoke();
+    private void OpenWidget() => _openWidget();
+
+    public string VersionText { get; } = "v" + AppUpdateService.CurrentVersion.ToString(3);
+
+    [RelayCommand]
+    private void OpenSettings() => _openSettings();
+
+    [RelayCommand]
+    private void OpenDocuments() => _openDocuments();
 
     /// <summary>Cards supplied by optional modules, shown after the built-in tiles. Empty when no module is installed.</summary>
     public IReadOnlyList<ModuleCard> ModuleCards { get; }

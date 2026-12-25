@@ -95,11 +95,20 @@ public static class WebAccessRules
                 if (hostName.Equals("localhost", StringComparison.OrdinalIgnoreCase)) continue;
                 if (hostName.EndsWith(".internal", StringComparison.OrdinalIgnoreCase)) continue;
                 if (!hostName.Contains('.')) continue;
+                if (IsPrivateNetworkName(address, hostName)) continue;
                 entries.Add(new HostsEntry(address, hostName));
             }
         }
         return entries;
     }
+
+    /// <summary>
+    /// A name Tailscale adds for one of the person's own devices: its own domain, pointing into the address range it uses
+    /// (100.64.0.0/10). Both must hold, so nothing else hides behind either.
+    /// </summary>
+    private static bool IsPrivateNetworkName(string address, string host) =>
+        host.EndsWith(".ts.net", StringComparison.OrdinalIgnoreCase)
+        && IPAddress.TryParse(address, out var parsed) && parsed.GetAddressBytes() is [100, >= 64 and <= 127, _, _];
 
     // ── The system clock ─────────────────────────────────────────────────────────────────────
 

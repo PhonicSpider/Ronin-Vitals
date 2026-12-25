@@ -35,13 +35,13 @@ public static class SmartDiagnosticsService
         var attributeLists = ReadAttributeLists();
         var modelsByDevicePath = ReadModelsByDevicePath();
 
-        return predictions.Keys.Union(attributeLists.Keys)
+        var answered = predictions.Keys.Union(attributeLists.Keys)
             .Select(instanceName => new SmartDrive(
                 modelsByDevicePath.GetValueOrDefault(SmartRules.ToDevicePath(instanceName)) ?? SmartRules.ToDevicePath(instanceName),
                 predictions.TryGetValue(instanceName, out var predicted) ? predicted : null,
                 attributeLists.TryGetValue(instanceName, out var attributes) ? attributes : []))
-            .OrderBy(drive => drive.Name, StringComparer.OrdinalIgnoreCase)
             .ToList();
+        return SmartRules.WithSilentDrives(answered, modelsByDevicePath.Values);
     }
 
     private static Dictionary<string, bool> ReadPredictions()

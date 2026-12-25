@@ -26,7 +26,7 @@ public sealed class AnalyzerScanner : IAnalyzerScanner
 
     /// <summary>The ordinary scan, which needs no special rights; with <paramref name="useFastScan"/>, the NTFS fast scan where it works.</summary>
     public AnalyzerScanner(bool useFastScan = false)
-        : this(FastEngine(), new DirectoryWalkScanner().ScanAsync, root => new DriveInfo(root).DriveFormat, ScanEnvironment.Current, UsedBytes)
+        : this(FastEngine(), new DirectoryWalkScanner().ScanAsync, DriveFormatOf, ScanEnvironment.Current, UsedBytes)
     {
         _useFastScan = useFastScan;
     }
@@ -50,6 +50,16 @@ public sealed class AnalyzerScanner : IAnalyzerScanner
         _usedBytesOfDrive = usedBytesOfDrive;
         _useFastScan = true;
     }
+
+    private static string DriveFormatOf(string root)
+    {
+        var drive = new DriveInfo(root);
+        return DescribeFormat(drive.DriveType, () => drive.DriveFormat);
+    }
+
+    /// <summary>A mapped drive reports the far computer's format, but its file table can't be read from here.</summary>
+    internal static string DescribeFormat(DriveType type, Func<string> format) =>
+        type == DriveType.Network ? $"{format()} on another computer" : format();
 
     private static long UsedBytes(string driveRoot)
     {

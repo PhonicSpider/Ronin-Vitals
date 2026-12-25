@@ -1,0 +1,15 @@
+<h1>Screen refresh rate and graphics resets</h1><div class="box"><p><b>What Vitals looks at.</b> The current refresh rate against the best one offered, and System log event Display 4101.</p></div>
+<h2>Refresh rate</h2><ol><li>Settings, <b>System</b>, <b>Display</b>, <b>Advanced display</b>.</li><li>Under <b>Choose a refresh rate</b> pick the highest your screen supports.</li></ol>
+<h2>In Event Viewer</h2><ol><li>Right-click Start, choose <b>Event Viewer</b>.</li><li>Open <b>Windows Logs</b>, then <b>System</b>.</li><li>On the right choose <b>Filter Current Log</b>.</li><li>Under <b>Event sources</b> tick <b>Display</b>.</li><li>In the box that says <b>&lt;All Event IDs&gt;</b> type <code>4101</code> and press OK.</li></ol>
+<h2>Worked example</h2>
+<p>A 144 Hz monitor that feels choppy, and a graphics reset in the log. The names and numbers are made up.</p>
+<pre class="sample">Advanced display
+  Choose a refresh rate:  60 Hz        (also offered: 120 Hz, 144 Hz)
+
+System log
+  Source: Display    Event ID: 4101    Level: Warning
+  Display driver nvlddmkm stopped responding and has successfully
+  recovered.</pre>
+<div class="wrap"><table><tr><th>Part</th><th>What it tells you</th></tr><tr><td>60 Hz</td><td>The screen redraws 60 times a second.</td></tr><tr><td>Also offered</td><td>What this screen and cable can do.</td></tr><tr><td>nvlddmkm</td><td>The NVIDIA driver file. amdkmdag is AMD, igfx is Intel.</td></tr><tr><td>successfully recovered</td><td>The screen may have gone black for a moment, without a restart.</td></tr></table></div>
+<div class="box"><p><b>Reading it.</b> Set 144 Hz. For the reset, update the driver and watch the temperature; several a week is not normal.</p></div>
+<h2>What it means</h2><div class="wrap"><table><tr><th>You see</th><th>It means</th></tr><tr><td>60 Hz on a faster screen</td><td>Change it. If the higher rate is missing, check the cable and port.</td></tr><tr><td>4101 entries</td><td>The graphics driver stopped and recovered. Update it and check heat.</td></tr></table></div>

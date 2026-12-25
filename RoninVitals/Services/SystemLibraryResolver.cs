@@ -15,7 +15,13 @@ internal static class SystemLibraryResolver
 {
     /// <summary>Runs before any other code in the app, so the first library each assembly loads is already covered.</summary>
     [ModuleInitializer]
-    internal static void Install()
+    internal static void Start()
+    {
+        Install();
+        ExtractedLibraryGuard.CheckBeforeAnythingLoads(); // checking signatures loads libraries, so it comes second
+    }
+
+    private static void Install()
     {
         AppDomain.CurrentDomain.AssemblyLoad += (_, loaded) => Register(loaded.LoadedAssembly);
         foreach (var assembly in AppDomain.CurrentDomain.GetAssemblies())

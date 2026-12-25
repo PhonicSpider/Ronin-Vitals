@@ -5,7 +5,8 @@ using System.Runtime.InteropServices;
 namespace RoninVitals.Services;
 
 /// <summary>One live reading for a vitals-strip tile: 0-100 for the sparkline gauge, plus the display text.</summary>
-public sealed record VitalSample(double GaugeValue, string DisplayText);
+/// <summary>A reading that couldn't be taken carries the reason in <see cref="Problem"/>.</summary>
+public sealed record VitalSample(double GaugeValue, string DisplayText, string? Problem = null);
 
 /// <summary>
 /// Real system metric sampling for the vitals strip - CPU/RAM via kernel32 P/Invoke (no extra
@@ -56,7 +57,7 @@ public sealed class SystemMetricsService
     public VitalSample SampleCpu()
     {
         if (!GetSystemTimes(out var idle, out var kernel, out var user))
-            return new VitalSample(0, "n/a");
+            return new VitalSample(0, "n/a", $"Windows wouldn't report processor times (error {Marshal.GetLastWin32Error()}).");
 
         var idleTicks = ToTicks(idle);
         var totalTicks = ToTicks(kernel) + ToTicks(user);
@@ -83,7 +84,7 @@ public sealed class SystemMetricsService
     {
         var status = new MEMORYSTATUSEX { dwLength = (uint)Marshal.SizeOf<MEMORYSTATUSEX>() };
         if (!GlobalMemoryStatusEx(ref status))
-            return new VitalSample(0, "n/a");
+            return new VitalSample(0, "n/a", $"Windows wouldn't report memory use (error {Marshal.GetLastWin32Error()}).");
 
         double percent = status.dwMemoryLoad;
         return new VitalSample(percent, $"{percent:0}%");
@@ -93,10 +94,23 @@ public sealed class SystemMetricsService
     {
         var now = DateTime.UtcNow;
         long totalBytes = 0;
-        foreach (var adapter in NetworkInterface.GetAllNetworkInterfaces())
+        var connected = 0;
+        var unreadable = 0;
+        NetworkInterface[] adapters;
+        try
+        {
+            adapters = NetworkInterface.GetAllNetworkInterfaces();
+        }
+        catch (NetworkInformationException exception)
+        {
+            return new VitalSample(0, "n/a", $"Windows couldn't list the network adapters: {exception.Message}");
+        }
+
+        foreach (var adapter in adapters)
         {
             if (adapter.OperationalStatus != OperationalStatus.Up) continue;
             if (adapter.NetworkInterfaceType is NetworkInterfaceType.Loopback or NetworkInterfaceType.Tunnel) continue;
+            connected++;
             try
             {
                 var statistics = adapter.GetIPv4Statistics();
@@ -104,9 +118,12 @@ public sealed class SystemMetricsService
             }
             catch (NetworkInformationException)
             {
-                // Interface without usable IPv4 stats - skip it.
+                unreadable++; // no usable IPv4 counters, so it is left out
             }
         }
+
+        if (connected == 0) return new VitalSample(0, "Offline", "No network adapter is connected.");
+        if (unreadable == connected) return new VitalSample(0, "n/a", "The connected network adapter doesn't report how much it sends.");
 
         if (!_netWarm)
         {
@@ -150,15 +167,20 @@ public sealed class SystemMetricsService
         try
         {
             var drive = new DriveInfo(driveName);
-            if (!drive.IsReady) return new VitalSample(0, "not ready");
+            if (!drive.IsReady) return new VitalSample(0, "not ready", "The drive isn't ready. It may have been removed, or it has no disk in it.");
+            if (drive.TotalSize <= 0) return new VitalSample(0, "unavailable", "Windows reports this drive as having no size. It may not be formatted.");
 
             var usedPercent = 100.0 * (drive.TotalSize - drive.AvailableFreeSpace) / drive.TotalSize;
             usedPercent = Math.Clamp(usedPercent, 0, 100);
             return new VitalSample(usedPercent, $"{usedPercent:0}% used");
         }
-        catch (IOException)
+        catch (UnauthorizedAccessException)
         {
-            return new VitalSample(0, "unavailable");
+            return new VitalSample(0, "unavailable", "Windows refused access to this drive. It may be locked.");
+        }
+        catch (IOException exception)
+        {
+            return new VitalSample(0, "unavailable", $"The drive couldn't be read: {exception.Message}");
         }
     }
 }

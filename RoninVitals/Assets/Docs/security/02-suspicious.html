@@ -1,0 +1,16 @@
+<h1>Suspicious files, startup entries and tasks</h1><div class="box"><p><b>What Vitals looks at.</b> Programs disguised as documents, unsigned recent downloads, startup entries and scheduled tasks.</p></div>
+<h2>Show real file names</h2><ol><li>File Explorer, <b>View</b>, <b>Show</b>, <b>File name extensions</b>.</li><li>A file such as <code>invoice.pdf.exe</code> is a program. Do not open it.</li></ol>
+<h2>Check a signature</h2><ol><li>Right-click the program, <b>Properties</b>, <b>Digital Signatures</b> tab.</li><li>No tab means unsigned. That is not proof of harm, but know where it came from.</li></ol>
+<h2>Startup and tasks</h2><ol><li>Task Manager, <b>Startup apps</b>: look for names you do not know.</li><li>Press <b>Windows+R</b>, type <code>taskschd.msc</code>, open <b>Task Scheduler Library</b>.</li><li>To stop a task use <b>Disable</b>, not Delete.</li></ol>
+<h2>Worked example</h2>
+<p>A file and a task worth a second look. The names and numbers are made up.</p>
+<pre class="sample">Downloads folder, with file name extensions shown
+  holiday-photo.jpg.exe        Application      812 KB
+
+Task Scheduler
+  Name:     Updater
+  Trigger:  At log on
+  Action:   C:\Users\sam\AppData\Local\Temp\upd.exe</pre>
+<div class="wrap"><table><tr><th>Part</th><th>What it tells you</th></tr><tr><td>.jpg.exe</td><td>Only the last ending counts: this is a program.</td></tr><tr><td>Application</td><td>Windows calls it a program, not a picture.</td></tr><tr><td>Trigger</td><td>When the task runs.</td></tr><tr><td>Action</td><td>What it runs. Real software rarely runs from Temp.</td></tr></table></div>
+<div class="box"><p><b>Reading it.</b> Both are warning signs. Do not open the file. Disable the task, scan the PC, and get help if either comes back.</p></div>
+<h2>What it means</h2><div class="wrap"><table><tr><th>You see</th><th>It means</th></tr><tr><td>Something starting from Temp or Downloads</td><td>A common malware habit. Scan, and get help if it returns.</td></tr></table></div>

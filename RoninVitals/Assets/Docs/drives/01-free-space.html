@@ -1,0 +1,15 @@
+<h1>Free up disk space</h1><div class="box"><p><b>What Vitals looks at.</b> Used and free space on each drive, and leftover update downloads.</p></div>
+<h2>In Settings</h2><ol><li>Settings, <b>System</b>, <b>Storage</b>.</li><li>Open <b>Temporary files</b>, tick what you do not need, <b>Remove files</b>. Look before ticking Downloads.</li><li>Open <b>Cleanup recommendations</b> for large and unused files.</li></ol>
+<p>The Analyzer on Vitals' Home screen shows which folders are largest.</p>
+<h2>Worked example</h2>
+<p>The Storage page of a nearly full drive. The names and numbers are made up.</p>
+<pre class="sample">Local Disk (C:)          Used 446 GB    Free 30 GB    of 476 GB
+
+  Apps &amp; features        210 GB
+  Temporary files         38 GB
+  Documents               95 GB
+  System &amp; reserved       48 GB</pre>
+<div class="wrap"><table><tr><th>Part</th><th>What it tells you</th></tr><tr><td>Used and Free</td><td>30 of 476 GB is about 6 percent free.</td></tr><tr><td>Apps &amp; features</td><td>Installed programs and games.</td></tr><tr><td>Temporary files</td><td>The safest place to start.</td></tr><tr><td>System &amp; reserved</td><td>Windows itself. Leave it.</td></tr></table></div>
+<div class="box"><p><b>Reading it.</b> Below 10 percent free. Clearing temporary files gets it to 68 GB, about 14 percent. Then uninstall games you no longer play.</p></div>
+<h2>What it means</h2><div class="wrap"><table><tr><th>You see</th><th>It means</th></tr><tr><td>Less than about 10 percent free</td><td>Updates can fail and the PC can slow down.</td></tr></table></div>
+<h2>By command</h2><p>Right-click Start and choose <b>Terminal</b>. Type this and press Enter:</p><pre><code>Get-Volume | Select-Object DriveLetter, Size, SizeRemaining</code></pre><div class="wrap"><table><tr><th>Part</th><th>What it does</th></tr><tr><td><code>Get-Volume</code></td><td>Lists every volume.</td></tr><tr><td><code>Select-Object ...</code></td><td>Shows the letter, total size and free space, in bytes.</td></tr></table></div>

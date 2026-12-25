@@ -26,6 +26,11 @@ internal sealed class AdminJobs(IReadOnlyDictionary<string, AdminJobs.Job> jobs)
 
     public const string FastScan = "fast-scan";
 
+    /// <summary>Does nothing: it only brings up the prompt, for a screen that is itself for administrators.</summary>
+    public const string Confirm = "confirm";
+    public const string ComponentStore = "component-store";
+    public const string StartupTime = "startup-time";
+
     /// <summary>Sent while a job runs, to stop it. Only the jobs that report as they go can be stopped.</summary>
     public const string Cancel = "cancel";
 
@@ -41,6 +46,9 @@ internal sealed class AdminJobs(IReadOnlyDictionary<string, AdminJobs.Job> jobs)
 
     public static AdminJobs ForThisPc() => Checked(new Dictionary<string, Job>
     {
+        [Confirm] = new(_ => new(ExitCode: 0)),
+        [ComponentStore] = new(_ => new(SystemIntegrityService.CheckComponentStore())),
+        [StartupTime] = new(_ => new(BootDiagnosticsService.CheckStartupTime())),
         [SystemFiles] = new(_ => new(SystemIntegrityService.CheckSystemFiles())),
         [DiskFlags] = new(_ => new(BootDiagnosticsService.CheckDiskFlags())),
         [FailurePrediction] = new(_ => new(SmartDiagnosticsService.CheckFailurePrediction())),
@@ -86,6 +94,17 @@ internal sealed class AdminJobs(IReadOnlyDictionary<string, AdminJobs.Job> jobs)
     }
 
     private readonly IReadOnlyDictionary<string, Job> _jobs = jobs;
+    private Lazy<string?>? _refusal;
+
+    /// <summary>
+    /// Every job first needs <paramref name="problem"/> to find nothing; what it finds is the answer instead. It is looked for once,
+    /// at the first job, so the app isn't kept waiting to connect.
+    /// </summary>
+    public AdminJobs Behind(Func<string?> problem)
+    {
+        _refusal = new Lazy<string?>(problem);
+        return this;
+    }
 
     public static bool IsPowerModes(string argument) =>
         argument.Length == 3 && argument[0] is >= '0' and <= '3' && argument[1] == ',' && argument[2] is >= '0' and <= '3';
@@ -96,6 +115,8 @@ internal sealed class AdminJobs(IReadOnlyDictionary<string, AdminJobs.Job> jobs)
     public AdminOutcome Run(AdminRequest request, Action<AdminReply> send, CancellationToken cancel)
     {
         if (!_jobs.TryGetValue(request.Job, out var job)) return new(new AdminReply(Error: "That job is not on the list."));
+
+        if (_refusal?.Value is { } refused) return new(new AdminReply(Error: refused));
 
         var argument = request.Argument;
         if (!(job.Accepts is { } accepts ? argument is not null && accepts(argument) : argument is null)) return new(new AdminReply(Error: ValueRefused));

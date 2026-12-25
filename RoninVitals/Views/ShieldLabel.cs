@@ -12,10 +12,14 @@ namespace RoninVitals.Views;
 public sealed class ShieldLabel : StackPanel
 {
     public static readonly DependencyProperty TextProperty = DependencyProperty.Register(
-        nameof(Text), typeof(string), typeof(ShieldLabel), new PropertyMetadata(string.Empty, (label, change) => ((ShieldLabel)label)._words.Text = (string)change.NewValue));
+        nameof(Text), typeof(string), typeof(ShieldLabel), new PropertyMetadata(string.Empty, (label, change) => ((ShieldLabel)label).ShowWords((string)change.NewValue)));
+
+    public static readonly DependencyProperty NeededProperty = DependencyProperty.Register(
+        nameof(Needed), typeof(bool), typeof(ShieldLabel), new PropertyMetadata(true, (label, _) => ((ShieldLabel)label).Refresh()));
 
     private readonly TextBlock _shield = new() { Text = "\uEA18", FontFamily = new("Segoe MDL2 Assets"), Margin = new Thickness(0, 0, 6, 0), VerticalAlignment = VerticalAlignment.Center };
-    private readonly TextBlock _words = new() { VerticalAlignment = VerticalAlignment.Center };
+    // Hidden until given words: an empty line would still take height on a label that is only a shield.
+    private readonly TextBlock _words = new() { VerticalAlignment = VerticalAlignment.Center, Visibility = Visibility.Collapsed };
 
     public ShieldLabel()
     {
@@ -36,6 +40,19 @@ public sealed class ShieldLabel : StackPanel
         set => SetValue(TextProperty, value);
     }
 
+    /// <summary>False for a button whose action needs no rights.</summary>
+    public bool Needed
+    {
+        get => (bool)GetValue(NeededProperty);
+        set => SetValue(NeededProperty, value);
+    }
+
+    private void ShowWords(string words)
+    {
+        _words.Text = words;
+        _words.Visibility = words.Length == 0 ? Visibility.Collapsed : Visibility.Visible;
+    }
+
     private void Refresh() => Dispatcher.BeginInvoke(() =>
-        _shield.Visibility = ElevationService.IsElevated || AdminAccess.Session.IsOn ? Visibility.Collapsed : Visibility.Visible);
+        _shield.Visibility = !Needed || ElevationService.IsElevated || AdminAccess.Session.IsOn ? Visibility.Collapsed : Visibility.Visible);
 }

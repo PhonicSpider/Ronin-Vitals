@@ -1,0 +1,13 @@
+<h1>Printer will not print</h1><div class="box"><p><b>What Vitals looks at.</b> Printers, offline state, errors, stuck jobs and the Print Spooler service.</p></div>
+<h2>In Settings</h2><ol><li>Settings, <b>Bluetooth &amp; devices</b>, <b>Printers &amp; scanners</b>.</li><li>Open the printer, then <b>Open print queue</b>.</li><li>Cancel stuck jobs, then print a test page.</li></ol>
+<h2>Restart the print service</h2><ol><li>In <b>Services</b>, right-click <b>Print Spooler</b> and choose <b>Restart</b>.</li></ol>
+<h2>Worked example</h2>
+<p>A queue with a stuck job. The names and numbers are made up.</p>
+<pre class="sample">Example LaserJet - Status: Offline
+
+Document          Status            Owner    Pages
+Invoice.pdf       Error - Printing  Sam      2
+Photo.jpg         Spooled           Sam      1</pre>
+<div class="wrap"><table><tr><th>Part</th><th>What it tells you</th></tr><tr><td>Offline</td><td>The PC cannot reach the printer.</td></tr><tr><td>Error - Printing</td><td>The first job failed and blocks the rest.</td></tr><tr><td>Spooled</td><td>Waiting its turn.</td></tr></table></div>
+<div class="box"><p><b>Reading it.</b> Get the printer online first (power, network), cancel Invoice.pdf, then print it again. If it will not cancel, restart the Print Spooler service.</p></div>
+<h2>What it means</h2><div class="wrap"><table><tr><th>You see</th><th>It means</th></tr><tr><td>Offline</td><td>Check power, cable or Wi-Fi, and that <b>Use printer offline</b> is not ticked.</td></tr></table></div>

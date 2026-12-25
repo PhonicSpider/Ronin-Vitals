@@ -1,0 +1,11 @@
+<h1>Battery health</h1><div class="box"><p><b>What Vitals looks at.</b> Design capacity against full charge capacity, and cycle count.</p></div>
+<p>Windows has no screen for battery wear, so use a command.</p>
+<h2>By command</h2><p>Right-click Start and choose <b>Terminal (Admin)</b>. Type this and press Enter:</p><pre><code>powercfg /batteryreport /output "$env:USERPROFILE\battery.html"</code></pre><div class="wrap"><table><tr><th>Part</th><th>What it does</th></tr><tr><td><code>powercfg</code></td><td>Power settings and reports.</td></tr><tr><td><code>/batteryreport</code></td><td>Makes a battery report.</td></tr><tr><td><code>/output ...</code></td><td>Saves it as battery.html in your user folder. Open it in a browser.</td></tr></table></div>
+<h2>Worked example</h2>
+<p>The top of a battery report. The names and numbers are made up.</p>
+<pre class="sample">DESIGN CAPACITY          57,000 mWh
+FULL CHARGE CAPACITY     31,350 mWh
+CYCLE COUNT              612</pre>
+<div class="wrap"><table><tr><th>Part</th><th>What it tells you</th></tr><tr><td>Design capacity</td><td>What it held when new.</td></tr><tr><td>Full charge capacity</td><td>What it holds now.</td></tr><tr><td>Cycle count</td><td>Full charges used so far.</td></tr></table></div>
+<div class="box"><p><b>Reading it.</b> 31,350 divided by 57,000 is 55 percent of new, so it runs about half as long as it did. Plan to replace it. A swollen battery is urgent: stop using it.</p></div>
+<h2>What it means</h2><div class="wrap"><table><tr><th>You see</th><th>It means</th></tr><tr><td>Full charge capacity far below design capacity</td><td>The battery is worn. Below about 60 percent, plan to replace it.</td></tr></table></div>

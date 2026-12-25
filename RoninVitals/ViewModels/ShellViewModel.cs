@@ -9,6 +9,7 @@ using CommunityToolkit.Mvvm.Input;
 using RoninVitals.Models;
 using RoninVitals.Modules;
 using RoninVitals.Services;
+using RoninVitals.Views;
 using RoninVitals.Services.Admin;
 
 namespace RoninVitals.ViewModels;
@@ -142,7 +143,90 @@ public partial class ShellViewModel : ObservableObject
     }
 
     private HomeViewModel CreateHome() => new(NavigateToSection, NavigateToDrivers, _moduleCards, OpenModuleCard, NavigateToDebloat, RestorePointService.DescribeRecentPointAsync, NavigateToAnalyzer,
-        ModuleHost.Problems, AppUpdateService.InstalledRoot is { } root ? () => CheckFiles(root) : null);
+        ModuleHost.Problems, NavigateToSettings, ShowDocuments, ShowWidget);
+
+    private async void NavigateToSettings()
+    {
+        if (!await LeaveGuard.CanLeaveAsync(CurrentView)) return;
+        if (!await MayOpenSettingsAsync()) return;
+        CurrentView = new SettingsViewModel(NavigateHome, AppUpdateService.InstalledRoot is { } root ? () => CheckFiles(root) : null,
+            AppSettingsStore.ForThisPc(), AdminStart.OpenPowerShell);
+    }
+
+    private WidgetWindow? _widgetWindow;
+
+    /// <summary>Swaps the full window for the small one, and gives up any administrator rights the helper holds.</summary>
+    private void ShowWidget()
+    {
+        if (_widgetWindow is not null || Application.Current.MainWindow is not { } main) return;
+
+        try
+        {
+            var viewModel = WidgetViewModel.ForThisPc(() => _widgetWindow?.Close(), () =>
+            {
+                _closingFromWidget = true;
+                _widgetWindow?.Close();
+            }, ElevationService.IsElevated);
+            _widgetWindow = new WidgetWindow(viewModel, WidgetPositionStore.ForThisPc());
+            _widgetWindow.Closed += (_, _) => LeaveWidget(main);
+            _widgetWindow.Show();
+        }
+        catch (Exception exception)
+        {
+            _widgetWindow = null;
+            MessageBox.Show($"Widget mode couldn't open: {exception.Message}", "Ronin Vitals", MessageBoxButton.OK, MessageBoxImage.Warning);
+            return;
+        }
+
+        _vitalsTimer.Stop();
+        _uptimeTimer.Stop();
+        _documentsWindow?.Close();
+        main.Hide();
+        _ = TurnAdminOff();
+        IsAdminOn = false;
+    }
+
+    private bool _closingFromWidget;
+
+    private void LeaveWidget(Window main)
+    {
+        _widgetWindow = null;
+        _vitalsTimer.Start();
+        _uptimeTimer.Start();
+        main.Show();
+        if (_closingFromWidget) main.Close(); // through the usual close, so a running change is still asked about
+        else main.Activate();
+        _closingFromWidget = false;
+    }
+
+    /// <summary>Settings is for administrators: the prompt comes up unless the rights are already held.</summary>
+    private static async Task<bool> MayOpenSettingsAsync()
+    {
+        if (ElevationService.IsElevated || AdminAccess.Session.IsOn) return true;
+
+        var reply = await Task.Run(() => AdminAccess.Session.Run(AdminJobs.Confirm));
+        if (reply.ExitCode == 0) return true;
+
+        // A declined prompt was the person's choice, so it needs no message.
+        if (reply.Error != AdminReply.Declined)
+            MessageBox.Show($"Settings couldn't be opened: {reply.Error}", "Ronin Vitals", MessageBoxButton.OK, MessageBoxImage.Warning);
+        return false;
+    }
+
+    private DocumentsWindow? _documentsWindow;
+
+    /// <summary>A window of its own, so a page can stay open beside what it explains. A second press brings it forward.</summary>
+    private void ShowDocuments()
+    {
+        if (_documentsWindow is null)
+        {
+            _documentsWindow = new DocumentsWindow { Owner = Application.Current.MainWindow };
+            _documentsWindow.Closed += (_, _) => _documentsWindow = null;
+            _documentsWindow.Show();
+        }
+
+        _documentsWindow.Activate();
+    }
 
     /// <summary>Closes and reopens through the launcher, which checks every file and offers to repair what is wrong.</summary>
     private static void CheckFiles(string installedRoot)

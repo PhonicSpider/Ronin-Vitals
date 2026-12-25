@@ -1,0 +1,14 @@
+<h1>Check drive health and type</h1><div class="box"><p><b>What Vitals looks at.</b> Each drive's health, whether it predicts failure, its wear and temperature, and whether Windows is on an SSD.</p></div>
+<h2>In Settings</h2><ol><li>Settings, <b>System</b>, <b>Storage</b>, <b>Advanced storage settings</b>, <b>Disks &amp; volumes</b>.</li><li>Open <b>Properties</b> on a disk. Some drives show health and temperature.</li></ol>
+<h2>Disk Management</h2><ol><li>Right-click Start, <b>Disk Management</b>.</li><li>The lower half shows each physical disk and whether it says <b>Online</b> and <b>Healthy</b>.</li></ol>
+<figure><img src="img:diskmanagement" alt="Disk Management (names blanked here)."><figcaption>Disk Management (names blanked here).</figcaption></figure>
+<h2>Worked example</h2>
+<p>The result of the command further down, for two drives. The names and numbers are made up.</p>
+<pre class="sample">FriendlyName        MediaType HealthStatus
+------------        --------- ------------
+Example NVMe 1TB    SSD       Healthy
+Example HDD 2TB     HDD       Warning</pre>
+<div class="wrap"><table><tr><th>Part</th><th>What it tells you</th></tr><tr><td>FriendlyName</td><td>The model, to tell the drives apart.</td></tr><tr><td>MediaType</td><td>SSD has no moving parts, HDD spins.</td></tr><tr><td>HealthStatus</td><td>What the drive itself reports.</td></tr></table></div>
+<div class="box"><p><b>Reading it.</b> The hard disk says Warning: copy anything you need off it today, then plan to replace it. The SSD is fine.</p></div>
+<h2>What it means</h2><div class="wrap"><table><tr><th>You see</th><th>It means</th></tr><tr><td>Anything but Healthy, or new disk errors</td><td>Back up now, then replace the drive.</td></tr><tr><td>Healthy</td><td>Good, but a drive can still fail without warning. Keep backups.</td></tr></table></div>
+<h2>By command</h2><p>Right-click Start and choose <b>Terminal</b>. Type this and press Enter:</p><pre><code>Get-PhysicalDisk | Select-Object FriendlyName, MediaType, HealthStatus</code></pre><div class="wrap"><table><tr><th>Part</th><th>What it does</th></tr><tr><td><code>Get-PhysicalDisk</code></td><td>Lists the real drives.</td></tr><tr><td><code>FriendlyName</code></td><td>The drive's model.</td></tr><tr><td><code>MediaType</code></td><td>SSD or HDD.</td></tr><tr><td><code>HealthStatus</code></td><td>Healthy, Warning or Unhealthy.</td></tr></table></div>

@@ -1,0 +1,15 @@
+<h1>Start, Settings and user profile problems</h1><div class="box"><p><b>What Vitals looks at.</b> The built-in apps behind Start and Settings, damaged profile entries and locked settings.</p></div>
+<h2>Test with another account</h2><ol><li>Settings, <b>Accounts</b>, <b>Other users</b>, <b>Add account</b>.</li><li>Sign in as the new user. If the problem is gone, the old profile is damaged.</li></ol>
+<h2>Built-in apps</h2><ol><li>Settings, <b>Apps</b>, <b>Installed apps</b>, the app's menu, <b>Advanced options</b>, <b>Repair</b>.</li><li>Then run the file repair in <b>Repair damaged Windows files</b>.</li></ol>
+<h2>Worked example</h2>
+<p>Signing in to a damaged profile. The names and numbers are made up.</p>
+<pre class="sample">Notification:  We can't sign in to your account
+
+Application log
+  Source: User Profile Service    Event ID: 1511
+  Windows cannot find the local profile and is logging you on with
+  a temporary profile. Changes you make to this profile will be lost
+  when you log off.</pre>
+<div class="wrap"><table><tr><th>Part</th><th>What it tells you</th></tr><tr><td>The notification</td><td>Shown at sign-in.</td></tr><tr><td>User Profile Service</td><td>The part that loads your settings and folders.</td></tr><tr><td>temporary profile</td><td>A blank stand-in. Your files are not in it.</td></tr></table></div>
+<div class="box"><p><b>Reading it.</b> Do not save anything here. Restart once. If it repeats, your files are normally still in <code>C:\Users</code> under your name: copy them, then use a new account.</p></div>
+<h2>What it means</h2><div class="wrap"><table><tr><th>You see</th><th>It means</th></tr><tr><td>Signed in with a temporary profile</td><td>Sign out, restart, and back up your files before changing anything.</td></tr></table></div>

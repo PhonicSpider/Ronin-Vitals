@@ -1,0 +1,14 @@
+<h1>Proxy, VPN, hosts file and firewall blocks</h1><div class="box"><p><b>What Vitals looks at.</b> Proxy settings, VPN adapters, hosts file entries, outbound block rules and the clock.</p></div>
+<h2>Proxy and VPN</h2><ol><li>Settings, <b>Network &amp; internet</b>, <b>Proxy</b>: all should be off unless your workplace needs it.</li><li>Settings, <b>Network &amp; internet</b>, <b>VPN</b>: disconnect to test.</li></ol>
+<h2>Hosts file</h2><ol><li>Press <b>Windows+R</b>, type <code>notepad C:\Windows\System32\drivers\etc\hosts</code>.</li><li>Lines starting with # are comments. Other lines redirect a web address.</li></ol>
+<h2>Firewall blocks</h2><ol><li>Press the Windows key, type <b>Windows Defender Firewall with Advanced Security</b>.</li><li>Open <b>Outbound Rules</b> and look for red block icons.</li></ol>
+<figure><img src="img:firewall" alt="The firewall tool. Rules are listed on the left."><figcaption>The firewall tool. Rules are listed on the left.</figcaption></figure>
+<h2>Clock</h2><ol><li>Settings, <b>Time &amp; language</b>, <b>Date &amp; time</b>, <b>Sync now</b>. A wrong clock makes secure sites fail.</li></ol>
+<h2>Worked example</h2>
+<p>A hosts file that blocks one site and redirects another. The names and numbers are made up.</p>
+<pre class="sample"># Copyright (c) Microsoft Corp.
+#      102.54.94.97     rhino.acme.com          # source server
+127.0.0.1      updates.example.com
+203.0.113.50   www.examplebank.com</pre>
+<div class="wrap"><table><tr><th>Part</th><th>What it tells you</th></tr><tr><td>Lines starting #</td><td>Comments. They do nothing.</td></tr><tr><td>127.0.0.1 name</td><td>Sends that site back to your own PC, which blocks it.</td></tr><tr><td>Another number and a name</td><td>Sends the site somewhere else.</td></tr></table></div>
+<div class="box"><p><b>Reading it.</b> The first is often an ad blocker or a licence tool. The second is dangerous for a bank or sign-in site unless you know why it is there: do not sign in, run a virus scan and get help.</p></div>

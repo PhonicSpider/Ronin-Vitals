@@ -84,6 +84,9 @@ function Sign-Executable([string]$Path) {
     Confirm-Signature $signing.SignTool $Path
 }
 
+# Before signing, as it changes the file. See Limit-LibrarySearch.ps1.
+function Limit-LibrarySearch([string]$Path) { & (Join-Path $PSScriptRoot 'Limit-LibrarySearch.ps1') -Path $Path }
+
 function Confirm-Signature([string]$SignTool, [string]$Path) {
     & $SignTool verify /pa /v $Path
     if ($LASTEXITCODE -ne 0) { throw 'The signature did not verify' }
@@ -140,6 +143,7 @@ function Build-Package([string]$platform) {
     $program = Join-Path $stagingFolder 'RoninVitals.exe'
     if (-not (Test-Path $program)) { throw "The $platform publish did not produce RoninVitals.exe" }
 
+    Limit-LibrarySearch $program
     if ($Sign) { Sign-Executable $program }
 
     $packageName = "RoninVitals-$version-$platform.zip"
@@ -165,7 +169,19 @@ function Build-FolderPackage([string]$platform) {
 
     dotnet publish $project -c Release -r $platform --self-contained -p:DebugType=None -o $appFolder
     if ($LASTEXITCODE -ne 0) { throw "dotnet publish failed for the $platform app folder" }
+    Limit-LibrarySearch (Join-Path $appFolder 'RoninVitals.exe')
     if ($Sign) { 'RoninVitals.exe', 'RoninVitals.dll' | ForEach-Object { Sign-Executable (Join-Path $appFolder $_) } }
+
+    # The admin helper is one program holding all of its own code, so nothing swapped in the folder ever runs as administrator.
+    $helperProject = Join-Path $root 'RoninVitals.Admin\RoninVitals.Admin.csproj'
+    $helperOutput = Join-Path $outputFolder "helper-$platform"
+    dotnet publish $helperProject -c Release -r $platform --self-contained -p:PublishSingleFile=true -p:IncludeNativeLibrariesForSelfExtract=true -p:EnableCompressionInSingleFile=true -p:DebugType=None -o $helperOutput
+    if ($LASTEXITCODE -ne 0) { throw "dotnet publish failed for the $platform admin helper" }
+    $helper = Join-Path $appFolder 'RoninVitals.Admin.exe'
+    Copy-Item (Join-Path $helperOutput 'RoninVitals.Admin.exe') $helper
+    Limit-LibrarySearch $helper
+    if ($Sign) { Sign-Executable $helper }
+    Remove-Item $helperOutput -Recurse -Force
 
     $files = Get-ChildItem $appFolder -Recurse -File | ForEach-Object {
         @{

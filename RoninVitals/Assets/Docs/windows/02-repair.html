@@ -1,0 +1,21 @@
+<h1>Repair damaged Windows files</h1><div class="box"><p><b>What Vitals looks at.</b> System File Checker in verify-only mode, and the component store health check.</p></div>
+<p>Windows has no menu for these two, so use commands. Run them in this order.</p>
+<h2>By command</h2><p>Right-click Start and choose <b>Terminal (Admin)</b>, then type <code>cmd</code> and press Enter. Type this and press Enter:</p><pre><code>sfc /scannow</code></pre><div class="wrap"><table><tr><th>Part</th><th>What it does</th></tr><tr><td><code>sfc</code></td><td>System File Checker.</td></tr><tr><td><code>/scannow</code></td><td>Check all protected files and repair what it can. <code>/verifyonly</code> only checks.</td></tr></table></div>
+<h2>By command</h2><p>Right-click Start and choose <b>Terminal (Admin)</b>, then type <code>cmd</code> and press Enter. Type this and press Enter:</p><pre><code>DISM /Online /Cleanup-Image /RestoreHealth</code></pre><div class="wrap"><table><tr><th>Part</th><th>What it does</th></tr><tr><td><code>DISM</code></td><td>Windows' image servicing tool.</td></tr><tr><td><code>/Online</code></td><td>Work on the Windows that is running.</td></tr><tr><td><code>/Cleanup-Image</code></td><td>Maintain its stored copy of system files.</td></tr><tr><td><code>/RestoreHealth</code></td><td>Repair that copy, downloading if needed. <code>/CheckHealth</code> only reports.</td></tr></table></div>
+<h2>Worked example</h2>
+<p>What a repair run looks like. The names and numbers are made up.</p>
+<pre class="sample">&gt; sfc /scannow
+Verification 100% complete.
+Windows Resource Protection found corrupt files but was unable to
+fix some of them.
+
+&gt; DISM /Online /Cleanup-Image /RestoreHealth
+[==========================100.0%==========================]
+The restore operation completed successfully.
+
+&gt; sfc /scannow
+Windows Resource Protection found corrupt files and successfully
+repaired them.</pre>
+<div class="wrap"><table><tr><th>Part</th><th>What it tells you</th></tr><tr><td>First sfc</td><td>Damage it could not fix on its own.</td></tr><tr><td>DISM</td><td>Repaired the stored copy sfc takes files from.</td></tr><tr><td>Second sfc</td><td>Now had good files to use.</td></tr></table></div>
+<div class="box"><p><b>Reading it.</b> This is a success. Restart. The details are in <code>C:\Windows\Logs\CBS\CBS.log</code> if a technician needs them.</p></div>
+<h2>What it means</h2><div class="wrap"><table><tr><th>You see</th><th>It means</th></tr><tr><td>Did not find any integrity violations</td><td>System files are fine.</td></tr><tr><td>Found corrupt files and repaired them</td><td>Restart and run it again.</td></tr><tr><td>Could not fix some files</td><td>Run DISM, then sfc again.</td></tr></table></div>

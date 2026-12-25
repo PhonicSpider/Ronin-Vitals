@@ -15,7 +15,9 @@ public static class AnalyzerPathRules
         var text = (typedText ?? string.Empty).Trim().Trim('"').Trim();
         if (text.Length == 0) return Rejected(NothingTyped);
 
-        if (text.StartsWith(@"\\.\", StringComparison.Ordinal) || text.StartsWith(@"\\?\", StringComparison.Ordinal)) return Rejected(DevicePath);
+        // Windows reads either slash, so a device path can be typed with either.
+        var slashed = text.Replace('/', '\\');
+        if (slashed.StartsWith(@"\\.\", StringComparison.Ordinal) || slashed.StartsWith(@"\\?\", StringComparison.Ordinal)) return Rejected(DevicePath);
 
         // "C:" alone means "the current folder on C" to Windows. Here it means the drive.
         if (text.Length == 2 && char.IsAsciiLetter(text[0]) && text[1] == ':') text += @"\";

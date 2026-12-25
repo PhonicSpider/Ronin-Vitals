@@ -39,9 +39,35 @@
             <Setter Property="CornerRadius" Value="10"/>
             <Setter Property="HorizontalAlignment" Value="Left"/>
         </Style>
+        <Style x:Key="CornerButton" TargetType="Button">
+            <Setter Property="FocusVisualStyle" Value="{StaticResource Vitals.FocusVisual}"/>
+            <Setter Property="Foreground" Value="{StaticResource Vitals.MutedDim.Brush}"/>
+            <Setter Property="FontFamily" Value="{StaticResource Vitals.Font.Icons}"/>
+            <Setter Property="FontSize" Value="15"/>
+            <Setter Property="Width" Value="32"/>
+            <Setter Property="Height" Value="32"/>
+            <Setter Property="Margin" Value="0,0,4,0"/>
+            <Setter Property="Cursor" Value="Hand"/>
+            <Setter Property="Template">
+                <Setter.Value>
+                    <ControlTemplate TargetType="Button">
+                        <Border x:Name="Bd" Background="Transparent" CornerRadius="8">
+                            <ContentPresenter HorizontalAlignment="Center" VerticalAlignment="Center"/>
+                        </Border>
+                        <ControlTemplate.Triggers>
+                            <Trigger Property="IsMouseOver" Value="True">
+                                <Setter TargetName="Bd" Property="Background" Value="{StaticResource Vitals.Surface3.Brush}"/>
+                                <Setter Property="Foreground" Value="{StaticResource Vitals.Text.Brush}"/>
+                            </Trigger>
+                        </ControlTemplate.Triggers>
+                    </ControlTemplate>
+                </Setter.Value>
+            </Setter>
+        </Style>
     </UserControl.Resources>
 
-    <ScrollViewer VerticalScrollBarVisibility="Auto" HorizontalScrollBarVisibility="Disabled" Padding="28,24,28,24">
+    <Grid>
+    <ScrollViewer Margin="0,0,0,46" VerticalScrollBarVisibility="Auto" HorizontalScrollBarVisibility="Disabled" Padding="28,24,28,24">
     <StackPanel MaxWidth="920" HorizontalAlignment="Stretch">
         <TextBlock Text="RONIN VITALS" Style="{StaticResource Vitals.Text.Eyebrow}" Margin="0,0,0,6"/>
         <TextBlock Text="What area would you like to check?" Style="{StaticResource Vitals.Text.Headline}" Margin="0,0,0,24"/>
@@ -161,6 +187,7 @@
                             </Style>
                         </TextBlock.Style>
                     </TextBlock>
+                    <views:ShieldLabel Text="" HorizontalAlignment="Left" Margin="0,0,0,4" TextElement.Foreground="{StaticResource Vitals.Muted.Brush}"/>
                     <TextBlock Text="Makes a System Restore point you can roll back to" TextWrapping="Wrap"
                                Style="{StaticResource Vitals.Text.Body}" FontSize="12"
                                Visibility="{Binding HasRestorePointMessage, Converter={StaticResource InvBoolToVis}}"/>
@@ -270,11 +297,19 @@
                 </DataTemplate>
             </ItemsControl.ItemTemplate>
         </ItemsControl>
-
-        <Button Content="Check and repair files" AutomationProperties.Name="Check and repair files" Command="{Binding CheckFilesCommand}" Style="{StaticResource Vitals.FixButton}"
-                HorizontalAlignment="Center" Padding="14,9" Margin="0,16,0,0" FontSize="13"
-                AutomationProperties.HelpText="Closes Ronin Vitals, checks every one of its files, repairs any that are wrong and opens it again."
-                Visibility="{Binding CanCheckFiles, Converter={StaticResource BoolToVis}}"/>
     </StackPanel>
     </ScrollViewer>
+
+    <!-- Quiet corner controls. They float over the screen, so the page above keeps a margin clear for them. -->
+    <StackPanel Orientation="Horizontal" HorizontalAlignment="Left" VerticalAlignment="Bottom" Margin="12,0,0,10">
+        <TextBlock Text="{Binding VersionText}" Style="{StaticResource Vitals.Text.Mono}" FontSize="11.5" VerticalAlignment="Center"
+                   Foreground="{StaticResource Vitals.MutedDim.Brush}" Margin="4,0,8,0"/>
+        <Button Content="&#xE82D;" Style="{StaticResource CornerButton}" Command="{Binding OpenDocumentsCommand}"
+                AutomationProperties.Name="Documents" ToolTip="Documents"/>
+        <Button Content="&#xE713;" Style="{StaticResource CornerButton}" Command="{Binding OpenSettingsCommand}"
+                AutomationProperties.Name="Settings" ToolTip="Settings"/>
+        <Button Content="&#xE944;" Style="{StaticResource CornerButton}" Command="{Binding OpenWidgetCommand}"
+                AutomationProperties.Name="Widget mode" ToolTip="Widget mode"/>
+    </StackPanel>
+    </Grid>
 </UserControl>

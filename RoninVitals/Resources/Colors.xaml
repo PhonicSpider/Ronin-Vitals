@@ -116,8 +116,8 @@
     <!-- Soft gray area fill under the drive-vitals sparkline (a flat usage line, not a
          time series) - grounds the line instead of leaving empty card space below it. -->
     <LinearGradientBrush x:Key="Vitals.SparkShadow.Brush" StartPoint="0,0" EndPoint="0,1">
-        <GradientStop Color="#4D807E7E" Offset="0"/>
-        <GradientStop Color="#00807E7E" Offset="1"/>
+        <GradientStop Color="#99A8A6A6" Offset="0"/>
+        <GradientStop Color="#1FA8A6A6" Offset="1"/>
     </LinearGradientBrush>
 
 </ResourceDictionary>

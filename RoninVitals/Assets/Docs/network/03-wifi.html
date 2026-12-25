@@ -1,0 +1,17 @@
+<h1>Wi-Fi signal, band, security and drops</h1><div class="box"><p><b>What Vitals looks at.</b> Signal strength, band, channel crowding, security type, power saving and disconnect events.</p></div>
+<h2>In Settings</h2><ol><li>Settings, <b>Network &amp; internet</b>, <b>Wi-Fi</b>, open your network's properties.</li><li>Read <b>Security type</b>, <b>Network band</b> and <b>Link speed</b>.</li></ol>
+<h2>Power saving</h2><ol><li>Right-click Start, <b>Device Manager</b>, <b>Network adapters</b>.</li><li>Open your Wi-Fi adapter. On <b>Power Management</b>, untick <b>Allow the computer to turn off this device</b>.</li></ol>
+<h2>Worked example</h2>
+<p><code>netsh wlan show interfaces</code> far from the router. The names and numbers are made up.</p>
+<pre class="sample">    SSID                 : ExampleHome
+    Radio type           : 802.11n
+    Authentication       : WPA2-Personal
+    Band                 : 2.4 GHz
+    Channel              : 6
+    Receive rate (Mbps)  : 26
+    Signal               : 34%</pre>
+<div class="wrap"><table><tr><th>Part</th><th>What it tells you</th></tr><tr><td>SSID</td><td>The network's name.</td></tr><tr><td>Radio type</td><td>The Wi-Fi generation. 802.11ax is Wi-Fi 6, 802.11n is older.</td></tr><tr><td>Authentication</td><td>The security type. WPA2 or WPA3 is good.</td></tr><tr><td>Band and Channel</td><td>2.4 GHz reaches further and is more crowded.</td></tr><tr><td>Receive rate</td><td>The link speed, not your internet speed.</td></tr><tr><td>Signal</td><td>Above 60 percent is good.</td></tr></table></div>
+<div class="box"><p><b>Reading it.</b> A weak signal explains the slow link. Move closer or add a mesh point before changing anything on the PC. (Some Windows versions leave out the Band line; channels 1 to 14 are 2.4 GHz.)</p></div>
+<h2>What it means</h2><div class="wrap"><table><tr><th>You see</th><th>It means</th></tr><tr><td>WEP, WPA or TKIP</td><td>Old security. Change the router to WPA2 or WPA3.</td></tr><tr><td>2.4 GHz and slow</td><td>Join the 5 GHz name if there is one.</td></tr></table></div>
+<h2>By command</h2><p>Right-click Start and choose <b>Terminal (Admin)</b>. Type this and press Enter:</p><pre><code>netsh wlan show wlanreport</code></pre><div class="wrap"><table><tr><th>Part</th><th>What it does</th></tr><tr><td><code>netsh wlan</code></td><td>Wi-Fi settings and tools.</td></tr><tr><td><code>show wlanreport</code></td><td>Builds a page of recent connections and drops, and prints where it saved it.</td></tr></table></div>
+<h2>By command</h2><p>Right-click Start and choose <b>Terminal</b>, then type <code>cmd</code> and press Enter. Type this and press Enter:</p><pre><code>netsh wlan show interfaces</code></pre><div class="wrap"><table><tr><th>Part</th><th>What it does</th></tr><tr><td><code>show interfaces</code></td><td>Current signal as a percentage, channel and speed.</td></tr></table></div>

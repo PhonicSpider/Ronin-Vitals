@@ -1,0 +1,12 @@
+<h1>Check and update a driver</h1><div class="box"><p><b>What Vitals looks at.</b> The driver version and date of your network, Wi-Fi and graphics devices.</p></div>
+<h2>See the version</h2><ol><li>Right-click Start, <b>Device Manager</b>.</li><li>Open the group, right-click the device, <b>Properties</b>.</li><li>Open the <b>Driver</b> tab: provider, date and version.</li></ol>
+<h2>Update or go back</h2><ol><li>Settings, <b>Windows Update</b>, <b>Advanced options</b>, <b>Optional updates</b> lists drivers Windows has.</li><li>For graphics, use the maker's own site or app (NVIDIA, AMD, Intel).</li><li>If the problem started after an update, use <b>Roll Back Driver</b> on the Driver tab.</li></ol>
+<h2>Worked example</h2>
+<p>The Driver tab of a graphics card. The names and numbers are made up.</p>
+<pre class="sample">Driver Provider:  NVIDIA
+Driver Date:      2/11/2026
+Driver Version:   32.0.15.6094
+Digital Signer:   Microsoft Windows Hardware Compatibility Publisher</pre>
+<div class="wrap"><table><tr><th>Part</th><th>What it tells you</th></tr><tr><td>Provider</td><td>Who wrote it. Microsoft here would mean a basic stand-in driver.</td></tr><tr><td>Date</td><td>When that driver was built, not when you installed it.</td></tr><tr><td>Version</td><td>Compare it with the maker's download page.</td></tr><tr><td>Digital Signer</td><td>Who vouched for it. Not signed is a warning sign.</td></tr></table></div>
+<div class="box"><p><b>Reading it.</b> NVIDIA shows versions its own way: the last five digits of 32.0.15.6094 are its 560.94. A provider of Microsoft on a graphics card means the real driver is missing.</p></div>
+<h2>What it means</h2><div class="wrap"><table><tr><th>You see</th><th>It means</th></tr><tr><td>An old date on a Windows driver</td><td>Often normal. Windows dates many of its own drivers 2006.</td></tr><tr><td>Roll Back Driver is greyed out</td><td>Windows kept no earlier version.</td></tr></table></div>

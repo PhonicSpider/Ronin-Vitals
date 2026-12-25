@@ -73,7 +73,7 @@ public class ScreenReaderTests
     {
         var buttons = AllButtons(new HomeView()).ToList();
 
-        Assert.Equal(9, buttons.Count);
+        Assert.Equal(11, buttons.Count);
         Assert.All(buttons, button => Assert.False(string.IsNullOrWhiteSpace(AutomationProperties.GetName(button)), "a home tile has no name"));
     });
 

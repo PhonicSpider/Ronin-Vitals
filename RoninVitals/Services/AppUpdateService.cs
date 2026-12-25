@@ -283,7 +283,7 @@ public sealed class AppUpdateService(HttpClient http, Version currentVersion, st
         catch (Exception exception) when (exception is Win32Exception or InvalidOperationException)
         {
             installed.Dispose();
-            RestoreExecutable(currentPath, installed.BackupPath);
+            PutPreviousVersionBack(currentPath, installed.BackupPath, installed.PreviousHash, removeCurrentIfRefused: false);
             throw new UpdateException("The new version couldn't be started, so the current version was kept.", exception);
         }
     }
@@ -297,20 +297,66 @@ public sealed class AppUpdateService(HttpClient http, Version currentVersion, st
     {
         var known = _readSignature(currentPath);
         RequireSignedRunningCopy(known);
+        var previousHash = HashRunningCopy(currentPath);
         var backupPath = ReplaceExecutable(currentPath, newPath);
         FileStream? held = null;
         try
         {
             held = FileGuard.TryHold(currentPath) ?? throw new UpdateException("The new version couldn't be checked after it was put in place, so the current version was kept.");
             RequireSamePublisher(known, _readSignature(currentPath));
-            return new InstalledUpdate(backupPath, held);
+            return new InstalledUpdate(backupPath, previousHash, held);
         }
         catch
         {
             held?.Dispose();
-            RestoreExecutable(currentPath, backupPath);
+            PutPreviousVersionBack(currentPath, backupPath, previousHash, removeCurrentIfRefused: true);
             throw;
         }
+    }
+
+    private static string HashRunningCopy(string currentPath)
+    {
+        try
+        {
+            return HashFile(currentPath);
+        }
+        catch (Exception exception) when (exception is IOException or UnauthorizedAccessException)
+        {
+            throw new UpdateException("Ronin Vitals couldn't read its own program file, so nothing was changed.", exception);
+        }
+    }
+
+    /// <summary>
+    /// Moves the old program back, only if it is still the file that was moved aside: another program could have changed it since.
+    /// It is held from the check to the move so it can't be rewritten in between.
+    /// </summary>
+    /// <param name="removeCurrentIfRefused">True when the file now in place failed its check, so it mustn't be left to run.</param>
+    private static void PutPreviousVersionBack(string currentPath, string backupPath, string previousHash, bool removeCurrentIfRefused)
+    {
+        const string getAgain = " Download Ronin Vitals from GitHub again.";
+        string problem;
+        try
+        {
+            using var held = new FileStream(backupPath, FileMode.Open, FileAccess.Read, FileShare.Read | FileShare.Delete);
+            if (Convert.ToHexString(SHA256.HashData(held)).Equals(previousHash, StringComparison.OrdinalIgnoreCase))
+            {
+                RestoreExecutable(currentPath, backupPath);
+                return;
+            }
+
+            problem = "The saved copy of the previous version was changed by another program, so it was not put back.";
+        }
+        catch (FileNotFoundException)
+        {
+            problem = "The saved copy of the previous version is gone, so it couldn't be put back. Security software may have removed it.";
+        }
+        catch (Exception exception) when (exception is IOException or UnauthorizedAccessException)
+        {
+            problem = "The previous version couldn't be put back: another program is holding a file, or the folder can't be written to.";
+        }
+
+        if (removeCurrentIfRefused) TryDelete(currentPath);
+        throw new UpdateException(problem + getAgain);
     }
 
     /// <summary>Refuses a program that isn't signed by the same publisher as the running copy, so a tampered release can't install itself.</summary>
@@ -368,8 +414,10 @@ public sealed class AppUpdateService(HttpClient http, Version currentVersion, st
     {
         TryDelete(currentPath + BackupSuffix);
         TryDeleteFolder(Path.Combine(Path.GetTempPath(), "RoninVitals-update"));
-        foreach (var folder in Directory.EnumerateDirectories(Environment.GetFolderPath(Environment.SpecialFolder.CommonApplicationData), FinishMachine.UpdaterFolderPrefix + "*"))
-            TryDeleteFolder(folder);
+        // Where an updater was copied to: ProgramData when the app was elevated, the temp folder when it was not.
+        foreach (var place in new[] { Environment.GetFolderPath(Environment.SpecialFolder.CommonApplicationData), Path.GetTempPath() })
+            foreach (var folder in Directory.EnumerateDirectories(place, FinishMachine.UpdaterFolderPrefix + "*"))
+                TryDeleteFolder(folder);
     }
 
     public static string HashFile(string path)
@@ -472,10 +520,13 @@ public sealed class AppUpdateService(HttpClient http, Version currentVersion, st
 }
 
 /// <summary>The new program in its place, with the file held open until it has been started. Dispose to let go of it.</summary>
-internal sealed class InstalledUpdate(string backupPath, FileStream held) : IDisposable
+internal sealed class InstalledUpdate(string backupPath, string previousHash, FileStream held) : IDisposable
 {
     /// <summary>Where the previous version was moved, to put back if starting the new one fails.</summary>
     public string BackupPath { get; } = backupPath;
+
+    /// <summary>What the previous version hashed to before it moved, so only that file is put back.</summary>
+    public string PreviousHash { get; } = previousHash;
 
     public void Dispose() => held.Dispose();
 }

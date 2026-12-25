@@ -1,0 +1,26 @@
+<h1>A program crashed or stopped responding</h1><div class="box"><p><b>What Vitals looks at.</b> Application log events 1000 (crash) and 1002 (hang), counted by program.</p></div>
+<h2>The easy way: Reliability Monitor</h2><ol><li>Press the Windows key, type <b>reliability</b>, open <b>View reliability history</b>.</li><li>Click a day with a red cross.</li><li>Read the list underneath. <b>Stopped working</b> is a crash, <b>Stopped responding</b> is a freeze.</li><li>Click <b>View technical details</b> for the faulting module.</li></ol>
+<figure><img src="img:reliability" alt="Reliability Monitor: one column per day. Click a red cross."><figcaption>Reliability Monitor: one column per day. Click a red cross.</figcaption></figure>
+<h2>In Event Viewer</h2><ol><li>Right-click Start, choose <b>Event Viewer</b>.</li><li>Open <b>Windows Logs</b>, then <b>Application</b>.</li><li>On the right choose <b>Filter Current Log</b>.</li><li>In the box that says <b>&lt;All Event IDs&gt;</b> type <code>1000,1002</code> and press OK.</li></ol>
+<h2>Worked example</h2>
+<p>A game closed by itself. This is what <b>View technical details</b> shows in Reliability Monitor. The names and numbers are made up.</p>
+<pre class="sample">Source      ExampleGame.exe
+Summary     Stopped working
+Date        3/14 9:42 PM
+Status      Report sent
+
+Problem signature
+  Problem Event Name:     APPCRASH
+  Application Name:       ExampleGame.exe
+  Application Version:    2.4.0.0
+  Application Timestamp:  65a1b2c3
+  Fault Module Name:      nvwgf2umx.dll
+  Fault Module Version:   32.0.15.6094
+  Fault Module Timestamp: 66b2c3d4
+  Exception Code:         c0000005
+  Exception Offset:       00000000001a2b3c
+  OS Version:             10.0.26100.2.0.0.256.48
+  Locale ID:              1033</pre>
+<div class="wrap"><table><tr><th>Part</th><th>What it tells you</th></tr><tr><td>Problem Event Name</td><td>APPCRASH is a crash. AppHangB1 is a freeze.</td></tr><tr><td>Application Name and Version</td><td>Which program broke, and which release of it.</td></tr><tr><td>Fault Module Name</td><td>The file that was running when it broke. It is the best clue, but not always the cause.</td></tr><tr><td>Exception Code</td><td>c0000005 means it touched memory it was not allowed to.</td></tr><tr><td>Exception Offset</td><td>The spot inside the module. The same offset every time means the same fault every time.</td></tr><tr><td>Timestamp, OS Version, Locale ID</td><td>For the program's maker. You can ignore them.</td></tr></table></div>
+<div class="box"><p><b>Reading it.</b> nvwgf2umx.dll belongs to the NVIDIA graphics driver (files starting nv are NVIDIA, amd or ati are AMD, ig is Intel). Update or reinstall the graphics driver first. If other games are fine, update this game too. The same entry in Event Viewer is Application Error 1000, with these values under the names <b>Faulting module name</b> and <b>Exception code</b>.</p></div>
+<h2>What it means</h2><div class="wrap"><table><tr><th>You see</th><th>It means</th></tr><tr><td>The same program again and again</td><td>Update or reinstall that program.</td></tr><tr><td>Faulting module is a graphics file (nv..., amd..., ig...)</td><td>Update the graphics driver.</td></tr><tr><td>Faulting module is ntdll.dll or KERNELBASE.dll</td><td>These only report the failure. Look at which program it was.</td></tr><tr><td>Many different programs crash</td><td>Suspect memory, the drive or damaged Windows files.</td></tr></table></div>

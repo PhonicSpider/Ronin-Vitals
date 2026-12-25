@@ -13,7 +13,9 @@
     <AssemblyName>RoninVitals</AssemblyName>
     <RootNamespace>RoninVitals</RootNamespace>
     <ApplicationIcon>Assets\icon.ico</ApplicationIcon>
-    <Version>0.5.0</Version>
+    <!-- Stops DOTNET_STARTUP_HOOKS, which any program can set, putting its code into this one. -->
+    <StartupHookSupport>false</StartupHookSupport>
+    <Version>0.6.0</Version>
     <Authors>Ronin Empire</Authors>
     <Description>Consumer diagnostic and repair tool for Windows PCs.</Description>
     <Copyright>Copyright © 2026 Ronin Empire</Copyright>
@@ -27,6 +29,9 @@
          WPF's font stack doesn't reliably address named instances on a variable font's
          weight axis. See Assets\Fonts\*-OFL.txt for each family's license. -->
     <Resource Include="Assets\Fonts\*.ttf" />
+    <!-- The built-in how-to pages and their pictures, inside the program so they ship with it and the file check covers them. -->
+    <EmbeddedResource Include="Assets\Docs\**\*.html" LogicalName="docs/%(RecursiveDir)%(Filename).html" />
+    <EmbeddedResource Include="Assets\Docs\img\*.png" LogicalName="docs-img.%(Filename).png" />
   </ItemGroup>
 
   <ItemGroup>

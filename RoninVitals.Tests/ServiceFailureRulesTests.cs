@@ -57,11 +57,11 @@ public class ServiceFailureRulesTests
     }
 
     [Fact]
-    public void Judge_ManyDifferentFailingServicesIsBad()
+    public void Judge_ManyDifferentFailingServicesStaysAWarning()
     {
-        var failures = Enumerable.Range(1, ServiceFailureRules.ManyFailingServices).Select(number => Failure($"Service{number}")).ToList();
+        var failures = Enumerable.Range(1, 20).Select(number => Failure($"Service{number}")).ToList();
 
-        Assert.Equal(CheckStatus.Bad, ServiceFailureRules.Judge(failures).Status);
+        Assert.Equal(CheckStatus.Warn, ServiceFailureRules.Judge(failures).Status);
     }
 
     [Fact]

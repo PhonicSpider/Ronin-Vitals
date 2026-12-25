@@ -280,9 +280,9 @@
                                                                 Command="{Binding ApplyFixCommand}"
                                                                 AutomationProperties.Name="{Binding Label, StringFormat=Fix: {0}}"
                                                                 Visibility="{Binding ShowFixArea, Converter={StaticResource BoolToVis}}">
-                                                            <TextBlock>
-                                                                <TextBlock.Style>
-                                                                    <Style TargetType="TextBlock">
+                                                            <views:ShieldLabel Needed="{Binding FixNeedsAdmin}">
+                                                                <views:ShieldLabel.Style>
+                                                                    <Style TargetType="views:ShieldLabel">
                                                                         <Setter Property="Text" Value="{Binding FixLabel}"/>
                                                                         <Style.Triggers>
                                                                             <DataTrigger Binding="{Binding FixInProgress}" Value="True">
@@ -304,8 +304,8 @@
                                                                             </MultiDataTrigger>
                                                                         </Style.Triggers>
                                                                     </Style>
-                                                                </TextBlock.Style>
-                                                            </TextBlock>
+                                                                </views:ShieldLabel.Style>
+                                                            </views:ShieldLabel>
                                                         </Button>
                                                         <TextBlock Text="{Binding FixMessage}" Style="{StaticResource Vitals.Text.Body}" FontSize="11" Margin="0,4,0,0"
                                                                    TextWrapping="Wrap" views:LiveRegion.Announces="True"

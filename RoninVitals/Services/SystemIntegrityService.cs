@@ -36,6 +36,9 @@ public static class SystemIntegrityService
         const string techCommand = "DISM /Online /Cleanup-Image /CheckHealth";
         if (OutputLanguage.NotReadableHere(techCommand) is { } notReadable) return notReadable;
 
+        if (!ElevationService.IsElevated)
+            return AdminAccess.Check(AdminJobs.ComponentStore, new CheckResult(CheckStatus.NotChecked, "Checking Windows' component store needs administrator rights.", techCommand));
+
         var run = ProcessRunner.Run("dism.exe", "/Online /Cleanup-Image /CheckHealth", ComponentStoreTimeout);
         if (run.TimedOut)
             return new CheckResult(CheckStatus.NotChecked, "Checking Windows' component store took too long and was stopped.", techCommand, "Timed out.");

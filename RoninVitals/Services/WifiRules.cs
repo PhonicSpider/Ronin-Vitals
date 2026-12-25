@@ -32,6 +32,14 @@ public enum DisconnectCause
 /// </summary>
 public static class WifiRules
 {
+    /// <summary>
+    /// A Wi-Fi setting worth changing isn't a problem today on a PC using a cable: it is still said, without the warning. The
+    /// checks still run there, as that PC's Wi-Fi may be why it is on a cable.
+    /// </summary>
+    public static CheckResult SoftenOnCable(CheckResult result, bool onCable) => onCable && result.Status == CheckStatus.Warn
+        ? result with { Status = CheckStatus.Pass, ResultText = $"You're on a cable, so this isn't affecting you now. If you use Wi-Fi on this PC: {result.ResultText}" }
+        : result;
+
     public const int StrongSignalPercent = 70;
     public const int WeakSignalPercent = 40;
 

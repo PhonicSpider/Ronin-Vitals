@@ -1,0 +1,88 @@
+<Window x:Class="RoninVitals.Views.WidgetWindow"
+        xmlns="http://schemas.microsoft.com/winfx/2006/xaml/presentation"
+        xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
+        Title="Ronin Vitals widget" Width="270" SizeToContent="Height"
+        WindowStyle="None" ResizeMode="NoResize" Topmost="True" AllowsTransparency="True" Background="Transparent"
+        FontFamily="Segoe UI" UseLayoutRounding="True">
+    <Window.Resources>
+        <BooleanToVisibilityConverter x:Key="BoolToVis"/>
+        <Style x:Key="WidgetButton" TargetType="Button">
+            <Setter Property="FontFamily" Value="Segoe MDL2 Assets"/>
+            <Setter Property="FontSize" Value="11"/>
+            <Setter Property="Width" Value="26"/>
+            <Setter Property="Height" Value="24"/>
+            <Setter Property="Foreground" Value="{StaticResource Vitals.MutedDim.Brush}"/>
+            <Setter Property="Background" Value="Transparent"/>
+            <Setter Property="FocusVisualStyle" Value="{StaticResource Vitals.FocusVisual}"/>
+            <Setter Property="Template">
+                <Setter.Value>
+                    <ControlTemplate TargetType="Button">
+                        <Border x:Name="Face" Background="{TemplateBinding Background}" CornerRadius="4">
+                            <ContentPresenter HorizontalAlignment="Center" VerticalAlignment="Center"/>
+                        </Border>
+                        <ControlTemplate.Triggers>
+                            <Trigger Property="IsMouseOver" Value="True">
+                                <Setter TargetName="Face" Property="Background" Value="{StaticResource Vitals.Border.Brush}"/>
+                                <Setter Property="Foreground" Value="{StaticResource Vitals.Text.Brush}"/>
+                            </Trigger>
+                        </ControlTemplate.Triggers>
+                    </ControlTemplate>
+                </Setter.Value>
+            </Setter>
+        </Style>
+        <DataTemplate x:Key="Row">
+            <StackPanel Margin="0,8,0,0" AutomationProperties.Name="{Binding AccessibleName}">
+                <DockPanel>
+                    <TextBlock DockPanel.Dock="Right" Text="{Binding ValueText}" FontSize="13" Foreground="{StaticResource Vitals.Text.Brush}"/>
+                    <TextBlock Text="{Binding Label}" FontSize="13" Foreground="{StaticResource Vitals.Text.Brush}"/>
+                </DockPanel>
+                <ProgressBar Value="{Binding Percent, Mode=OneWay}" Height="3" Margin="0,2,0,0" BorderThickness="0"
+                             Background="{StaticResource Vitals.Border.Brush}" AutomationProperties.Name="{Binding Label}">
+                    <ProgressBar.Style>
+                        <Style TargetType="ProgressBar">
+                            <Setter Property="Foreground" Value="{StaticResource Vitals.Purple.Brush}"/>
+                            <Style.Triggers>
+                                <DataTrigger Binding="{Binding BrushKey}" Value="Vitals.Blue.Brush"><Setter Property="Foreground" Value="{StaticResource Vitals.Blue.Brush}"/></DataTrigger>
+                                <DataTrigger Binding="{Binding BrushKey}" Value="Vitals.Teal.Brush"><Setter Property="Foreground" Value="{StaticResource Vitals.Teal.Brush}"/></DataTrigger>
+                                <DataTrigger Binding="{Binding BrushKey}" Value="Vitals.Yellow.Brush"><Setter Property="Foreground" Value="{StaticResource Vitals.Yellow.Brush}"/></DataTrigger>
+                                <DataTrigger Binding="{Binding BrushKey}" Value="Vitals.Green.Brush"><Setter Property="Foreground" Value="{StaticResource Vitals.Green.Brush}"/></DataTrigger>
+                            </Style.Triggers>
+                        </Style>
+                    </ProgressBar.Style>
+                </ProgressBar>
+                <TextBlock Text="{Binding Problem}" FontSize="11.5" TextWrapping="Wrap" Margin="0,3,0,0"
+                           Foreground="{StaticResource Vitals.Yellow.Brush}" Visibility="{Binding HasProblem, Converter={StaticResource BoolToVis}}"/>
+            </StackPanel>
+        </DataTemplate>
+    </Window.Resources>
+
+    <Border Background="{StaticResource Vitals.Bg.Brush}" BorderBrush="{StaticResource Vitals.BorderHover.Brush}" BorderThickness="1"
+            CornerRadius="8" Padding="14,8,14,12">
+        <StackPanel>
+            <DockPanel x:Name="TitleRow" Background="Transparent">
+                <StackPanel DockPanel.Dock="Right" Orientation="Horizontal">
+                    <Button x:Name="PinButton" Content="&#xE718;" Style="{StaticResource WidgetButton}"
+                            AutomationProperties.Name="Pin to the next corner" ToolTip="Pin to the next corner"/>
+                    <Button Content="&#xE740;" Style="{StaticResource WidgetButton}" Command="{Binding BackToFullCommand}"
+                            AutomationProperties.Name="Back to the full window" ToolTip="Back to the full window"/>
+                    <Button Content="&#xE8BB;" Style="{StaticResource WidgetButton}" Command="{Binding CloseCommand}"
+                            AutomationProperties.Name="Close Ronin Vitals" ToolTip="Close Ronin Vitals"/>
+                </StackPanel>
+                <TextBlock Text="Ronin Vitals" FontSize="13" FontWeight="SemiBold" VerticalAlignment="Center" Foreground="{StaticResource Vitals.Text.Brush}"/>
+            </DockPanel>
+            <DockPanel Margin="0,6,0,0">
+                <TextBlock DockPanel.Dock="Right" Text="{Binding UptimeText}" FontSize="13" Foreground="{StaticResource Vitals.Text.Brush}"/>
+                <TextBlock Text="Uptime" FontSize="13" Foreground="{StaticResource Vitals.Muted.Brush}"/>
+            </DockPanel>
+            <ItemsControl ItemsSource="{Binding Gauges}" ItemTemplate="{StaticResource Row}" Focusable="False"/>
+            <Border Height="1" Margin="0,12,0,0" Background="{StaticResource Vitals.Border.Brush}"/>
+            <ScrollViewer MaxHeight="170" VerticalScrollBarVisibility="Auto" Focusable="False">
+                <ItemsControl ItemsSource="{Binding Drives}" ItemTemplate="{StaticResource Row}" Focusable="False"/>
+            </ScrollViewer>
+            <TextBlock Text="Started as administrator, so widget mode keeps those rights." FontSize="11.5" TextWrapping="Wrap" Margin="0,10,0,0"
+                       Foreground="{StaticResource Vitals.MutedDim.Brush}" Visibility="{Binding KeepsAdmin, Converter={StaticResource BoolToVis}}"/>
+            <TextBlock Text="{Binding Notice}" FontSize="11.5" TextWrapping="Wrap" Margin="0,10,0,0"
+                       Foreground="{StaticResource Vitals.Yellow.Brush}" Visibility="{Binding HasNotice, Converter={StaticResource BoolToVis}}"/>
+        </StackPanel>
+    </Border>
+</Window>

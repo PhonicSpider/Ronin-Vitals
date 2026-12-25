@@ -1,0 +1,16 @@
+<h1>Test the router, the internet and DNS</h1><div class="box"><p><b>What Vitals looks at.</b> Replies from your router and from the internet, lost packets, and how long names take to look up.</p></div>
+<p>Windows has no menu or app for these tests, so use a command. First run <code>ipconfig</code> and note the <b>Default Gateway</b>.</p>
+<h2>By command</h2><p>Right-click Start and choose <b>Terminal</b>, then type <code>cmd</code> and press Enter. Type this and press Enter:</p><pre><code>ping -n 20 192.168.1.1</code></pre><div class="wrap"><table><tr><th>Part</th><th>What it does</th></tr><tr><td><code>ping</code></td><td>Sends a small message and times the reply.</td></tr><tr><td><code>-n 20</code></td><td>Send 20 of them.</td></tr><tr><td><code>192.168.1.1</code></td><td>Replace with your own gateway. Then repeat with <code>1.1.1.1</code>, a public server.</td></tr></table></div>
+<h2>By command</h2><p>Right-click Start and choose <b>Terminal</b>, then type <code>cmd</code> and press Enter. Type this and press Enter:</p><pre><code>nslookup www.microsoft.com 1.1.1.1</code></pre><div class="wrap"><table><tr><th>Part</th><th>What it does</th></tr><tr><td><code>nslookup</code></td><td>Looks up a web address.</td></tr><tr><td><code>www.microsoft.com</code></td><td>The name to look up.</td></tr><tr><td><code>1.1.1.1</code></td><td>Ask this public DNS server instead of yours. Leave it off to test yours.</td></tr></table></div>
+<h2>Worked example</h2>
+<p>Results of the router test and the internet test. The names and numbers are made up.</p>
+<pre class="sample">&gt; ping -n 20 192.168.1.1
+Packets: Sent = 20, Received = 20, Lost = 0 (0% loss),
+Minimum = 1ms, Maximum = 3ms, Average = 1ms
+
+&gt; ping -n 20 1.1.1.1
+Packets: Sent = 20, Received = 17, Lost = 3 (15% loss),
+Minimum = 14ms, Maximum = 420ms, Average = 96ms</pre>
+<div class="wrap"><table><tr><th>Part</th><th>What it tells you</th></tr><tr><td>Sent, Received, Lost</td><td>Any steady loss is a problem.</td></tr><tr><td>Minimum</td><td>The best the link can do.</td></tr><tr><td>Maximum</td><td>Spikes cause stutter in games and calls.</td></tr><tr><td>Average</td><td>Under about 50 ms is comfortable.</td></tr></table></div>
+<div class="box"><p><b>Reading it.</b> The link to the router is perfect, but beyond it 15 percent is lost with big spikes. The fault is past your PC: restart the router, then report these numbers to your provider.</p></div>
+<h2>What it means</h2><div class="wrap"><table><tr><th>You see</th><th>It means</th></tr><tr><td>Router fails</td><td>Cable, Wi-Fi or router.</td></tr><tr><td>Router answers, 1.1.1.1 fails</td><td>Router to internet: restart the router, then call the provider.</td></tr><tr><td>Numbers work, names fail</td><td>DNS. Try <code>ipconfig /flushdns</code>.</td></tr></table></div>

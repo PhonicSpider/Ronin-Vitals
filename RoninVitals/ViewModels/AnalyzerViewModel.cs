@@ -244,7 +244,8 @@ public sealed partial class AnalyzerViewModel : ObservableObject, ICanLeave
 
         try
         {
-            var outcome = await scanner.ScanAsync(target, Write, progress, cancellationToken);
+            // A cancelled scan may still be winding down when the next one starts; it no longer has the log.
+            var outcome = await scanner.ScanAsync(target, line => { if (run == _currentRun) Write(line); }, progress, cancellationToken);
             if (run != _currentRun) return;
 
             ResetViewChoices();

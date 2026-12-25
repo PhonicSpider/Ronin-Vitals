@@ -1,0 +1,13 @@
+<h1>Heat, fans and the power plan</h1><div class="box"><p><b>What Vitals looks at.</b> Temperature readings Windows offers, events saying the processor was slowed, and the power plan.</p></div>
+<h2>Power mode</h2><ol><li>Settings, <b>System</b>, <b>Power &amp; battery</b>, <b>Power mode</b>.</li><li>Best performance is faster. Best power efficiency runs cooler.</li></ol>
+<h2>Temperature</h2><ol><li>Task Manager, <b>Performance</b>, <b>GPU</b> shows graphics temperature.</li><li>Windows has no reliable processor temperature screen. Use the maker's tool.</li></ol>
+<h2>In Event Viewer</h2><ol><li>Right-click Start, choose <b>Event Viewer</b>.</li><li>Open <b>Windows Logs</b>, then <b>System</b>.</li><li>On the right choose <b>Filter Current Log</b>.</li><li>Under <b>Event sources</b> tick <b>Kernel-Processor-Power</b>.</li><li>In the box that says <b>&lt;All Event IDs&gt;</b> type <code>37</code> and press OK.</li></ol>
+<h2>Worked example</h2>
+<p>A processor being held back. The names and numbers are made up.</p>
+<pre class="sample">Source: Kernel-Processor-Power    Event ID: 37    Level: Warning
+The speed of processor 3 in group 0 is being limited by system
+firmware. The processor has been in this reduced performance state
+for 71 seconds since the last report.</pre>
+<div class="wrap"><table><tr><th>Part</th><th>What it tells you</th></tr><tr><td>processor 3</td><td>One of the logical processors. There is often one event for each.</td></tr><tr><td>limited by system firmware</td><td>The motherboard asked it to slow, not Windows.</td></tr><tr><td>71 seconds</td><td>How long it was held back.</td></tr></table></div>
+<div class="box"><p><b>Reading it.</b> Common reasons are heat, a weak charger on a laptop, or a power limit. If it appears while gaming, check temperatures and vents. A few right after waking are harmless.</p></div>
+<h2>What it means</h2><div class="wrap"><table><tr><th>You see</th><th>It means</th></tr><tr><td>Event 37</td><td>The processor was held back, often by heat or firmware.</td></tr><tr><td>Loud fans and slowdowns</td><td>Clean the vents and check the fans turn.</td></tr></table></div>

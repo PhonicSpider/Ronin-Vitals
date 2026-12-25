@@ -1,0 +1,17 @@
+<h1>Reliability Monitor</h1><div class="box"><p><b>What Vitals looks at.</b> The same crashes and failures, shown day by day.</p></div>
+<h2>Open it</h2><ol><li>Press the Windows key, type <b>reliability</b>, open <b>View reliability history</b>.</li><li>Or: Control Panel, System and Security, Security and Maintenance, open Maintenance, <b>View reliability history</b>.</li><li>Click a day to list what happened.</li></ol>
+<figure><img src="img:reliability" alt="Red crosses are failures, blue dots are installs and updates."><figcaption>Red crosses are failures, blue dots are installs and updates.</figcaption></figure>
+<h2>Worked example</h2>
+<p>One day clicked in Reliability Monitor. The names and numbers are made up.</p>
+<pre class="sample">Reliability details for: 3/14
+
+Critical events
+  ExampleGame.exe     Stopped working            9:42 PM
+  Windows             Windows was not properly   9:47 PM
+                      shut down
+Informational events
+  Example Driver      Successful driver          6:05 PM
+                      installation</pre>
+<div class="wrap"><table><tr><th>Part</th><th>What it tells you</th></tr><tr><td>Critical events</td><td>Failures: red crosses on the chart.</td></tr><tr><td>Informational events</td><td>Installs and updates: blue dots.</td></tr><tr><td>Source</td><td>The program, or Windows itself.</td></tr><tr><td>Time</td><td>The order of events is the clue.</td></tr></table></div>
+<div class="box"><p><b>Reading it.</b> A driver was installed at 6:05, and the first crash came a few hours later. Roll that driver back and see if the crashes stop.</p></div>
+<h2>What it means</h2><div class="wrap"><table><tr><th>You see</th><th>It means</th></tr><tr><td>Problems that start right after an install or update</td><td>That change is the first suspect.</td></tr><tr><td>A slowly rising line</td><td>The PC has been stable lately.</td></tr></table></div>

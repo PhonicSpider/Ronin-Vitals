@@ -37,7 +37,7 @@ public static class StartupRules
             0 => new CheckResult(CheckStatus.Pass, $"No programs launch automatically at startup.{alreadyOff}"),
             <= ReasonableCount => new CheckResult(CheckStatus.Pass, $"{on} {Plural(on, "program", "programs")} {Plural(on, "launches", "launch")} at startup - that's reasonable.{alreadyOff}"),
             <= HighCount => new CheckResult(CheckStatus.Warn, $"{on} programs launch automatically at startup.{alreadyOff}"),
-            _ => new CheckResult(CheckStatus.Bad, $"{on} programs launch automatically at startup.{alreadyOff}"),
+            _ => new CheckResult(CheckStatus.Warn, $"{on} programs launch automatically at startup.{alreadyOff}"),
         };
     }
 

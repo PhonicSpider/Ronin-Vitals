@@ -62,7 +62,28 @@ public static class SmartRules
         return suffixStart > 0 && instanceName[(suffixStart + 1)..].All(char.IsAsciiDigit) ? instanceName[..suffixStart] : instanceName;
     }
 
+    /// <summary>
+    /// Adds the drives Windows lists but that answered neither question, so they are named instead of quietly missing. Two drives
+    /// of one model count separately.
+    /// </summary>
+    public static IReadOnlyList<SmartDrive> WithSilentDrives(IReadOnlyList<SmartDrive> answered, IEnumerable<string> allModels)
+    {
+        var unmatched = answered.Select(drive => drive.Name).ToList();
+        var silent = allModels.Where(model => !unmatched.Remove(model)).Select(model => new SmartDrive(model, null, []));
+        return [.. answered.Concat(silent).OrderBy(drive => drive.Name, StringComparer.OrdinalIgnoreCase)];
+    }
+
     public static CheckResult Judge(IReadOnlyList<SmartDrive> drives)
+    {
+        var silent = drives.Where(drive => drive.FailurePredicted is null && drive.Attributes.Count == 0).ToList();
+        var result = JudgeAnswered([.. drives.Where(drive => !silent.Contains(drive))]);
+        if (silent.Count == 0 || result.Status == CheckStatus.NotChecked) return result;
+
+        var missing = $"No answer from {string.Join(", ", silent.Select(drive => drive.Name))}, so {Plural(silent.Count, "it wasn't", "they weren't")} judged.";
+        return result with { ResultText = $"{result.ResultText} {missing}" };
+    }
+
+    private static CheckResult JudgeAnswered(IReadOnlyList<SmartDrive> drives)
     {
         if (drives.Count == 0)
             return new CheckResult(CheckStatus.NotChecked, "Windows can't read your drives' own failure warnings (solid-state drives that plug into the motherboard, called NVMe, usually don't share them), so there's nothing more to check here.");

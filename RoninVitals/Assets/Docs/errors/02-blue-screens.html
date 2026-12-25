@@ -1,0 +1,17 @@
+<h1>Blue screens and sudden restarts</h1><div class="box"><p><b>What Vitals looks at.</b> System log events Kernel-Power 41 and BugCheck 1001.</p></div>
+<h2>In Event Viewer</h2><ol><li>Right-click Start, choose <b>Event Viewer</b>.</li><li>Open <b>Windows Logs</b>, then <b>System</b>.</li><li>On the right choose <b>Filter Current Log</b>.</li><li>In the box that says <b>&lt;All Event IDs&gt;</b> type <code>41,1001,6008</code> and press OK.</li></ol>
+<figure><img src="img:eventsystem" alt="The System log. Level, time, source and Event ID are the columns to read."><figcaption>The System log. Level, time, source and Event ID are the columns to read.</figcaption></figure>
+<h2>Find the stop code</h2><ol><li>Open the 1001 event from BugCheck: the text holds a code such as <code>0x00000116</code>.</li><li>Note what you were doing and anything new: a driver, device or program.</li></ol>
+<h2>Worked example</h2>
+<p>The PC restarted by itself. System log, event 1001 from BugCheck. The names and numbers are made up.</p>
+<pre class="sample">Log Name:  System          Source: BugCheck
+Event ID:  1001            Level:  Error
+Logged:    3/14 9:47 PM
+
+The computer has rebooted from a bugcheck.  The bugcheck was:
+0x00000116 (0xffffc90412345010, 0xfffff80512345678,
+0xffffffffc000009a, 0x0000000000000004). A dump was saved in:
+C:\Windows\MEMORY.DMP. Report Id: 1a2b3c4d-....</pre>
+<div class="wrap"><table><tr><th>Part</th><th>What it tells you</th></tr><tr><td>Source and Event ID</td><td>BugCheck 1001 is Windows' record of a blue screen.</td></tr><tr><td>Logged</td><td>Written after the restart, so the crash was just before.</td></tr><tr><td>0x00000116</td><td>The stop code. This is the part to search for.</td></tr><tr><td>The four numbers in brackets</td><td>Details that depend on the stop code. Mostly for a technician.</td></tr><tr><td>MEMORY.DMP</td><td>A copy of memory at the crash, which a technician can analyse.</td></tr></table></div>
+<div class="box"><p><b>Reading it.</b> 0x116 is VIDEO_TDR_FAILURE: the graphics driver stopped answering and could not be restarted. Look at the graphics driver, temperature and card. A Kernel-Power 41 event at the same time only says the restart was not clean.</p></div>
+<h2>What it means</h2><div class="wrap"><table><tr><th>You see</th><th>It means</th></tr><tr><td>41 with no 1001</td><td>The PC lost power, was forced off, or froze without writing anything. Check the power supply, heat and cables.</td></tr><tr><td>6008</td><td>The last shutdown was not clean.</td></tr><tr><td>0x116 (VIDEO_TDR_FAILURE)</td><td>Graphics driver, heat or the card.</td></tr><tr><td>0x1A or 0x50</td><td>Memory or a driver. Run Windows Memory Diagnostic.</td></tr><tr><td>0xEF (CRITICAL_PROCESS_DIED)</td><td>Damaged system files or a failing drive.</td></tr><tr><td>0x124 (WHEA)</td><td>Hardware: processor, memory, power or overclocking.</td></tr></table></div>

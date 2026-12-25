@@ -1,0 +1,20 @@
+<h1>Vitals' own logs and crash reports</h1>
+<div class="wrap"><table><tr><th>What</th><th>Where</th></tr><tr><td>Action log: what was changed</td><td><code>C:\ProgramData\Ronin Vitals\action-log.jsonl</code> or <code>%LOCALAPPDATA%\Ronin Vitals\action-log.jsonl</code> (look in both), one change per line, newest last</td></tr><tr><td>Crash reports (last ten)</td><td><code>%LOCALAPPDATA%\Ronin Vitals\Crash reports</code></td></tr><tr><td>Update and repair log</td><td><code>%LOCALAPPDATA%\RoninVitals\update.log</code></td></tr></table></div>
+<h2>Open them</h2><ol><li>Press <b>Windows+R</b>.</li><li>Paste the folder path and press Enter.</li><li>Open the file with Notepad.</li></ol>
+<p>A portable copy keeps these in its own folder. <code>%LOCALAPPDATA%</code> is the folder of the account Vitals runs as.</p>
+<h2>Reading a crash report</h2><p>The top gives time, version and Windows. The next line names the error and its message: start there. Lines beginning "at" show where it happened, newest first. Check it for names you would rather not share before sending it.</p>
+<h2>Worked example</h2>
+<p>Two lines from the action log, and the top of a crash report. The names and numbers are made up.</p>
+<pre class="sample">{"Timestamp":"2026-03-14T21:50:12-04:00","Description":"Flush DNS cache","Note":"Not needed for this fix.","Format":1}
+{"Timestamp":"2026-03-14T21:55:03-04:00","Description":"Clean temporary files","Note":"Not needed for this fix.","Format":1}
+
+Ronin Vitals stopped because of an unexpected error.
+Time:         2026-03-14 22:01:09 -04:00
+Version:      0.5.0
+Windows:      Microsoft Windows 10.0.26100
+Process type: X64
+
+System.IO.IOException: The device is not ready.
+   at RoninVitals.Services.ExampleService.Read()</pre>
+<div class="wrap"><table><tr><th>Part</th><th>What it tells you</th></tr><tr><td>Timestamp</td><td>When, with your time zone offset at the end.</td></tr><tr><td>Description</td><td>What was changed.</td></tr><tr><td>Note</td><td>Whether a restore point was needed or made.</td></tr><tr><td>System.IO.IOException</td><td>The kind of error: something about reading or writing.</td></tr><tr><td>The device is not ready</td><td>The message. Start here.</td></tr><tr><td>at ...</td><td>Where in the program it happened. For the developer.</td></tr></table></div>
+<div class="box"><p><b>Reading it.</b> Two fixes ran, then reading a drive failed. A removable drive being pulled out could do this.</p></div>

@@ -1,0 +1,15 @@
+<h1>Check a drive for file errors</h1><div class="box"><p><b>What Vitals looks at.</b> Disk and file system events, and whether Windows has flagged a drive to be scanned.</p></div>
+<h2>In File Explorer</h2><ol><li>Open <b>This PC</b>, right-click the drive, <b>Properties</b>.</li><li>Open <b>Tools</b>, under Error checking choose <b>Check</b>.</li></ol>
+<h2>In Event Viewer</h2><ol><li>Right-click Start, choose <b>Event Viewer</b>.</li><li>Open <b>Windows Logs</b>, then <b>System</b>.</li><li>On the right choose <b>Filter Current Log</b>.</li><li>In the box that says <b>&lt;All Event IDs&gt;</b> type <code>7,51,55,153</code> and press OK.</li></ol>
+<h2>Worked example</h2>
+<p>An error on drive D and the command's answer. The names and numbers are made up.</p>
+<pre class="sample">Source: Ntfs    Event ID: 55    Level: Error
+A corruption was discovered in the file system structure on
+volume D:.
+
+&gt; fsutil dirty query D:
+Volume - D: is Dirty</pre>
+<div class="wrap"><table><tr><th>Part</th><th>What it tells you</th></tr><tr><td>Ntfs</td><td>The system that keeps track of files on the drive.</td></tr><tr><td>volume D:</td><td>Which drive.</td></tr><tr><td>is Dirty</td><td>Windows has flagged it to be checked. 'is NOT Dirty' is the good answer.</td></tr></table></div>
+<div class="box"><p><b>Reading it.</b> Back up, then run the drive's <b>Check</b>. If the errors come back after a clean check, suspect the drive itself and look for disk events 7 or 153.</p></div>
+<h2>What it means</h2><div class="wrap"><table><tr><th>You see</th><th>It means</th></tr><tr><td>disk 7</td><td>A bad block: back up.</td></tr><tr><td>disk 51 or 153</td><td>Reads or writes are being retried. Check cables, then the drive.</td></tr><tr><td>Ntfs 55</td><td>The file system is damaged. Run the check.</td></tr></table></div>
+<h2>By command</h2><p>Right-click Start and choose <b>Terminal (Admin)</b>. Type this and press Enter:</p><pre><code>fsutil dirty query C:</code></pre><div class="wrap"><table><tr><th>Part</th><th>What it does</th></tr><tr><td><code>fsutil</code></td><td>Windows' file system tool.</td></tr><tr><td><code>dirty query</code></td><td>Asks whether the volume is flagged for a scan.</td></tr><tr><td><code>C:</code></td><td>Which drive.</td></tr></table></div>

@@ -1,0 +1,22 @@
+<h1>Using Event Viewer</h1><div class="box"><p><b>What Vitals looks at.</b> Most of Vitals' history checks read these logs.</p></div>
+<h2>Open a log</h2><ol><li>Right-click Start and choose <b>Event Viewer</b>.</li><li>Open <b>Windows Logs</b>. <b>System</b> holds drivers, drives and power. <b>Application</b> holds programs.</li><li>Click an event to read it below the list.</li></ol>
+<figure><img src="img:eventsystem" alt="Event Viewer with the System log open."><figcaption>Event Viewer with the System log open.</figcaption></figure>
+<h2>Narrow it down</h2><ol><li>Choose <b>Filter Current Log</b> on the right.</li><li>Tick <b>Critical</b> and <b>Error</b>.</li><li>Set <b>Logged</b> to <b>Last 24 hours</b> or <b>Last 7 days</b>.</li><li>To keep a copy, right-click the log and choose <b>Save Filtered Log File As</b>. It can name your computer and account, so check before sharing.</li></ol>
+<h2>Worked example</h2>
+<p>One event, as shown under the list. The names and numbers are made up.</p>
+<pre class="sample">Error     3/14 9:40 PM    disk    153
+
+The IO operation at logical block address 0x1a2b3c for Disk 1
+(PDO name: \Device\0000003a) was retried.
+
+Log Name:      System
+Source:        disk
+Event ID:      153
+Level:         Error
+User:          N/A
+Computer:      EXAMPLE-PC
+Task Category: None</pre>
+<div class="wrap"><table><tr><th>Part</th><th>What it tells you</th></tr><tr><td>Level</td><td>Information is normal, Warning is worth noting, Error and Critical need a look.</td></tr><tr><td>Date and time</td><td>Match it with when you noticed the problem.</td></tr><tr><td>Source</td><td>Which part of Windows or which program wrote it.</td></tr><tr><td>Event ID</td><td>The kind of event. Source plus ID is what you search for.</td></tr><tr><td>General text</td><td>The plain description. Read this first.</td></tr><tr><td>Log Name</td><td>Which log it is in.</td></tr><tr><td>User, Computer</td><td>Who and where. Remove these before sharing a picture.</td></tr></table></div>
+<div class="box"><p><b>Reading it.</b> Source disk, ID 153 on Disk 1: a read or write had to be tried again. One is noise. Many over several days point at the cable or the drive. Disk Management shows which drive is Disk 1.</p></div>
+<h2>What it means</h2><div class="wrap"><table><tr><th>You see</th><th>It means</th></tr><tr><td>Errors that line up with the time of your problem</td><td>Start there.</td></tr><tr><td>The same warning for months with no symptoms</td><td>Usually harmless, such as DistributedCOM 10016.</td></tr></table></div>
+<h2>By command</h2><p>Right-click Start and choose <b>Terminal</b>. Type this and press Enter:</p><pre><code>Get-WinEvent -FilterHashtable @{LogName='System';Level=1,2} -MaxEvents 20</code></pre><div class="wrap"><table><tr><th>Part</th><th>What it does</th></tr><tr><td><code>Get-WinEvent</code></td><td>Reads Windows event logs.</td></tr><tr><td><code>-FilterHashtable @{ }</code></td><td>Only events matching what is inside the braces.</td></tr><tr><td><code>LogName='System'</code></td><td>Which log.</td></tr><tr><td><code>Level=1,2</code></td><td>1 is Critical, 2 is Error.</td></tr><tr><td><code>-MaxEvents 20</code></td><td>The newest 20.</td></tr></table></div>

@@ -105,7 +105,7 @@ public static class SecurityScanService
             var otherAntivirus = ReadOtherActiveAntivirus();
             var techDetail = $"{detail} | {otherAntivirus.Detail}";
             if (otherAntivirus.IsPresent)
-                return new CheckResult(CheckStatus.Warn,
+                return new CheckResult(CheckStatus.Pass,
                     $"{otherAntivirus.Text} is your antivirus, so Windows keeps Microsoft Defender switched off - that's normal. Vitals can only start Defender scans, so open {otherAntivirus.Text} and run its scan from there.",
                     StatusTechCommand, techDetail);
 
@@ -166,7 +166,7 @@ public static class SecurityScanService
             var otherAntivirus = ReadOtherActiveAntivirus();
             var techDetail = $"{statusDetail} | {otherAntivirus.Detail}";
             return otherAntivirus.IsPresent
-                ? new CheckResult(CheckStatus.Warn, $"Vitals can't scan with Defender because {otherAntivirus.Text} is your antivirus. Open {otherAntivirus.Text} and run its scan from there.", techCommand, techDetail)
+                ? new CheckResult(CheckStatus.NotChecked, $"Vitals can't scan with Defender because {otherAntivirus.Text} is your antivirus. Open {otherAntivirus.Text} and run its scan from there.", techCommand, techDetail)
                 : new CheckResult(CheckStatus.Warn, "Defender isn't running, so there's nothing for Vitals to scan with. Turn it on in Windows Security, then run this again.", techCommand, techDetail);
         }
 

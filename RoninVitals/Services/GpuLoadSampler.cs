@@ -42,16 +42,21 @@ public sealed class GpuLoadSampler
     private void Refresh()
     {
         double? percent = null;
+        var problem = "Windows has no graphics counters on this PC. A current graphics driver is needed to report them.";
         try
         {
             if (_read() is { } readings) percent = GpuLoadRules.BusiestPercent(readings);
         }
-        catch (Exception exception) when (exception is InvalidOperationException or Win32Exception or UnauthorizedAccessException or FormatException)
+        catch (UnauthorizedAccessException)
         {
-            // Counters missing or damaged: say so rather than show a number.
+            problem = "Windows refused access to the graphics counters for this account.";
+        }
+        catch (Exception exception) when (exception is InvalidOperationException or Win32Exception or FormatException)
+        {
+            problem = $"The graphics counters couldn't be read and may be damaged: {exception.Message}";
         }
 
-        _latest = percent is { } load ? new VitalSample(load, $"{load:0}%") : new VitalSample(0, "Not available");
+        _latest = percent is { } load ? new VitalSample(load, $"{load:0}%") : new VitalSample(0, "Not available", problem);
     }
 
     /// <summary>A load is a rate, so each read is compared with the one before.</summary>

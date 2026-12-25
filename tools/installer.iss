@@ -14,6 +14,8 @@ AppendDefaultDirName=yes
 ; The top of a drive may be picked; the code below puts the app in its own folder there.
 AllowRootDirectory=yes
 DisableDirPage=no
+; The one shortcut goes straight into the Start menu, so there is no folder to pick.
+DisableProgramGroupPage=yes
 PrivilegesRequired=admin
 PrivilegesRequiredOverridesAllowed=dialog
 UninstallDisplayIcon={app}\RoninVitals.exe
@@ -231,6 +233,27 @@ begin
   Exec(ExpandConstant('{sys}\icacls.exe'), Arguments, '', SW_HIDE, ewWaitUntilTerminated, Code);
 end;
 
+{ The PC's shared log: everyone may read it, only administrators may change it. A normal user's entries go to a file of
+  their own. The folder may have been made by a normal user, so its owner is taken back too. Only the folder itself is
+  changed (no /T), and a link put in its place is removed, so nothing elsewhere can be reached through it. }
+procedure LockSharedData;
+var
+  Folder: String;
+  Found: TFindRec;
+begin
+  Folder := ExpandConstant('{commonappdata}\{#AppName}');
+  if FindFirst(Folder, Found) then
+  try
+    if Found.Attributes and $400 <> 0 then RemoveDir(Folder);
+  finally
+    FindClose(Found);
+  end;
+  if not ForceDirectories(Folder) then exit;
+
+  RunIcacls('"' + Folder + '" /setowner *S-1-5-32-544');
+  RunIcacls('"' + Folder + '" /inheritance:r /grant:r *S-1-5-32-544:(OI)(CI)F *S-1-5-18:(OI)(CI)F *S-1-5-32-545:(OI)(CI)RX');
+end;
+
 procedure CurStepChanged(CurStep: TSetupStep);
 var
   Folder: String;
@@ -251,6 +274,8 @@ begin
     Lines[0] := Folder;
     SaveStringsToUTF8File(ExpandConstant('{param:RESULT}'), Lines, False);
   end;
+
+  if IsAdminInstallMode and not IsPortable then LockSharedData;
 
   { Only a folder this install made, and only when installing as administrator. }
   if (not FolderWasNew) or (not IsAdminInstallMode) then exit;

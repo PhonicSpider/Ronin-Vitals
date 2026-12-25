@@ -53,7 +53,8 @@ public static class BootDiagnosticsService
         }
         catch (UnauthorizedAccessException exception)
         {
-            return new CheckResult(CheckStatus.NotChecked, "Reading Windows' start-up timing log needs administrator rights.", techCommand, CheckText.DescribeException(exception));
+            var needsAdmin = new CheckResult(CheckStatus.NotChecked, "Reading Windows' start-up timing log needs administrator rights.", techCommand, CheckText.DescribeException(exception));
+            return ElevationService.IsElevated ? needsAdmin : AdminAccess.Check(AdminJobs.StartupTime, needsAdmin);
         }
         catch (EventLogException exception)
         {

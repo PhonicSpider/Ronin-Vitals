@@ -315,7 +315,9 @@ public static class ConnectionDiagnosticsService
         };
 
     /// <summary>Whether Windows may switch the Wi-Fi adapter off to save power (the adapter's own setting, not the power plan's).</summary>
-    public static CheckResult CheckWifiAdapterPower()
+    public static CheckResult CheckWifiAdapterPower() => WifiDiagnosticsService.SoftenOnCable(JudgeWifiAdapterPower());
+
+    private static CheckResult JudgeWifiAdapterPower()
     {
         const string techCommand = "Get-NetAdapterPowerManagement | Select-Object Name, AllowComputerToTurnOffDevice";
         try

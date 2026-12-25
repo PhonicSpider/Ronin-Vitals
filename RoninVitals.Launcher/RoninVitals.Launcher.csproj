@@ -21,7 +21,7 @@
     <!-- Stops DOTNET_STARTUP_HOOKS from loading code into a program that runs as administrator. -->
     <StartupHookSupport>false</StartupHookSupport>
     <ApplicationIcon>..\RoninVitals\Assets\icon.ico</ApplicationIcon>
-    <Version>0.5.0</Version>
+    <Version>0.6.0</Version>
     <Authors>Ronin Empire</Authors>
     <Product>RoninVitals</Product>
     <Description>Checks Ronin Vitals' files and starts it.</Description>

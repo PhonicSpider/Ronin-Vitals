@@ -22,6 +22,5 @@ public class PluginFolderTests
 
         Assert.True(home.HasAddOnNotice);
         Assert.Equal("The add-on was not loaded.", home.AddOnNotice);
-        Assert.False(home.CanCheckFiles);
     }
 }

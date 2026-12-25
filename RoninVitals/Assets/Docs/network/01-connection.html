@@ -1,0 +1,15 @@
+<h1>Check how the PC is connected</h1><div class="box"><p><b>What Vitals looks at.</b> Adapter status, link speed, IP address, how it was assigned, and error counts.</p></div>
+<h2>In Settings</h2><ol><li>Settings, <b>Network &amp; internet</b>. The top says whether you are connected.</li><li>Open <b>Ethernet</b> or <b>Wi-Fi</b> to see the IP address, DNS servers and link speed.</li><li><b>Advanced network settings</b>, <b>More network adapter options</b> shows every adapter.</li></ol>
+<h2>Worked example</h2>
+<p>Part of <code>ipconfig /all</code> on a PC with no internet. The names and numbers are made up.</p>
+<pre class="sample">Ethernet adapter Ethernet:
+   Description . . . . . . . . : Example Gigabit Controller
+   DHCP Enabled. . . . . . . . : Yes
+   Autoconfiguration IPv4. . . : 169.254.23.7
+   Subnet Mask . . . . . . . . : 255.255.0.0
+   Default Gateway . . . . . . :
+   DNS Servers . . . . . . . . : </pre>
+<div class="wrap"><table><tr><th>Part</th><th>What it tells you</th></tr><tr><td>Description</td><td>The network card.</td></tr><tr><td>DHCP Enabled</td><td>The PC asks the router for an address.</td></tr><tr><td>169.254.x.x</td><td>The router did not answer, so Windows made an address up.</td></tr><tr><td>Default Gateway</td><td>The router. Empty means none was found.</td></tr><tr><td>DNS Servers</td><td>Used to turn names into numbers.</td></tr></table></div>
+<div class="box"><p><b>Reading it.</b> The PC and router are not talking. Check the cable and its light, restart the router, then use <b>Renew IP address</b>. A good result looks like 192.168.1.20 with a gateway of 192.168.1.1.</p></div>
+<h2>What it means</h2><div class="wrap"><table><tr><th>You see</th><th>It means</th></tr><tr><td>An address starting 169.254</td><td>No address was received from the router. Restart router and PC.</td></tr><tr><td>100 Mbps on a wired connection</td><td>Try another cable or router port.</td></tr></table></div>
+<h2>By command</h2><p>Right-click Start and choose <b>Terminal</b>, then type <code>cmd</code> and press Enter. Type this and press Enter:</p><pre><code>ipconfig /all</code></pre><div class="wrap"><table><tr><th>Part</th><th>What it does</th></tr><tr><td><code>ipconfig</code></td><td>Shows network settings.</td></tr><tr><td><code>/all</code></td><td>Everything: address, gateway (your router), DNS servers and whether DHCP is used.</td></tr></table></div>

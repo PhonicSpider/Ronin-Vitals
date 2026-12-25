@@ -10,7 +10,7 @@ namespace RoninVitals.Services;
 /// was changed here before. It can never get in the way of a fix, because every failure is swallowed and the entry stays on screen.
 /// Undo is not saved: a fix can only be undone in the session that made it.
 /// </summary>
-internal sealed class ActionLogStore(string path, int maxEntriesKept = ActionLogStore.DefaultMaxEntriesKept)
+internal sealed class ActionLogStore(string path, int maxEntriesKept = ActionLogStore.DefaultMaxEntriesKept, string? ownPath = null)
 {
     internal const int DefaultMaxEntriesKept = 500;
     internal const int MaxDescriptionLength = 500;
@@ -24,11 +24,23 @@ internal sealed class ActionLogStore(string path, int maxEntriesKept = ActionLog
     private sealed record SavedEntry(DateTimeOffset Timestamp, string Description, string Note, int Format = ActionLogStore.Format);
 
     /// <summary>The usual place: machine-wide, so the history belongs to the PC and not to whichever administrator ran Vitals.</summary>
-    public static ActionLogStore ForThisPc() => new(PortableCopy.Place(Path.Combine(
-        Environment.GetFolderPath(Environment.SpecialFolder.CommonApplicationData), "Ronin Vitals", "action-log.jsonl"), "action-log.jsonl"));
+    /// <remarks>
+    /// A log made by an administrator can't be added to by a normal user, so their entries go to a file of their own, and both are read.
+    /// </remarks>
+    public static ActionLogStore ForThisPc() => new(
+        PortableCopy.Place(Path.Combine(Environment.GetFolderPath(Environment.SpecialFolder.CommonApplicationData), "Ronin Vitals", "action-log.jsonl"), "action-log.jsonl"),
+        ownPath: PortableCopy.Place(Path.Combine(Environment.GetFolderPath(Environment.SpecialFolder.LocalApplicationData), "Ronin Vitals", "action-log.jsonl"), "action-log.jsonl"));
 
     /// <summary>The most recent entries, oldest first. Lines that can't be read are skipped. Also trims the file to the entries worth keeping.</summary>
     public IReadOnlyList<ActionLogEntry> LoadRecent()
+    {
+        var shared = LoadFrom(path);
+        if (ownPath is null || ownPath == path) return shared;
+
+        return shared.Concat(LoadFrom(ownPath)).OrderBy(entry => entry.Timestamp).TakeLast(maxEntriesKept).ToList();
+    }
+
+    private IReadOnlyList<ActionLogEntry> LoadFrom(string path)
     {
         lock (_writeLock)
         {
@@ -41,7 +53,7 @@ internal sealed class ActionLogStore(string path, int maxEntriesKept = ActionLog
                 if (saved.Count > maxEntriesKept)
                 {
                     saved = saved.TakeLast(maxEntriesKept).ToList();
-                    if (!lines.Any(IsFromANewerVersion)) Rewrite(saved);
+                    if (!lines.Any(IsFromANewerVersion)) TryRewrite(path, saved);
                 }
                 return saved.Select(ToEntry).ToList();
             }
@@ -57,6 +69,11 @@ internal sealed class ActionLogStore(string path, int maxEntriesKept = ActionLog
     {
         var line = JsonSerializer.Serialize(new SavedEntry(new DateTimeOffset(entry.Timestamp), Shorten(entry.Description, MaxDescriptionLength), Shorten(entry.Note, MaxNoteLength)));
 
+        return AppendTo(path, line) || (ownPath is not null && ownPath != path && AppendTo(ownPath, line));
+    }
+
+    private bool AppendTo(string path, string line)
+    {
         lock (_writeLock)
         {
             try
@@ -74,11 +91,18 @@ internal sealed class ActionLogStore(string path, int maxEntriesKept = ActionLog
         }
     }
 
-    private void Rewrite(IEnumerable<SavedEntry> entries)
+    /// <summary>Trimming is housekeeping: a log this user may only read is still shown.</summary>
+    private static void TryRewrite(string path, IEnumerable<SavedEntry> entries)
     {
-        var temporary = path + ".tmp";
-        File.WriteAllLines(temporary, entries.Select(entry => JsonSerializer.Serialize(entry)), new UTF8Encoding(false));
-        File.Move(temporary, path, overwrite: true);
+        try
+        {
+            var temporary = path + ".tmp";
+            File.WriteAllLines(temporary, entries.Select(entry => JsonSerializer.Serialize(entry)), new UTF8Encoding(false));
+            File.Move(temporary, path, overwrite: true);
+        }
+        catch (Exception exception) when (exception is IOException or UnauthorizedAccessException)
+        {
+        }
     }
 
     private sealed record SavedFormat(int Format);

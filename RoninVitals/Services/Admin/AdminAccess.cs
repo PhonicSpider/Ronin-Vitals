@@ -14,10 +14,13 @@ internal static class AdminAccess
     public static CheckResult Check(string job, CheckResult unavailable)
     {
         var reply = Session.Run(job);
-        if (reply.Check is { } result) return result;
-
-        return unavailable with { TechDetail = reply.Error == AdminReply.Declined ? "The administrator prompt was declined." : reply.Error };
+        return reply.Check ?? WithoutResult(unavailable, reply);
     }
+
+    /// <summary>A declined prompt was a choice; anything else is a failure, so its reason is said, not only kept in the detail.</summary>
+    internal static CheckResult WithoutResult(CheckResult unavailable, AdminReply reply) => reply.Error == AdminReply.Declined
+        ? unavailable with { TechDetail = "The administrator prompt was declined." }
+        : unavailable with { ResultText = $"{unavailable.ResultText} {reply.Error}".TrimEnd(), TechDetail = reply.Error };
 
     public const string DeclinedChange = "You declined the administrator prompt, so nothing was changed.";
 

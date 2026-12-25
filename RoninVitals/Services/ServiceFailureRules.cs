@@ -14,7 +14,6 @@ public sealed record ServiceFailure(DateTime Time, int EventId, string Name);
 public static class ServiceFailureRules
 {
     public const int LookbackDays = 7;
-    public const int ManyFailingServices = 20;
     private const int TableRowLimit = 15;
     private const int FirstField = 0;
 
@@ -62,7 +61,7 @@ public static class ServiceFailureRules
         var services = byName.Count;
         var text = $"{services} {Plural(services, "service or driver", "services and drivers")} failed to start or stopped unexpectedly in the last {LookbackDays} days. " +
                    $"The most often was \"{worst.Name}\" ({worst.Count} {Plural(worst.Count, "time", "times")}).";
-        return new CheckResult(services >= ManyFailingServices ? CheckStatus.Bad : CheckStatus.Warn, text);
+        return new CheckResult(CheckStatus.Warn, text); // red is kept for lost data, security and failing hardware
     }
 
     public static string Describe(IReadOnlyList<ServiceFailure> failures) =>

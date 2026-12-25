@@ -4,7 +4,7 @@
   <trustInfo xmlns="urn:schemas-microsoft-com:asm.v2">
     <security>
       <requestedPrivileges xmlns="urn:schemas-microsoft-com:asm.v3">
-        <requestedExecutionLevel level="requireAdministrator" uiAccess="false"/>
+        <requestedExecutionLevel level="asInvoker" uiAccess="false"/>
       </requestedPrivileges>
     </security>
   </trustInfo>
@@ -20,4 +20,12 @@
       <longPathAware xmlns="http://schemas.microsoft.com/SMI/2016/WindowsSettings">true</longPathAware>
     </windowsSettings>
   </application>
+  <!-- These are taken from Windows even when a file of the same name is beside this program, where it would run as administrator. -->
+  <file name="version.dll" loadFrom="%SystemRoot%\system32\version.dll"/>
+  <file name="bcrypt.dll" loadFrom="%SystemRoot%\system32\bcrypt.dll"/>
+  <file name="wintrust.dll" loadFrom="%SystemRoot%\system32\wintrust.dll"/>
+  <file name="cryptbase.dll" loadFrom="%SystemRoot%\system32\cryptbase.dll"/>
+  <file name="crypt32.dll" loadFrom="%SystemRoot%\system32\crypt32.dll"/>
+  <file name="sspicli.dll" loadFrom="%SystemRoot%\system32\sspicli.dll"/>
+  <file name="ucrtbase.dll" loadFrom="%SystemRoot%\system32\ucrtbase.dll"/>
 </assembly>

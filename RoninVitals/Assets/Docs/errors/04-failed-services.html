@@ -1,0 +1,15 @@
+<h1>Services and drivers that failed to start</h1><div class="box"><p><b>What Vitals looks at.</b> System log events from Service Control Manager: 7000, 7001, 7009, 7011, 7023, 7026, 7031, 7034.</p></div>
+<h2>In Event Viewer</h2><ol><li>Right-click Start, choose <b>Event Viewer</b>.</li><li>Open <b>Windows Logs</b>, then <b>System</b>.</li><li>On the right choose <b>Filter Current Log</b>.</li><li>In the box that says <b>&lt;All Event IDs&gt;</b> type <code>7000,7001,7009,7011,7023,7026,7031,7034</code> and press OK.</li></ol>
+<h2>Check the service</h2><ol><li>Press the Windows key, type <b>Services</b>, open it.</li><li>Find the name from the event. Look at <b>Status</b> and <b>Startup Type</b>.</li><li>Right-click it and choose <b>Start</b> if it should be running. Read any error it gives.</li></ol>
+<figure><img src="img:services" alt="Services: name, status and startup type."><figcaption>Services: name, status and startup type.</figcaption></figure>
+<h2>Worked example</h2>
+<p>Something that should start with Windows did not. System log. The names and numbers are made up.</p>
+<pre class="sample">Source: Service Control Manager    Event ID: 7000    Level: Error
+
+The Example Update Service service failed to start due to the
+following error:
+The service did not respond to the start or control request in a
+timely fashion.</pre>
+<div class="wrap"><table><tr><th>Part</th><th>What it tells you</th></tr><tr><td>Source</td><td>The part of Windows that starts services.</td></tr><tr><td>Event ID 7000</td><td>A service failed to start. 7034 would mean it started and then stopped.</td></tr><tr><td>Example Update Service</td><td>The name to look for in Services.</td></tr><tr><td>The last sentence</td><td>Why: here it took too long. It may also say a file was not found.</td></tr></table></div>
+<div class="box"><p><b>Reading it.</b> Once, on a busy start, can be ignored. Every start means the program it belongs to needs repairing or removing. 'The system cannot find the file specified' usually means leftovers from something uninstalled.</p></div>
+<h2>What it means</h2><div class="wrap"><table><tr><th>You see</th><th>It means</th></tr><tr><td>Manual or Trigger Start, not running</td><td>Normal. It starts when needed.</td></tr><tr><td>Automatic but not running</td><td>Worth a look, unless its startup type says Delayed or Trigger.</td></tr><tr><td>A service of a program you removed</td><td>Leftover. Reinstall and uninstall that program properly.</td></tr></table></div>

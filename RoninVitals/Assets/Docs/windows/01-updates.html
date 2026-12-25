@@ -1,0 +1,15 @@
+<h1>Windows updates</h1><div class="box"><p><b>What Vitals looks at.</b> Update services, pause or policy settings, update servers, failed updates and pending restart.</p></div>
+<h2>In Settings</h2><ol><li>Settings, <b>Windows Update</b>, <b>Check for updates</b>.</li><li><b>Update history</b> lists what failed, with a code.</li><li>Restart if it asks.</li></ol>
+<h2>If it fails</h2><ol><li>Settings, <b>System</b>, <b>Troubleshoot</b>, <b>Other troubleshooters</b>, run Windows Update if listed.</li><li>Check free space and that updates are not paused.</li><li>In <b>Services</b>, Windows Update and Background Intelligent Transfer Service should not be Disabled.</li></ol>
+<figure><img src="img:services" alt="Services: check the Startup Type column."><figcaption>Services: check the Startup Type column.</figcaption></figure>
+<h2>Worked example</h2>
+<p>Update history with one failure. The names and numbers are made up.</p>
+<pre class="sample">Quality Updates
+  2026-11 Cumulative Update (KB5000000)
+    Failed to install on 12/3 - 0x800f0922
+    Successfully installed on 11/5   2026-10 Cumulative Update
+Driver Updates
+  Example - Net - 2.1.0.5     Successfully installed on 12/1</pre>
+<div class="wrap"><table><tr><th>Part</th><th>What it tells you</th></tr><tr><td>Quality Updates</td><td>The monthly fixes.</td></tr><tr><td>Failed, with a date and code</td><td>What to look up.</td></tr><tr><td>Successfully installed</td><td>When updating last worked.</td></tr><tr><td>Driver Updates</td><td>Drivers installed by Windows Update.</td></tr></table></div>
+<div class="box"><p><b>Reading it.</b> Updates worked in November and this one failed. 0x800f0922 often means the small system partition is full or a VPN is in the way: disconnect the VPN, restart, try again.</p></div>
+<h2>What it means</h2><div class="wrap"><table><tr><th>You see</th><th>It means</th></tr><tr><td>Some settings are managed by your organization</td><td>A policy controls updates. Ask whoever manages the PC.</td></tr></table></div>

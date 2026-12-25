@@ -85,6 +85,42 @@ public sealed class CrashReportRulesTests : IDisposable
     }
 
     [Fact]
+    public void WritingRefusesAReportNameThatLeadsSomewhereElse()
+    {
+        var elsewhere = Path.Combine(Path.GetTempPath(), "RoninVitalsTests-" + Guid.NewGuid().ToString("N"));
+        Directory.CreateDirectory(elsewhere);
+        Directory.CreateDirectory(_folder);
+        var target = Path.Combine(elsewhere, "planted.txt");
+        File.CreateSymbolicLink(Path.Combine(_folder, CrashReportRules.FileName(Moment)), target);
+        try
+        {
+            var path = CrashLog.Write(_folder, new InvalidOperationException("boom"), new Version(0, 4, 1), Moment, "Windows", "X64");
+
+            Assert.Null(path);
+            Assert.False(File.Exists(target));
+        }
+        finally
+        {
+            Directory.Delete(elsewhere, recursive: true);
+        }
+    }
+
+    [Fact]
+    public void TheFolderCannotBeSwappedWhileAReportIsBeingWritten()
+    {
+        var parent = Path.Combine(_folder, "parent");
+        var reports = Path.Combine(parent, "reports");
+        Directory.CreateDirectory(reports);
+
+        using var report = CrashReportFile.TryCreate(reports, "crash-held.log");
+
+        Assert.NotNull(report);
+        Assert.ThrowsAny<Exception>(() => Directory.Move(reports, reports + "-moved"));
+        Assert.ThrowsAny<Exception>(() => Directory.Move(parent, parent + "-moved"));
+        Assert.ThrowsAny<Exception>(() => Directory.Delete(reports));
+    }
+
+    [Fact]
     public void WritingNeverThrowsWhenTheFolderCannotBeUsed()
     {
         var folderThatIsAFile = Path.Combine(Path.GetTempPath(), "RoninVitalsTests-" + Guid.NewGuid().ToString("N"));

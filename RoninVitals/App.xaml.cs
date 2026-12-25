@@ -5,6 +5,7 @@ using System.Runtime.InteropServices;
 using System.Windows;
 using RoninVitals.Modules;
 using RoninVitals.Services;
+using RoninVitals.Services.Admin;
 using RoninVitals.ViewModels;
 using RoninVitals.Views;
 
@@ -29,7 +30,20 @@ public partial class App : Application
             return;
         }
 
+        // A single-file copy started by itself to be the admin helper. It shows no window.
+        if (e.Args is [ElevatedHelperStarter.HelperSwitch, .. var helperArguments])
+        {
+            Shutdown(RunAsHelper(helperArguments));
+            return;
+        }
+
         if (!PassesStartCheck(e.Args))
+        {
+            Shutdown();
+            return;
+        }
+
+        if (StartedAgainAsAdministrator(e.Args))
         {
             Shutdown();
             return;
@@ -59,6 +73,27 @@ public partial class App : Application
         mainWindow.Show();
 
         await ShowWhatsNewIfNewAsync(e.Args, updateCheck.RunningVersionNotes, mainWindow);
+    }
+
+    /// <summary>On its own thread, so the lock and sign-out notices arrive while this one waits.</summary>
+    private static int RunAsHelper(string[] arguments)
+    {
+        var exitCode = 1;
+        var helper = new Thread(() => exitCode = AdminHelperProgram.Run(arguments, Environment.ProcessPath));
+        helper.Start();
+        helper.Join();
+        return exitCode;
+    }
+
+    /// <summary>For the "Start as administrator" setting. Declining the prompt, or any failure, carries on without the rights.</summary>
+    private static bool StartedAgainAsAdministrator(string[] args)
+    {
+        if (ElevationService.IsElevated || !AppSettingsStore.ForThisPc().Load().StartAsAdministrator) return false;
+
+        var problem = AdminStart.Relaunch(args);
+        if (problem is not null && problem != AdminStart.Declined)
+            MessageBox.Show($"Ronin Vitals couldn't start as administrator, so it started normally. {problem}", "Ronin Vitals", MessageBoxButton.OK, MessageBoxImage.Warning);
+        return problem is null;
     }
 
     /// <summary>See <see cref="StartGuard"/>. False when this copy must not go on starting.</summary>

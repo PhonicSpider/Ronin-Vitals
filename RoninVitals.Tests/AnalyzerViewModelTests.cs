@@ -27,9 +27,12 @@ public sealed class AnalyzerViewModelTests : IDisposable
         public Func<AnalyzerTarget, ScanOutcome> Result = target => Outcome(target.FullPath);
         public Exception? Failure;
 
+        public List<Action<string>> Logs { get; } = [];
+
         public Task<ScanOutcome> ScanAsync(AnalyzerTarget target, Action<string> writeLog, IProgress<ScanProgress>? progress, CancellationToken cancellationToken)
         {
             Calls++;
+            Logs.Add(writeLog);
             writeLog("[Fake] scanning");
             if (Failure is not null) return Task.FromException<ScanOutcome>(Failure);
             return Gate is null ? Task.FromResult(Result(target)) : Gate.Task.WaitAsync(cancellationToken);
@@ -54,6 +57,19 @@ public sealed class AnalyzerViewModelTests : IDisposable
         Assert.Equal(@"C:\", model.Choices[0].Path);
         Assert.Contains(model.Choices, choice => choice.Path == @"C:\Users\Sam\Downloads" && choice.Display.StartsWith("Downloads"));
         Assert.Equal(4, model.Choices.Count);
+    }
+
+    [Fact]
+    public async Task AScanThatWasReplacedCanNoLongerWriteInTheLog()
+    {
+        var scanner = new FakeScanner();
+        var model = Create(scanner);
+        await model.ScanCommand.ExecuteAsync(null);
+        await model.ScanCommand.ExecuteAsync(null);
+
+        scanner.Logs[0]("late line from the first scan");
+
+        Assert.DoesNotContain(model.Log.Lines, line => line.Text.Contains("late line"));
     }
 
     [Fact]

@@ -94,13 +94,14 @@ internal sealed class FinishMachine : IFinishMachine
     public const string UpdaterFolderPrefix = "RoninVitals-update-";
 
     /// <summary>
-    /// A new folder to run the updater from. The copy runs as administrator and Windows looks beside a program for some of the
-    /// libraries it loads, so the folder is one that only administrators can put files in.
+    /// A new folder to run the updater from. When the app is elevated so is the copy, and Windows looks beside a program for some
+    /// of the libraries it loads, so the folder is one that only administrators can put files in.
     /// </summary>
     internal static string NewUpdaterFolder()
     {
         var name = UpdaterFolderPrefix + Guid.NewGuid().ToString("N");
-        // A developer's copy that isn't elevated gains nothing by it, and would lock itself out.
+        // Unelevated, the copy has no more rights than whoever could write beside it (setup asks for its own approval), and a
+        // folder only administrators can write to would lock it out.
         if (!Environment.IsPrivilegedProcess) return Directory.CreateDirectory(Path.Combine(Path.GetTempPath(), name)).FullName;
 
         var folder = new DirectoryInfo(Path.Combine(Environment.GetFolderPath(Environment.SpecialFolder.CommonApplicationData), name));

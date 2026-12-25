@@ -1,0 +1,17 @@
+<h1>Find devices with problems</h1><div class="box"><p><b>What Vitals looks at.</b> Every device whose error code in Windows is not zero.</p></div>
+<h2>In Device Manager</h2><ol><li>Right-click Start and choose <b>Device Manager</b>.</li><li>Look for a yellow triangle, or a section called <b>Other devices</b>.</li><li>If nothing stands out, open the <b>View</b> menu and tick <b>Show hidden devices</b>.</li><li>Right-click the device, <b>Properties</b>. Read <b>Device status</b> for the code.</li></ol>
+<figure><img src="img:devicemanager" alt="Device Manager. Open a group with the arrow beside it."><figcaption>Device Manager. Open a group with the arrow beside it.</figcaption></figure>
+<h2>Worked example</h2>
+<p>The Properties box of a device with a yellow triangle. The names and numbers are made up.</p>
+<pre class="sample">Example Wireless Adapter Properties
+
+Device type:   Network adapters
+Manufacturer:  Example Co.
+Location:      PCI bus 3, device 0, function 0
+
+Device status
+  This device cannot start. (Code 10)</pre>
+<div class="wrap"><table><tr><th>Part</th><th>What it tells you</th></tr><tr><td>Device type</td><td>Which group it sits in.</td></tr><tr><td>Manufacturer</td><td>Whose driver you need.</td></tr><tr><td>Location</td><td>Where it is plugged in.</td></tr><tr><td>Device status</td><td>Windows' own words, with the code at the end.</td></tr></table></div>
+<div class="box"><p><b>Reading it.</b> Code 10 on a Wi-Fi adapter: restart once, then install the driver from the PC or adapter maker. If the PC has no network without it, download the driver on another device first.</p></div>
+<h2>What it means</h2><div class="wrap"><table><tr><th>You see</th><th>It means</th></tr><tr><td>Code 10</td><td>The device cannot start. Update or reinstall the driver.</td></tr><tr><td>Code 22</td><td>It is switched off. Right-click, Enable device.</td></tr><tr><td>Code 28</td><td>No driver. Get it from the maker.</td></tr><tr><td>Code 43</td><td>The device reported a fault. Try another port or cable, then the driver.</td></tr></table></div>
+<h2>By command</h2><p>Right-click Start and choose <b>Terminal</b>. Type this and press Enter:</p><pre><code>Get-CimInstance Win32_PnPEntity | Where-Object ConfigManagerErrorCode -ne 0 | Select-Object Name, ConfigManagerErrorCode</code></pre><div class="wrap"><table><tr><th>Part</th><th>What it does</th></tr><tr><td><code>Get-CimInstance Win32_PnPEntity</code></td><td>Lists every plug and play device.</td></tr><tr><td><code>|</code></td><td>Passes the list on to the next command.</td></tr><tr><td><code>Where-Object ... -ne 0</code></td><td>Keeps only those whose error code is not 0.</td></tr><tr><td><code>Select-Object</code></td><td>Shows just the name and code.</td></tr></table></div>

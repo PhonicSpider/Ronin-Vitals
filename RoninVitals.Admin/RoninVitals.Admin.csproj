@@ -10,7 +10,9 @@
     <AssemblyName>RoninVitals.Admin</AssemblyName>
     <RootNamespace>RoninVitals.Admin</RootNamespace>
     <ApplicationIcon>..\RoninVitals\Assets\icon.ico</ApplicationIcon>
-    <Version>0.5.0</Version>
+    <!-- Stops DOTNET_STARTUP_HOOKS, which any program can set, putting its code into this one. -->
+    <StartupHookSupport>false</StartupHookSupport>
+    <Version>0.6.0</Version>
     <Authors>Ronin Empire</Authors>
     <Description>Does Ronin Vitals' administrator jobs.</Description>
     <Copyright>Copyright © 2026 Ronin Empire</Copyright>

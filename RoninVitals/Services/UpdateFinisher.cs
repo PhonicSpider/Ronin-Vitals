@@ -104,7 +104,7 @@ internal static class UpdateFinisher
             var cancelled = exitCode is CancelledBeforeInstalling or CancelledWhileInstalling && !plan.SetupArguments.Contains("/VERYSILENT");
             return Fail(plan, machine, cancelled
                 ? "The update was cancelled, so nothing was changed."
-                : $"The update didn't finish (setup code {exitCode}), so nothing was changed.");
+                : $"The update didn't finish (setup code {exitCode}), so nothing was changed. If you said No to the administrator prompt, that is why.");
         }
 
         root ??= plan.TargetRoot;

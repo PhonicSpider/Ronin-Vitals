@@ -28,9 +28,9 @@ public sealed class WhatsNewStore(string path)
         }
     }
 
-    /// <summary>Beside the action log, machine-wide: the program is the same for everyone who uses this PC.</summary>
+    /// <summary>Per person: a normal user can't rewrite a file an administrator made.</summary>
     public static WhatsNewStore ForThisPc() => new(PortableCopy.Place(Path.Combine(
-        Environment.GetFolderPath(Environment.SpecialFolder.CommonApplicationData), "Ronin Vitals", "whats-new.json"), "whats-new.json"));
+        Environment.GetFolderPath(Environment.SpecialFolder.LocalApplicationData), "Ronin Vitals", "whats-new.json"), "whats-new.json"));
 
     /// <summary>The last version whose notes were dealt with, or null when none was.</summary>
     public Version? LastShown()

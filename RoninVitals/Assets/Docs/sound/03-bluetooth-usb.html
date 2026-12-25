@@ -1,0 +1,12 @@
+<h1>Bluetooth and USB devices dropping</h1><div class="box"><p><b>What Vitals looks at.</b> The Bluetooth adapter and service, and USB power saving.</p></div>
+<h2>Bluetooth</h2><ol><li>Settings, <b>Bluetooth &amp; devices</b>: check it is on.</li><li>Remove the device and pair it again.</li><li>In <b>Services</b>, Bluetooth Support Service should not be Disabled.</li></ol>
+<h2>USB power saving</h2><ol><li>Press the Windows key, type <b>Edit power plan</b>.</li><li><b>Change advanced power settings</b>, <b>USB settings</b>, <b>USB selective suspend setting</b>: Disabled.</li><li>Not every PC shows this setting.</li></ol>
+<h2>Worked example</h2>
+<p>A mouse that drops after a few idle minutes. The names and numbers are made up.</p>
+<pre class="sample">Bluetooth &amp; devices
+  Example Mouse      Paired      Battery 9%
+
+Power plan, USB settings
+  USB selective suspend setting:  Plugged in: Enabled</pre>
+<div class="wrap"><table><tr><th>Part</th><th>What it tells you</th></tr><tr><td>Paired</td><td>Known to the PC, though not necessarily connected.</td></tr><tr><td>Battery 9%</td><td>Low batteries cause dropouts.</td></tr><tr><td>Selective suspend</td><td>Lets Windows power down idle USB devices, including a receiver.</td></tr></table></div>
+<div class="box"><p><b>Reading it.</b> Charge the mouse first. If it still drops and uses a USB receiver or Bluetooth stick, disable selective suspend.</p></div>

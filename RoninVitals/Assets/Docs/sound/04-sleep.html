@@ -1,0 +1,18 @@
+<h1>PC will not sleep, or wakes by itself</h1><div class="box"><p><b>What Vitals looks at.</b> What is blocking sleep, which devices may wake the PC, and recent wakes.</p></div>
+<h2>Stop a device waking it</h2><ol><li><b>Device Manager</b>, open the mouse or network adapter.</li><li><b>Power Management</b> tab: untick <b>Allow this device to wake the computer</b>.</li></ol>
+<h2>In Event Viewer</h2><ol><li>Right-click Start, choose <b>Event Viewer</b>.</li><li>Open <b>Windows Logs</b>, then <b>System</b>.</li><li>On the right choose <b>Filter Current Log</b>.</li><li>Under <b>Event sources</b> tick <b>Power-Troubleshooter</b>.</li><li>In the box that says <b>&lt;All Event IDs&gt;</b> type <code>1</code> and press OK.</li></ol>
+<h2>Worked example</h2>
+<p>A PC that will not sleep, then what woke it. The names and numbers are made up.</p>
+<pre class="sample">&gt; powercfg /requests
+DISPLAY:
+[PROCESS] \Device\HarddiskVolume3\...\ExamplePlayer.exe
+Video Wake Lock
+SYSTEM:
+None.
+
+System log, Power-Troubleshooter, Event ID 1
+  Wake Source: Device -HID-compliant mouse</pre>
+<div class="wrap"><table><tr><th>Part</th><th>What it tells you</th></tr><tr><td>DISPLAY, SYSTEM</td><td>What is being held awake: the screen or the whole PC.</td></tr><tr><td>[PROCESS]</td><td>The program doing it. [DRIVER] would be hardware.</td></tr><tr><td>Video Wake Lock</td><td>Its reason.</td></tr><tr><td>Wake Source</td><td>What woke the PC.</td></tr></table></div>
+<div class="box"><p><b>Reading it.</b> Close ExamplePlayer to let the screen sleep. Untick the mouse's <b>Allow this device to wake the computer</b> so a bump on the desk no longer wakes it.</p></div>
+<h2>By command</h2><p>Right-click Start and choose <b>Terminal (Admin)</b>, then type <code>cmd</code> and press Enter. Type this and press Enter:</p><pre><code>powercfg /requests</code></pre><div class="wrap"><table><tr><th>Part</th><th>What it does</th></tr><tr><td><code>powercfg</code></td><td>Power settings and reports.</td></tr><tr><td><code>/requests</code></td><td>Lists what is keeping the PC awake right now.</td></tr></table></div>
+<h2>By command</h2><p>Right-click Start and choose <b>Terminal</b>, then type <code>cmd</code> and press Enter. Type this and press Enter:</p><pre><code>powercfg /devicequery wake_armed</code></pre><div class="wrap"><table><tr><th>Part</th><th>What it does</th></tr><tr><td><code>/devicequery</code></td><td>Asks about devices.</td></tr><tr><td><code>wake_armed</code></td><td>Only those allowed to wake the PC.</td></tr></table></div>

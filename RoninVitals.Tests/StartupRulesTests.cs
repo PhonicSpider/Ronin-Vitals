@@ -16,7 +16,7 @@ public class StartupRulesTests
     [InlineData(5, CheckStatus.Pass)]
     [InlineData(6, CheckStatus.Warn)]
     [InlineData(10, CheckStatus.Warn)]
-    [InlineData(11, CheckStatus.Bad)]
+    [InlineData(11, CheckStatus.Warn)]
     public void TheStatus_FollowsHowManyProgramsAreSwitchedOn(int count, CheckStatus expected) =>
         Assert.Equal(expected, StartupRules.Judge(ManyOn(count)).Status);
 
